@@ -1,0 +1,51 @@
+@*
+    One tab per family member on the Dexcom page, in the same style as the school's tabs: the avatar in the household's
+    colour when the name matches a member of the household, the name and the reading now with its trend – so the family
+    sees everybody's glucose without switching tab. "–" when the reading is not current (8 minutes, as everywhere).
+    Low and high colour the number, always together with an icon and a word (for screen readers in the label).
+*@
+<div class="dx-tabs" role="tablist" aria-label="Familiemedlemmer">
+    @foreach (var tab in Tabs)
+    {
+        var selected = tab.Member.Id == SelectedId;
+        var level = tab.Reading is { } reading ? GlucoseRules.Classify(reading.MmolL, Settings) : (GlucoseLevel?)null;
+        <HubPressable Class="@($"dx-tab{(selected ? " dx-tab--selected" : null)}")" OnClick="() => SelectedIdChanged.InvokeAsync(tab.Member.Id)"
+                      role="tab" aria-selected="@(selected ? "true" : "false")"
+                      style="@($"--dx-tab-color: {MemberColors.CssVariable(tab.Color)}")">
+            <HubAvatar Name="@tab.Member.Name" Color="tab.Color" Size="AvatarSize.Small" />
+            <span class="dx-tab__name">@tab.Member.Name</span>
+            <span class="dx-tab__reading dx-tab__reading--@GlucoseLook.CssName(level) hub-numeric">
+                @if (level is GlucoseLevel.Low or GlucoseLevel.High)
+                {
+                    <Icon Name="@GlucoseLook.Icon(level.Value)" />
+                }
+                <span class="dx-tab__value" aria-hidden="true">@(tab.Reading is { } r ? GlucoseRules.Format(r.MmolL) : "–")</span>
+                @if (tab.Reading is { } withTrend)
+                {
+                    <TrendArrow Trend="withTrend.Trend" Class="dx-tab__arrow" />
+                }
+                <span class="visually-hidden">@ReadingLabel(tab.Reading, level)</span>
+            </span>
+        </HubPressable>
+    }
+</div>
+
+@code {
+    /// <summary>A tab: the member, its colour from the household and the reading now – null when it is not current.</summary>
+    public sealed record Tab(GlucoseMember Member, MemberColor Color, GlucoseReading? Reading);
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Tab> Tabs { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public GlucoseSettings Settings { get; set; } = new();
+
+    [Parameter]
+    public Guid SelectedId { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid> SelectedIdChanged { get; set; }
+
+    private static string ReadingLabel(GlucoseReading? reading, GlucoseLevel? level) =>
+        reading is null || level is null ? "Ingen ny måling" : $"{level.Value.Label()}, {GlucoseRules.Format(reading.MmolL)} mmol/L";
+}

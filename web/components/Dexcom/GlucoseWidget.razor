@@ -4,27 +4,63 @@
 
 @*
     Home screen card: the glucose right now, like "I dag" and "I aften" beside it – the whole card leads to Dexcom.
-    Only while the reading is current (8 minutes, the same rule as the Dexcom page). Without a current number it
-    renders nothing, so the home screen never shows an old value as if it were now. Low and high tint the card,
-    always together with an icon and a word. No sound, no blinking.
+    Only while a reading is current (8 minutes, the same rule as the Dexcom page). Without a current number it
+    renders nothing, so the home screen never shows an old value as if it were now. No sound, no blinking.
+    One family member shown: the big number, and low and high tint the card. Several: a row per member with a current
+    reading – name and word, number and arrow, how old it is – and low and high tint only that row. Always an icon and a word with the colour.
 *@
-@if (Glucose.IsConfigured && Glucose.ShownMembers is [var member, ..] && Glucose.GetLatest(member.Id) is { } reading && GlucoseRules.IsFresh(reading, now))
+@if (Glucose.IsConfigured && Glucose.ShownMembers is { Count: > 0 } shown)
 {
-    var level = GlucoseRules.Classify(reading.MmolL, Glucose.Settings);
-    <div class="dx-widget dx-widget--@GlucoseLook.CssName(level)">
-        <HubCard Title="Blodsukker" Icon="IconName.Droplet" Href="@DexcomRoutes.Path.TrimStart('/')">
-            <div class="dx-widget__reading">
-                <span class="dx-widget__value hub-numeric">@GlucoseRules.Format(reading.MmolL)</span>
-                <TrendArrow Trend="reading.Trend" Class="dx-widget__arrow" />
-                <span class="dx-widget__unit">mmol/L</span>
+    @if (shown.Count == 1)
+    {
+        @if (Current(shown[0]) is { } reading)
+        {
+            var level = GlucoseRules.Classify(reading.MmolL, Glucose.Settings);
+            <div class="dx-widget dx-widget--@GlucoseLook.CssName(level)">
+                <HubCard Title="Blodsukker" Icon="IconName.Droplet" Href="@DexcomRoutes.Path.TrimStart('/')">
+                    <div class="dx-widget__reading">
+                        <span class="dx-widget__value hub-numeric">@GlucoseRules.Format(reading.MmolL)</span>
+                        <TrendArrow Trend="reading.Trend" Class="dx-widget__arrow" />
+                        <span class="dx-widget__unit">mmol/L</span>
+                    </div>
+                    <p class="dx-widget__status">
+                        <Icon Name="@GlucoseLook.Icon(level)" />
+                        <span>@level.Label()</span>
+                        <span class="dx-widget__age">· @GlucoseRules.Age(reading.Time, now).ToLower(DanishFormatHelper.Culture)</span>
+                    </p>
+                </HubCard>
             </div>
-            <p class="dx-widget__status">
-                <Icon Name="@GlucoseLook.Icon(level)" />
-                <span>@level.Label()</span>
-                <span class="dx-widget__age">· @GlucoseRules.Age(reading.Time, now).ToLower(DanishFormatHelper.Culture)</span>
-            </p>
-        </HubCard>
-    </div>
+        }
+    }
+    else
+    {
+        var rows = shown.Select(m => (Member: m, Reading: Current(m))).Where(row => row.Reading is not null).ToList();
+        @if (rows.Count > 0)
+        {
+            <div class="dx-widget">
+                <HubCard Title="Blodsukker" Icon="IconName.Droplet" Href="@DexcomRoutes.Path.TrimStart('/')">
+                    <ul class="dx-widget__rows">
+                        @foreach (var (member, reading) in rows)
+                        {
+                            var level = GlucoseRules.Classify(reading!.MmolL, Glucose.Settings);
+                            <li class="dx-widget__row dx-widget__row--@GlucoseLook.CssName(level)">
+                                <span class="dx-widget__name">@member.Name</span>
+                                <span class="dx-widget__row-reading">
+                                    <span class="dx-widget__row-value hub-numeric">@GlucoseRules.Format(reading.MmolL)</span>
+                                    <TrendArrow Trend="reading.Trend" Class="dx-widget__row-arrow" />
+                                </span>
+                                <span class="dx-widget__row-status">
+                                    <Icon Name="@GlucoseLook.Icon(level)" />
+                                    <span>@level.Label()</span>
+                                </span>
+                                <span class="dx-widget__row-age">@GlucoseRules.Age(reading.Time, now).ToLower(DanishFormatHelper.Culture)</span>
+                            </li>
+                        }
+                    </ul>
+                </HubCard>
+            </div>
+        }
+    }
 }
 
 @code {
@@ -36,9 +72,13 @@
         now = Clock.Now;
         Glucose.Changed += OnChanged;
 
-        // Every minute: "3 min siden" counts up, and after 8 minutes without a new reading the card steps aside.
+        // Every minute: "3 min siden" counts up, and after 8 minutes without a new reading the number steps aside.
         tick = Clock.SubscribeMinuteTick(time => OnChanged());
     }
+
+    /// <summary>The member's reading now, or null when there is none from the last 8 minutes.</summary>
+    private GlucoseReading? Current(GlucoseMember member) =>
+        Glucose.GetLatest(member.Id) is { } reading && GlucoseRules.IsFresh(reading, now) ? reading : null;
 
     private void OnChanged() => _ = InvokeAsync(() =>
     {

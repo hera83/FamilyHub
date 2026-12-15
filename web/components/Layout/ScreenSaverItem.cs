@@ -3,10 +3,11 @@ using Microsoft.AspNetCore.Components;
 namespace web.Components.Layout;
 
 /// <summary>
-/// A small extra value on the screen saver, in a ring beside the clock (e.g. the glucose), see <see cref="AppMenu.ScreenSaverItems"/>.
-/// The screen saver draws the ring and moves it; the component only draws what goes inside – quiet, in the
-/// screen saver's dim colours (--hub-saver-text …), sized in em. It renders nothing when it has nothing to show,
-/// and then the ring stays away too.
+/// Small extra values on the screen saver, in rings beside the clock (e.g. the glucose of each family member), see
+/// <see cref="AppMenu.ScreenSaverItems"/>. The screen saver places the column of rings and moves it; the component draws
+/// its own rings – one element with the class <c>hub-saver__ring</c> per value, styled by the screen saver – quiet, in the
+/// screen saver's dim colours (--hub-saver-text …), sized in em. With more rings than fit, it shrinks each ring with
+/// <see cref="ScreenSaverLayout.RingStyle"/>. It renders nothing when it has nothing to show.
 /// </summary>
 public sealed record ScreenSaverItem
 {

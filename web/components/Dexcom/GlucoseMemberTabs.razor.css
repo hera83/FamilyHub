@@ -1,0 +1,66 @@
+.dx-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--hub-space-2);
+}
+
+/* The same calm pill as the school's tabs: the chosen one gets the member's colour from the household. */
+.dx-tabs ::deep .dx-tab {
+    display: flex;
+    align-items: center;
+    gap: var(--hub-space-2);
+    width: auto;
+    min-height: var(--hub-touch-min);
+    padding: var(--hub-space-1) var(--hub-space-4) var(--hub-space-1) var(--hub-space-1);
+    border: 2px solid var(--hub-border);
+    border-radius: var(--hub-radius-pill);
+    background: var(--hub-surface);
+    transition: border-color var(--hub-duration-fast) var(--hub-ease), background-color var(--hub-duration-fast) var(--hub-ease),
+        transform var(--hub-duration-fast) var(--hub-ease);
+}
+
+.dx-tabs ::deep .dx-tab--selected {
+    border-color: var(--dx-tab-color);
+    background: color-mix(in srgb, var(--dx-tab-color) 14%, var(--hub-surface));
+}
+
+.dx-tab__name {
+    font-weight: var(--hub-weight-bold);
+    line-height: var(--hub-leading-tight);
+}
+
+/* The reading now: low red and high yellow, always with the icon; no current reading is a muted dash. */
+.dx-tab__reading {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--hub-space-1);
+    font-weight: var(--hub-weight-bold);
+    white-space: nowrap;
+}
+
+.dx-tab__reading ::deep .hub-icon {
+    width: 1em;
+    height: 1em;
+}
+
+.dx-tab__reading--low {
+    color: var(--hub-danger);
+}
+
+.dx-tab__reading--high {
+    color: var(--hub-warning);
+}
+
+.dx-tab__reading--missing {
+    color: var(--hub-text-muted);
+}
+
+.dx-tab__reading ::deep .dx-tab__arrow {
+    font-size: var(--hub-text-md);
+}
+
+@media (hover: hover) {
+    .dx-tabs ::deep .dx-tab:not(.dx-tab--selected):hover {
+        border-color: var(--hub-border-strong);
+    }
+}

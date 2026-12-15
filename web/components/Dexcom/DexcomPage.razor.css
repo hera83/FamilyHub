@@ -10,6 +10,11 @@
     gap: var(--hub-space-6);
 }
 
+/* With a tab per family member above, the graph gives up the tabs' row (a tab and the page's gap). */
+.dx-dashboard--tabs {
+    --dx-reserved: 40.75rem;
+}
+
 /* "Lige nu" to the left, the graph to the right – one column on narrow screens. */
 .dx-overview {
     display: grid;

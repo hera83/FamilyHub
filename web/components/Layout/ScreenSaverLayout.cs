@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace web.Components.Layout;
 
 /// <summary>
@@ -66,6 +68,22 @@ public static class ScreenSaverLayout
         var left = clock.LeftPercent / 100 * (1 - ClockWidth);
         return (left, left + ClockWidth);
     }
+
+    /// <summary>
+    /// The most rings that fit above each other at full size: three rings of 2.5 × --hub-saver-bubble (5.5vw) and their
+    /// gaps are about 44vw – a little more than three quarters of a 16:9 screen's height.
+    /// </summary>
+    public const int FullSizeRings = 3;
+
+    /// <summary>
+    /// The size of each ring when a screen saver item shows <paramref name="rings"/> of them (e.g. one per family member):
+    /// 1 up to <see cref="FullSizeRings"/>, then smaller, so the column of rings always stays on the screen.
+    /// </summary>
+    public static double RingScale(int rings) => rings <= FullSizeRings ? 1 : Math.Round((double)FullSizeRings / rings, 3);
+
+    /// <summary>The ring's style for <see cref="RingScale"/>: nothing at full size, otherwise a smaller font-size (the ring is sized in em).</summary>
+    public static string? RingStyle(int rings) =>
+        RingScale(rings) is var scale and < 1 ? string.Create(CultureInfo.InvariantCulture, $"font-size: {scale}em") : null;
 
     private static double Minute(DateTimeOffset now) => Math.Floor(now.ToUnixTimeSeconds() / 60d);
 }

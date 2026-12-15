@@ -1,6 +1,7 @@
 @attribute [Microsoft.AspNetCore.Components.Route(DexcomRoutes.Path)]
 @implements IDisposable
 @inject IGlucoseManager Glucose
+@inject IHouseholdManager Household
 @inject IHubClock Clock
 
 <HubPage Title="Dexcom" Subtitle="@($"Blodsukker · målområde {GlucoseRules.RangeText(settings)}")">
@@ -53,15 +54,25 @@
                 @* The key was refused: the readings already fetched stay below the box. *@
                 <GlucoseSetupInfo Problem="Glucose.Status.Problem" />
             }
-            else if (member.LoginRejected)
+
+            @if (tabs.Count > 1)
             {
-                <GlucoseSetupInfo Problem="GlucoseProblem.LoginRejected" MemberName="@member.Name" />
+                <GlucoseMemberTabs Tabs="tabs" Settings="settings" SelectedId="member.Id" SelectedIdChanged="Select" />
             }
-            else if (stale)
+
+            @* A refused key is already said above the tabs: it is the key, not this member. *@
+            @if (!GlucoseSetupInfo.Shows(Glucose.Status.Problem))
             {
-                <InfoBox Tone="HubTone.Warning" Icon="IconName.WifiOff" Title="Blodsukker kunne ikke hentes">
-                    @(status.LastSuccess is { } last ? $"Viser målingerne fra {GlucoseRules.When(last, now, Clock.TimeZone)}. " : "")Family Hub prøver igen hvert minut.
-                </InfoBox>
+                @if (member.LoginRejected)
+                {
+                    <GlucoseSetupInfo Problem="GlucoseProblem.LoginRejected" MemberName="@member.Name" />
+                }
+                else if (stale)
+                {
+                    <InfoBox Tone="HubTone.Warning" Icon="IconName.WifiOff" Title="Blodsukker kunne ikke hentes">
+                        @(status.LastSuccess is { } last ? $"Viser målingerne fra {GlucoseRules.When(last, now, Clock.TimeZone)}. " : "")Family Hub prøver igen hvert minut.
+                    </InfoBox>
+                }
             }
 
             @if (status.LastSuccess is null)
@@ -76,7 +87,7 @@
             }
             else
             {
-                <div class="dx-dashboard">
+                <div class="dx-dashboard @(tabs.Count > 1 ? "dx-dashboard--tabs" : null)" role="@(tabs.Count > 1 ? "tabpanel" : null)" aria-label="@(tabs.Count > 1 ? $"Blodsukker for {member.Name}" : null)">
                     <div class="dx-overview">
                         <CurrentGlucose Reading="Glucose.GetLatest(member.Id)" Settings="settings" Now="now" Zone="Clock.TimeZone" />
                         <HubCard Title="@GlucoseRules.HoursTitle(hours)" Class="dx-graph">
@@ -122,6 +133,7 @@
     private IDisposable? tick;
 
     private GlucoseMember? member;
+    private IReadOnlyList<GlucoseMemberTabs.Tab> tabs = [];
 
     /// <summary>Failing for more than a few minutes – a single missed round is not worth a box.</summary>
     private bool IsStale(GlucoseSyncStatus status) =>
@@ -134,6 +146,7 @@
         hours = settings.ChartHours;
         Refresh();
         Glucose.Changed += OnGlucoseChanged;
+        Household.Changed += OnHouseholdChanged;
 
         // Every minute: "3 min siden" counts up, the graph moves along, and after 8 minutes the number gives way to a dash.
         tick = Clock.SubscribeMinuteTick(time => OnGlucoseChanged());
@@ -144,9 +157,11 @@
         now = Clock.Now;
         settings = Glucose.Settings;
 
-        // The member chosen on this screen while it is still shown, otherwise the first one shown.
+        // The member chosen on this screen while it is still shown, otherwise the first one shown (the tabs are sorted by name).
         var shown = Glucose.ShownMembers;
         member = shown.FirstOrDefault(m => m.Id == member?.Id) ?? shown.FirstOrDefault();
+        var household = Household.Current;
+        tabs = [.. shown.Select(m => new GlucoseMemberTabs.Tab(m, GlucoseLook.Color(m, household), Current(m)))];
         if (member is null)
         {
             chartReadings = [];
@@ -159,6 +174,18 @@
         timeInRange = TimeInRange.Compute(Glucose.GetReadings(member.Id, now.AddDays(-days), now), settings);
         coveredDays = TimeInRange.CoveredDays(timeInRange, now, days);
     }
+
+    /// <summary>The member's reading now, or null when there is none from the last 8 minutes.</summary>
+    private GlucoseReading? Current(GlucoseMember shownMember) =>
+        Glucose.GetLatest(shownMember.Id) is { } reading && GlucoseRules.IsFresh(reading, now) ? reading : null;
+
+    private void Select(Guid id)
+    {
+        member = Glucose.ShownMembers.FirstOrDefault(m => m.Id == id) ?? member;
+        Refresh();
+    }
+
+    private void OnHouseholdChanged(HouseholdDto household) => OnGlucoseChanged();
 
     private void OnGlucoseChanged() => _ = InvokeAsync(() =>
     {
@@ -181,6 +208,7 @@
     public void Dispose()
     {
         Glucose.Changed -= OnGlucoseChanged;
+        Household.Changed -= OnHouseholdChanged;
         tick?.Dispose();
     }
 }

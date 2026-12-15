@@ -1,5 +1,9 @@
+using System.Globalization;
 using web.Components.Ui;
+using web.Extensions;
 using web.Managers.Glucose.Dtos;
+using web.Repositories.Households.Dtos;
+using MemberColor = web.Data.Models.MemberColor;
 
 namespace web.Components.Dexcom;
 
@@ -22,4 +26,12 @@ public static class GlucoseLook
         GlucoseLevel.High => IconName.AlertTriangle,
         _ => IconName.CheckCircle,
     };
+
+    /// <summary>
+    /// The colour of the household member with the same name (case and spaces ignored), so a tab looks like the school's
+    /// and the calendar's for the same person. A name the household does not have gets the neutral colour.
+    /// </summary>
+    public static MemberColor Color(GlucoseMember member, HouseholdDto household) =>
+        household.Members.FirstOrDefault(m => string.Compare(m.Name.Trim(), member.Name.Trim(), DanishFormatHelper.Culture, CompareOptions.IgnoreCase) == 0)?.Color
+        ?? MemberColor.Stone;
 }

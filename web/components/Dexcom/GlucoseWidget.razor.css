@@ -68,3 +68,98 @@
     color: var(--hub-text-muted);
     font-weight: var(--hub-weight-regular);
 }
+
+/* Several family members: a row each – the name and the word on the left, the number, arrow and age on the right. */
+.dx-widget__rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dx-widget__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        "name reading"
+        "status age";
+    align-items: center;
+    column-gap: var(--hub-space-3);
+    row-gap: var(--hub-space-1);
+    padding: var(--hub-space-2) var(--hub-space-3);
+    border: 1px solid transparent;
+    border-radius: var(--hub-radius-md);
+}
+
+/* Low: red. High: yellow. Only the member's own row, with the same soft tints as the card for one member. */
+.dx-widget__row--low {
+    background: var(--hub-danger-soft);
+    border-color: color-mix(in srgb, var(--hub-danger) 35%, transparent);
+}
+
+.dx-widget__row--high {
+    background: var(--hub-warning-soft);
+    border-color: color-mix(in srgb, var(--hub-warning) 35%, transparent);
+}
+
+.dx-widget__name {
+    grid-area: name;
+    overflow: hidden;
+    font-weight: var(--hub-weight-bold);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dx-widget__row-reading {
+    grid-area: reading;
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    gap: var(--hub-space-1);
+}
+
+.dx-widget__row-value {
+    font-size: var(--hub-text-2xl);
+    font-weight: var(--hub-weight-bold);
+    line-height: 1;
+}
+
+.dx-widget ::deep .dx-widget__row-arrow {
+    font-size: var(--hub-text-lg);
+}
+
+.dx-widget__row-status {
+    grid-area: status;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--hub-space-1);
+    font-size: var(--hub-text-sm);
+    font-weight: var(--hub-weight-bold);
+}
+
+.dx-widget__row-age {
+    grid-area: age;
+    justify-self: end;
+    color: var(--hub-text-muted);
+    font-size: var(--hub-text-sm);
+    white-space: nowrap;
+}
+
+.dx-widget__row--in-range .dx-widget__row-status {
+    color: var(--hub-success);
+}
+
+.dx-widget__row--low .dx-widget__row-value,
+.dx-widget__row--low ::deep .dx-widget__row-arrow,
+.dx-widget__row--low .dx-widget__row-status {
+    color: var(--hub-danger);
+}
+
+.dx-widget__row--high .dx-widget__row-value,
+.dx-widget__row--high ::deep .dx-widget__row-arrow,
+.dx-widget__row--high .dx-widget__row-status {
+    color: var(--hub-warning);
+}

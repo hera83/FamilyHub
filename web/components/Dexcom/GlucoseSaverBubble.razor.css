@@ -1,4 +1,4 @@
-/* Sized in em of the screen saver's bubble (--hub-saver-bubble); the ring around it is 2.5em wide. */
+/* Sized in em of the ring (--hub-saver-bubble, or less with many rings); the ring is 2.5em wide. */
 .dx-saver__value {
     font-size: 0.85em;
     font-weight: 300;
@@ -17,4 +17,15 @@
 
 .dx-saver__detail ::deep .dx-saver__arrow {
     font-size: 1.3em;
+}
+
+/* With several family members: whose number it is, small at the top of the ring – a long name ends in "…".
+   Its own em is a fifth of the ring's, so 9em is 1.8em of the ring: inside the circle at that height. */
+.dx-saver__name {
+    max-width: 9em;
+    margin-bottom: 0.4em;
+    overflow: hidden;
+    color: var(--hub-saver-text-muted);
+    font-size: 0.2em;
+    text-overflow: ellipsis;
 }

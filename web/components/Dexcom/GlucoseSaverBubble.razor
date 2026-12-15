@@ -3,22 +3,34 @@
 @inject IHubClock Clock
 
 @*
-    Inside the screen saver's ring beside the clock: the glucose, quiet like the clock – no status colours, no blinking.
-    The screen saver draws the ring and moves it; this only draws the number, a small trend arrow and the unit.
-    After 8 minutes without a new reading the number gives way to a dash, like on the Dexcom page.
-    Not set up, or no readings at all: renders nothing, and the ring stays away.
+    On the screen saver beside the clock: a ring for each family member shown, with their glucose – quiet like the
+    clock: no status colours, no blinking. The screen saver places the rings and moves them; this draws them.
+    With several members the name stands small at the top of the ring. After 8 minutes without a new reading the number
+    gives way to a dash, like on the Dexcom page. A member without any reading gets no ring; not set up: nothing at all.
 *@
-@if (Glucose.IsConfigured && Glucose.ShownMembers is [var member, ..] && Glucose.GetLatest(member.Id) is { } reading)
+@if (Glucose.IsConfigured && Glucose.ShownMembers is { Count: > 0 } shown)
 {
-    var fresh = GlucoseRules.IsFresh(reading, now);
-    <span class="dx-saver__value hub-numeric">@(fresh ? GlucoseRules.Format(reading.MmolL) : "–")</span>
-    <span class="dx-saver__detail">
-        @if (fresh)
-        {
-            <TrendArrow Trend="reading.Trend" Class="dx-saver__arrow" />
-        }
-        <span>mmol/L</span>
-    </span>
+    var rings = shown.Select(m => (Member: m, Reading: Glucose.GetLatest(m.Id))).Where(ring => ring.Reading is not null).ToList();
+    var named = shown.Count > 1;
+    var style = ScreenSaverLayout.RingStyle(rings.Count);
+    @foreach (var (member, reading) in rings)
+    {
+        var fresh = GlucoseRules.IsFresh(reading!, now);
+        <div class="hub-saver__ring" style="@style">
+            @if (named)
+            {
+                <span class="dx-saver__name">@member.Name</span>
+            }
+            <span class="dx-saver__value hub-numeric">@(fresh ? GlucoseRules.Format(reading!.MmolL) : "–")</span>
+            <span class="dx-saver__detail">
+                @if (fresh)
+                {
+                    <TrendArrow Trend="reading!.Trend" Class="dx-saver__arrow" />
+                }
+                <span>mmol/L</span>
+            </span>
+        </div>
+    }
 }
 
 @code {
