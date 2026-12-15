@@ -68,7 +68,7 @@
                             }
                             else
                             {
-                                @:Login virker kun, når Family Hub er åbnet via https eller localhost. Åbn Family Hub på jeres https-adresse, eller brug scriptet deploy/forbind-google.ps1.
+                                @:Login virker kun, når Family Hub er åbnet via https eller localhost. Åbn Family Hub på jeres https-adresse, eller på http://localhost gennem en SSH-tunnel fra en computer.
                             }
                         </p>
                     </div>
@@ -266,7 +266,7 @@
         if (Device.Profile is { IsTouchOnly: true, IsMobileOs: false } && !await Dialogs.ConfirmAsync(new ConfirmOptions
         {
             Title = "Log ind hos Google på denne skærm?",
-            Message = "Googles loginside kan ikke bruge skærmtastaturet, og der er ingen tilbage-knap. Sæt et USB-tastatur i først (Alt+← går tilbage) – eller forbind fra den bærbare med deploy/forbind-google.ps1.",
+            Message = "Googles loginside kan ikke bruge skærmtastaturet, og der er ingen tilbage-knap. Sæt et USB-tastatur i først (Alt+← går tilbage), eller forbind kontoen fra en computer.",
             ConfirmText = "Fortsæt til Google",
         }))
         {

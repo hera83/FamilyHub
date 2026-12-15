@@ -1,7 +1,6 @@
 <Solution>
   <Project Path="web/web.csproj" />
   <Folder Name="/Solution Items/">
-    <File Path=".editorconfig" />
     <File Path="global.json" />
     <File Path="README.md" />
   </Folder>

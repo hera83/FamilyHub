@@ -1,239 +1,49 @@
 # Family Hub
 
-Family Hub er en køkkenskærm til familien. Den samler dagens aftaler, børnenes skoleskemaer, ugens aftensmad med
-indkøbsliste og blodsukkeret på én touchskærm, og alle skærme i huset ser de samme data med det samme.
+Family Hub er en køkkenskærm til familien. Den samler dagens aftaler, børnenes skoleskemaer, ugens aftensmad med indkøbsliste og blodsukkeret på én touchskærm, og alle skærme i huset ser de samme data med det samme. Appen er skrevet i C# med .NET 10 og Blazor Server, kører i Docker på en server i hjemmet og vises i en browser i fuld skærm, fx på en Raspberry Pi med touchskærm. Brugerfladen er på dansk.
 
-Appen er skrevet i C# med .NET 10 og Blazor Server. Den kører i Docker på en server i hjemmet, og en Raspberry Pi
-med touchskærm viser den i Chromium i fuld skærm. Brugerfladen er på dansk.
+- **Kalender:** aftaler fra Google Kalender for hele familien med farve pr. person. Aftaler kan oprettes, rettes og slettes fra skærmen.
+- **Skole:** skoleskemaer, som kan følge skolens kalender-link (iCal, fx Moodle) og vise ugens ændringer.
+- **Madplan:** aftensmad pr. dag fra familiens opskriftsbog, inspiration fra Mambeno og en indkøbsliste. Opskrifter og indkøbslisten kan printes.
+- **Dexcom:** blodsukkeret lige nu, en graf for op til 24 timer og tid i målområdet.
+- **Indstillinger:** hver skærm har sit eget skærmtastatur, tema med nattilstand, visningsstørrelse og pauseskærm.
 
-## Det kan den
+De eksterne systemer er valgfri. Mangler en nøgle, viser den menu, hvad der mangler, og resten virker.
 
-- **Forside:** ur, dato med ugenummer, en hilsen og kort med det vigtigste lige nu (dagens aftaler, skole i dag eller
-  i morgen, aftenens ret og blodsukkeret).
-- **Kalender:** familiens Google-kalendere som dag, uge og måned i hvert familiemedlems farve. Aftaler kan
-  tilføjes, rettes og slettes fra skærmen.
-- **Skole:** skoleskemaer for folkeskole, gymnasium og universitet. Et skema kan følge skolens kalender-link (iCal,
-  fx Moodle) og viser så ugens ændringer. Timer kan skjules eller få en note for en bestemt dag.
-- **Madplan:** aftensmad pr. dag (forret, hovedret og dessert) fra familiens opskriftsbog, egne retter,
-  inspiration fra Mambeno, træk og slip mellem dagene og en indkøbsliste, der regner mængder og pakker ud.
-  Opskrifter og indkøbslisten kan printes.
-- **Dexcom:** blodsukkeret lige nu, en graf for op til 24 timer og tid i målområdet. Ingen alarmer.
-- **Indstillinger:** hver skærm har sit eget skærmtastatur (dansk, kun på touch), tema med automatisk nattilstand,
-  visningsstørrelse og pauseskærm. Familiens navn og medlemmer deles af alle skærme.
+## Installation med Docker
 
-## Sådan hænger det sammen
-
-```
-Server i hjemmet (Docker)                         Raspberry Pi 5 + touchskærm
-┌──────────────────────────────┐                  ┌──────────────────────────────┐
-│ service "web"                │   http :8080     │ Chromium i kiosktilstand     │
-│  Blazor Server (.NET 10)     │ ◄─────────────── │  (kun visning og touch)      │
-│  volumes: app_dbs, app_files │   hjemmenettet   │                              │
-└──────────────┬───────────────┘                  └──────────────────────────────┘
-               │ .env: nøgler (fx Google__ClientId, Dexcom__ApiKey)
-               ▼
-  Google Calendar · skolernes kalender-links · opskriftsbog · printserver · Dexcom-API · Mambeno-API
-```
-
-Al data ligger i en SQLite-database (`app.db`) i en Docker-volume. Kalenderen og opskriftsbogen gemmes som en lokal
-kopi, så skærmen også virker, når internettet er nede.
-
-**Eksterne systemer.** Kalenderen bruger Googles Calendar API med din egen OAuth-klient. Opskriftsbogen,
-printserveren, blodsukkeret og Mambeno er familiens egne små API'er med en nøgle i headeren. De er ikke en del af
-dette repository, og adresserne i `web/appsettings.json` peger på familiens egne. Vil du bruge funktionerne, skal du
-have et API, der svarer på samme måde. Hvert system er valgfrit: mangler dets nøgle, viser menuen en boks om det, og
-resten af Family Hub virker.
-
-## Kør den lokalt
-
-Kræver [.NET 10 SDK](https://dotnet.microsoft.com/download).
-
-```powershell
-git clone <repo> familyhub
-cd familyhub
-dotnet run --project web          # åbn http://localhost:5080
-```
-
-Første start opretter `web/app_dbs/app.db`. Gå til **Indstillinger → Familien**, skriv husstandens navn, og tilføj
-familiemedlemmerne. **Indstillinger → Komponentoversigt** viser alle byggeklodserne i brugerfladen og kan bruges til
-at afprøve skærmtastaturet.
-
-Nøglerne sættes med `dotnet user-secrets` under udvikling, så de aldrig kommer i git:
-
-```powershell
-dotnet user-secrets set Google:ClientId <client-id> --project web
-dotnet user-secrets set Google:ClientSecret <client-secret> --project web
-dotnet user-secrets set RecipeBook:ApiKey <nøgle> --project web
-```
-
-Alle indstillinger og deres standardværdier står med forklaring i [web/appsettings.json](web/appsettings.json).
-
-## Installation på en server
-
-Det skal du bruge:
-
-- **En server** med Docker og compose-plugin (`docker compose version`) og SSH-adgang. x64 eller arm64.
-- **En skærm** med en browser, fx en Raspberry Pi med touchskærm. Family Hub kan også bruges fra en almindelig
-  browser.
-- **Din computer** med .NET 10 SDK, PowerShell og OpenSSH (følger med Windows). Herfra sendes og opdateres alt.
-
-Eksemplerne bruger `homelab.local` som serveren. Ret det til dit eget navn.
-
-### 1. Start serveren
-
-Fra projektmappen:
-
-```powershell
-.\deploy\publish-server.ps1 -Server homelab.local -User <bruger>
-```
-
-Scriptet bygger løsningen, pakker kildekoden (aldrig `.env`, nøgler, data eller `bin/obj`), sender den til
-`~/familyhub` på serveren og kører [deploy/server/update.sh](deploy/server/update.sh). Det bygger imaget på serveren,
-starter Family Hub og venter, til `/health` svarer. Første gang opretter det `~/familyhub/.env` ud fra
-[.env.example](.env.example).
-
-Tjek, at den kører: åbn <http://homelab.local:8080> i browseren.
-
-<details>
-<summary>Uden scriptet (fx med git på serveren)</summary>
+Det skal du bruge: en server med Docker, compose-plugin (`docker compose version`) og git. x64 eller arm64.
 
 ```bash
-git clone <repo> ~/familyhub && cd ~/familyhub
-cp .env.example .env && nano .env
-bash deploy/server/update.sh        # eller: docker compose up -d --build
+git clone https://github.com/hera83/FamilyHub.git familyhub
+cd familyhub
+cp .env.example .env && chmod 600 .env
+nano .env                        # udfyld nøglerne, se næste afsnit
+docker compose up -d --build
 ```
 
-</details>
+Imaget bygges på serveren ud fra kildekoden. Åbn derefter `http://<server>:8080` i skærmens browser, og indstil skærmen under **Indstillinger → Denne skærm**.
 
-### 2. Udfyld `.env`
+- **Opdatering:** `git pull && docker compose up -d --build` i mappen `familyhub`.
+- **Status og log:** `docker compose ps` og `docker compose logs -f web`.
+- **Data:** databasen ligger i Docker-volumen `familyhub_web_app_dbs` og appens filer i `familyhub_web_app_files`. De bliver liggende, når containeren bygges om eller fjernes med `docker compose down`. Tag backup af begge.
+- **Adgang:** Family Hub har intet login, så alle, der kan nå port 8080, kan se og ændre alt. Videresend aldrig porten til internettet, og hold gæste-wifi adskilt fra hjemmenettet. Docker åbner porte uden om `ufw`. Bruger du en reverse proxy med eget domæne, skal WebSockets være slået til, og adgangen skal begrænses dér.
 
-Alle nøgler står i `.env` på serveren ved siden af `docker-compose.yml`. Navnene er appens indstillinger med to
-understregninger: `Dexcom__ApiKey` er indstillingen `Dexcom:ApiKey`.
+## `.env`-filen
+
+`.env` ligger ved siden af `docker-compose.yml` og indeholder nøglerne til de eksterne systemer. Skabelonen er `.env.example`. Navnene er appens indstillinger med to understregninger: `Dexcom__ApiKey` er indstillingen `Dexcom:ApiKey` i `web/appsettings.json`. Kør `docker compose up -d` efter en ændring.
 
 | Variabel | Betydning |
 |---|---|
-| `Google__ClientId`, `Google__ClientSecret` | OAuth-klient af typen *Webapplikation* fra et Google Cloud-projekt med Google Calendar API slået til. Uden dem virker kalenderen ikke, men resten gør. |
+| `Google__ClientId`, `Google__ClientSecret` | OAuth-klient af typen *Webapplikation* fra et Google Cloud-projekt med Google Calendar API slået til. Uden dem virker kalenderen ikke. |
 | `RecipeBook__ApiKey` (og evt. `RecipeBook__BaseUrl`) | Opskriftsbogen til madplanen. Adressen skal slutte med `/api/v1`. |
 | `Print__BaseUrl`, `Print__ApiKey`, `Print__PrinterId` | Printserveren. Tom adresse eller nøgle = ingen printknapper. `Print__PrinterId` må være tom, når printserveren kun har én printer. |
-| `Dexcom__ApiKey` (og evt. `Dexcom__BaseUrl`) | API'et med blodsukkermålinger. Tom nøgle = Dexcom-menuen viser, at det ikke er sat op. |
+| `Dexcom__ApiKey` (og evt. `Dexcom__BaseUrl`) | API'et med blodsukkermålinger. |
 | `Mambeno__ApiKey` (og evt. `Mambeno__BaseUrl`) | Inspiration til madplanen. |
 | `FamilyHub__TimeZone` | Tidszone for ur, hilsner og nattilstand (standard `Europe/Copenhagen`). |
+| `FAMILYHUB_DATA` | Kun ved opdatering fra en version før `app.db`: den gamle data-volume eller mappe (standard volumen `familyhub-data`). |
 
-Indstillinger med en standardværdi står som kommentarer i `.env.example`. Fjern `#` for at ændre dem: en linje som
-`Dexcom__BaseUrl=` overskriver standardværdien med ingenting. Alle indstillinger i `web/appsettings.json` kan sættes
-på samme måde, fx `Dexcom__WorkerIntervalSeconds=120`.
-
-Start Family Hub med de nye værdier:
-
-```bash
-cd ~/familyhub && docker compose up -d
-```
-
-`.env` er i `.gitignore` og `.dockerignore`, så den kommer hverken i git eller i imaget. Brug almindelige nøgler til
-de eksterne systemer og aldrig deres master-nøgler.
-
-### 3. Forbind Google-kontoen
-
-Google sender kun login-svaret til en https-adresse eller `localhost`. Har Family Hub sit eget domæne med https
-(reverse proxy), så åbn `https://<domæne>/kalender/indstillinger` og tryk **Forbind Google-konto**. Ellers logger du
-ind fra din computer gennem en SSH-tunnel:
-
-```powershell
-.\deploy\forbind-google.ps1 -Server homelab.local -User <bruger>
-```
-
-Browseren åbner **Kalenderindstillinger**. Tryk **Forbind Google-konto**, log ind, og tryk Enter i terminalen. Vælg
-derefter, hvilke kalendere der vises, og hvem de hører til.
-
-### 4. Vis Family Hub på køkkenskærmen
-
-Åbn `http://homelab.local:8080` i skærmens browser i fuld skærm (kiosktilstand). Slå skærmslukning og styresystemets
-eget skærmtastatur fra, for Family Hub har sit eget tastatur og sin egen pauseskærm. Indstil derefter skærmen på selve
-skærmen under **Indstillinger → Denne skærm**.
-
-### 5. Begræns adgangen
-
-Family Hub har intet login, for en køkkenskærm må aldrig stå på en login-side. Alle, der kan nå porten, kan se og
-ændre alt. Sørg derfor for, at kun skærmene i huset kan nå den:
-
-- Videresend aldrig port 8080 til internettet.
-- Hold gæste-wifi adskilt fra hjemmenettet, eller læg serveren og skærmene i eget VLAN.
-- Docker åbner porte uden om `ufw`, så en `ufw`-regel alene beskytter ikke porten.
-- Bruger du en reverse proxy med eget domæne, skal WebSockets være slået til, og adgangen skal begrænses dér.
-
-## Opdatering
-
-```powershell
-.\deploy\publish-server.ps1 -Server homelab.local -User <bruger>
-```
-
-Køkkenskærmen viser kort »Et øjeblik …« og genindlæser af sig selv, når den nye version kører. `.env` og data røres
-ikke. Har serveren en `.env` fra en ældre version med de gamle navne (fx `DEXCOM_API_KEY`), tilføjer `update.sh` selv
-de nye navne og laver en kopi af filen først.
-
-## Data og backup
-
-Family Hub gemmer sine data i to Docker-volumes:
-
-- **`familyhub_web_app_dbs`** (`/app/app_dbs` i containeren): databasen `app.db` med familiens data og nøglerne, der
-  krypterer den gemte Google-adgang, og loggen `log.db`. Mistes nøglerne, skal Google-kontiene forbindes igen.
-  Blodsukkermålingerne gemmes aldrig.
-- **`familyhub_web_app_files`** (`/app/app_files`): filer, appen gemmer (endnu ingen).
-
-Volumes overlever, når containeren bygges om eller fjernes med `docker compose down`. Kun `docker compose down -v`
-sletter dem. Backup, mens Family Hub er stoppet, så databasen er i ro:
-
-```bash
-cd ~/familyhub && docker compose stop
-docker run --rm -v familyhub_web_app_dbs:/data -v familyhub_web_app_files:/files -v "$PWD":/backup alpine \
-  tar -czf /backup/familyhub-backup.tar.gz -C / data files
-docker compose start
-```
-
-**Data fra en ældre version:** versioner fra før `app.db` gemte data i volumen `familyhub_familyhub-data` (eller i
-mappen i `FAMILYHUB_DATA`). `docker-compose.yml` monterer den skrivebeskyttet på `/legacy`, og første start flytter
-dataene ind i `app.db` af sig selv. Hvert område flyttes kun én gang, og den gamle volumen ændres aldrig.
-
-## Nyttige kommandoer på serveren
-
-```bash
-cd ~/familyhub
-docker compose ps                   # kører den? (healthy)
-docker compose logs -f              # følg loggen (den gemmes også i /app/app_dbs/log.db)
-docker compose restart              # genstart (skærmen genindlæser selv)
-docker compose down                 # stop (data bliver)
-```
-
-`GET /health` svarer `Healthy`, når appen kører. Docker bruger den som healthcheck.
-
-## Struktur
-
-```
-web/                       Appen (ét projekt, Blazor Server)
-  components/              Skærmene: layout, forside, indstillinger, designsystemet (Ui)
-                           og menuerne Calendar, School, MealPlan og Dexcom
-  controllers/             Adresser, der ikke er skærme: /health og /privacypolicy
-  managers/                Logikken bag hver menu og dens regler (Rules/)
-  repositories/            Adgang til databaserne app.db og log.db
-  services/                De eksterne systemer: Google, skolekalendere, opskriftsbog, Mambeno, printer, Dexcom
-  bgworkers/               Baggrundsjob: hentning fra de eksterne systemer, print og oprydning i loggen
-  data/                    EF Core: WebDbContext, tabeller, migrations og seeds
-  infrastructure/          Opsætning: fejlhåndtering, logning, konfiguration, tid og import af data fra ældre versioner
-  extensions/              Små hjælpefunktioner
-  wwwroot/                 Css, skrifttype og scripts
-  app_dbs/, app_files/     Databaserne og appens filer. Kun mapperne er i git
-web/Dockerfile             Imaget (byg og kør)
-docker-compose.yml         Serveren. Indstillinger fra .env (skabelon: .env.example)
-deploy/
-  publish-server.ps1       Byg, send og start på serveren
-  forbind-google.ps1       Google-login gennem en SSH-tunnel
-  server/                  Scripts, der køres på serveren
-```
-
-## Licens
-
-Family Hub er udgivet under [Creative Commons Attribution-NonCommercial 4.0 International](LICENSE.txt)
-(CC BY-NC 4.0). Du må bruge, ændre og dele koden, når du nævner ophavet og ikke bruger den kommercielt.
-
-Skrifttypen, ikonerne og NuGet-pakkerne har deres egne licenser. De står i
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+- Indstillinger med en standardværdi står som kommentarer i `.env.example`. Fjern `#` for at ændre dem. En linje som `Dexcom__BaseUrl=` overskriver standardværdien med ingenting.
+- Alle indstillinger i `web/appsettings.json` kan sættes på samme måde, fx `Dexcom__WorkerIntervalSeconds=120`.
+- Brug almindelige nøgler til de eksterne systemer og aldrig deres master-nøgler. `.env` er i `.gitignore` og `.dockerignore`, så den kommer hverken i git eller i imaget.
+- **Google-login** virker kun, når Family Hub er åbnet via https eller `localhost`. Tilføj omdirigerings-URI'en `https://<domæne>/kalender/google/callback` i OAuth-klienten, hvis Family Hub har eget domæne med https. Ellers tilføj `http://localhost:5099/kalender/google/callback`, åbn en SSH-tunnel fra en computer med `ssh -N -L 5099:localhost:8080 <bruger>@<server>`, og åbn `http://localhost:5099/kalender/indstillinger` dér.

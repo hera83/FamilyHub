@@ -53,7 +53,7 @@ ENV ASPNETCORE_HTTP_PORTS=8080 \
     TZ=Europe/Copenhagen
 EXPOSE 8080
 
-# deploy/server/update.sh og køkkenskærmen venter på /health.
+# Docker tjekker selv, at /health svarer.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=3 \
     CMD curl -fsS http://localhost:8080/health || exit 1
 
