@@ -16,12 +16,6 @@ public sealed class FamilyHubOptions
     public string TimeZone { get; set; } = "Europe/Copenhagen";
 
     /// <summary>
-    /// Folder for data files (settings, databases). Empty = the OS default
-    /// (<c>%LOCALAPPDATA%\FamilyHub</c> on Windows, <c>~/.local/share/FamilyHub</c> on Linux).
-    /// </summary>
-    public string? DataDirectory { get; set; }
-
-    /// <summary>
     /// Starting point for a screen that has never been configured.
     /// Each screen can override these under Indstillinger → Denne skærm.
     /// </summary>

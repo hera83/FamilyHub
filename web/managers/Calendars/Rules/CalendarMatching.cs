@@ -13,7 +13,7 @@ public static class CalendarMatching
     private static readonly CultureInfo Danish = CultureInfo.GetCultureInfo("da-DK");
 
     /// <summary>
-    /// The family member a calendar most likely belongs to: "Emma", "Emmas fodbold" or "heine.ramskov@gmail.com"
+    /// The family member a calendar most likely belongs to: "Emma", "Emmas fodbold" or "anders.hansen@gmail.com"
     /// match on the first name. Null when nobody, or more than one, matches.
     /// </summary>
     public static FamilyMemberDto? GuessMember(CalendarSourceDto source, IReadOnlyList<FamilyMemberDto> members)
@@ -35,7 +35,7 @@ public static class CalendarMatching
         return Enum.GetValues<MemberColor>().Where(c => !used.Contains(c)).DefaultIfEmpty(MemberColor.Stone).First();
     }
 
-    // Letters only: "heine.ramskov2020@gmail.com" gives heine, ramskov, gmail, com.
+    // Letters only: "anders.hansen2020@gmail.com" gives anders, hansen, gmail, com.
     private static IEnumerable<string> Words(string text) =>
         Regex.Split(text, @"[^\p{L}]+")
             .Where(w => w.Length > 1)

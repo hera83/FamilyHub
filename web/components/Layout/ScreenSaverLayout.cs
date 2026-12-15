@@ -1,14 +1,5 @@
 namespace web.Components.Layout;
 
-/// <summary>Where the clock sits on the screen saver, in percent of the screen (0 = left/top, 100 = right/bottom).</summary>
-public readonly record struct ScreenSaverPosition(double LeftPercent, double TopPercent);
-
-/// <summary>
-/// Where the secondary bubble sits (e.g. the glucose in its ring): <see cref="LeftPercent"/> is its left edge in percent
-/// of the screen width; <see cref="TopPercent"/> works like the clock's (the bubble is pulled up by the same percent of itself).
-/// </summary>
-public readonly record struct ScreenSaverBubblePosition(double LeftPercent, double TopPercent);
-
 /// <summary>
 /// Places the clock – and a smaller bubble beside it – on the screen saver. Both drift slowly along long, smooth
 /// paths – a little every minute – so no part of the panel shows the same thing all night. Pure functions – see ScreenSaverTests.

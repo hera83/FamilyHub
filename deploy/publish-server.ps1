@@ -12,7 +12,7 @@
     (se README.md). Serveren skal have Docker med compose-plugin; imaget bygges på serveren.
 
 .EXAMPLE
-    .\deploy\publish-server.ps1 -Server homelab.local -User heine
+    .\deploy\publish-server.ps1 -Server homelab.local -User <bruger>
     Første installation og alle opdateringer. Køkkenskærmen genindlæser selv.
 
 .EXAMPLE

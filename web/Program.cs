@@ -120,9 +120,8 @@ builder.Services.AddOptions<FamilyHubOptions>()
     .Validate(o => TimeZoneResolver.TryFind(o.TimeZone, out _), "FamilyHub:TimeZone er ikke en kendt tidszone (brug fx 'Europe/Copenhagen').")
     .ValidateOnStart();
 
-// Clock and data folder.
+// Clock.
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<IAppDataPaths, AppDataPaths>();
 builder.Services.AddSingleton<IHubClock, HubClock>();
 
 // ASP.NET's keys (they protect the Google tokens) live in app.db, so one backup of app_dbs/ holds both data and keys.
@@ -150,6 +149,7 @@ builder.Services.AddHttpClient(SchoolCalendarService.HttpClientName, client => c
 var appDb = new SqliteConnectionStringBuilder(builder.Configuration.GetConnectionString("Default") ?? "Data Source=app_dbs/app.db");
 appDb.DataSource = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, Environment.ExpandEnvironmentVariables(appDb.DataSource)));
 Directory.CreateDirectory(Path.GetDirectoryName(appDb.DataSource)!);
+builder.Services.AddSingleton(new AppDatabaseSettings(appDb.DataSource));
 builder.Services.AddDbContextFactory<WebDbContext>(options => options.UseSqlite(appDb.ToString()));
 
 // Repositories

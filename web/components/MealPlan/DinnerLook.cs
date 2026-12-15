@@ -21,6 +21,3 @@ public static class DinnerLook
     public static string Summary(RecipeDto recipe) =>
         string.Join(" · ", new[] { recipe.TimeText, recipe.HasCategory ? recipe.Category : null }.OfType<string>());
 }
-
-/// <summary>A day's dinner (all its dishes) dragged to another day.</summary>
-public readonly record struct DinnerMove(DateOnly From, DateOnly To);

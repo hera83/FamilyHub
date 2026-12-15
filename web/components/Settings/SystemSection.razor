@@ -5,7 +5,7 @@
 @using Microsoft.AspNetCore.Hosting.Server.Features
 @using Microsoft.Extensions.Hosting
 @implements IDisposable
-@inject IAppDataPaths Paths
+@inject AppDatabaseSettings Database
 @inject IServer Server
 @inject IHostEnvironment Environment
 @inject IHubClock Clock
@@ -22,7 +22,7 @@
                 <dt>Kører siden</dt>
                 <dd>@StartedText</dd>
                 <dt>Datamappe</dt>
-                <dd class="hub-selectable">@Paths.Root</dd>
+                <dd class="hub-selectable">@Database.Folder</dd>
                 <dt>Maskine</dt>
                 <dd>@System.Environment.MachineName · @RuntimeInformation.OSDescription (@RuntimeInformation.OSArchitecture)</dd>
                 <dt>Platform</dt>

@@ -144,7 +144,8 @@ else
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Button '{Button}' failed", Text ?? AriaLabel ?? Title);
+            // Never the label: it may hold a name or an e-mail address (e.g. "Fjern <konto>"). The stack trace shows the handler.
+            Logger.LogError(ex, "Button failed (icon {Icon})", Icon?.ToString() ?? "none");
             Toasts.Error(ErrorMessage, "Prøv igen om lidt.");
         }
         finally

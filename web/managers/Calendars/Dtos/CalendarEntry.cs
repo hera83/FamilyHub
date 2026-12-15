@@ -18,6 +18,6 @@ public sealed record CalendarEntry(CalendarSourceDto Source, CalendarPreferenceD
 
     public MemberColor Color => Member?.Color ?? Preference.Color;
 
-    /// <summary>"Charlotte" or "Fælles".</summary>
+    /// <summary>"Mette" or "Fælles".</summary>
     public string OwnerLabel => Member?.Name ?? "Fælles";
 }

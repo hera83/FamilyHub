@@ -39,11 +39,11 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=build /app .
 
-# Datamappen (husstand, nøgler, kalender) monteres som volumen af docker-compose.yml.
+# Den gamle datamappe /data (kun læst af importen til app.db) monteres som volumen af docker-compose.yml.
 # app_dbs/ (log.db) og app_files/ skal kunne skrives af brugeren "app".
 RUN mkdir -p /data /app/app_dbs /app/app_files && chown "$APP_UID:$APP_UID" /data /app/app_dbs /app/app_files
 
-ENV FamilyHub__DataDirectory=/data \
+ENV LegacyImport__DataDirectory=/data \
     ASPNETCORE_HTTP_PORTS=8080 \
     DOTNET_NOLOGO=1 \
     TZ=Europe/Copenhagen

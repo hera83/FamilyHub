@@ -11,7 +11,7 @@ public sealed record FamilyMemberDto
 
     public MemberColor Color { get; init; } = MemberColor.Sage;
 
-    /// <summary>"C" for Charlotte, "AM" for Anne Marie.</summary>
+    /// <summary>"M" for Mette, "AM" for Anne Marie.</summary>
     public string Initials
     {
         get

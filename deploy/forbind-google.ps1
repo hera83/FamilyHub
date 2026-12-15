@@ -14,7 +14,7 @@
     Se afsnittet "Forbind Google-kontoen" i README.md.
 
 .EXAMPLE
-    .\deploy\forbind-google.ps1 -Server homelab.local -User heine
+    .\deploy\forbind-google.ps1 -Server homelab.local -User <bruger>
     Forbind en konto, flere konti, eller forbind en konto igen.
 #>
 param(

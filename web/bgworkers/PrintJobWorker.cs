@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using web.Managers.PrintJobs;
 using web.Managers.PrintJobs.Interfaces;
 

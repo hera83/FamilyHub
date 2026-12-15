@@ -34,7 +34,7 @@ Eksemplerne bruger `homelab.local` som serveren og `familyhub.local` som Pi'en. 
 Fra projektmappen på den bærbare:
 
 ```powershell
-.\deploy\publish-server.ps1 -Server homelab.local -User heine
+.\deploy\publish-server.ps1 -Server homelab.local -User <bruger>
 ```
 
 Scriptet kører alle tests, sender kildekoden til `~/familyhub` på serveren (aldrig `.env`, nøgler eller bin/obj),
@@ -59,7 +59,7 @@ docker compose up -d --build        # eller: bash deploy/server/update.sh
 Alle indstillinger og hemmeligheder står i `.env` på serveren, ved siden af `docker-compose.yml`:
 
 ```bash
-ssh heine@homelab.local
+ssh <bruger>@homelab.local
 nano ~/familyhub/.env
 ```
 
@@ -92,7 +92,7 @@ https (reverse proxy), så åbn `https://<domæne>/kalender/indstillinger` og tr
 Ellers logger du ind fra den bærbare gennem en SSH-tunnel:
 
 ```powershell
-.\deploy\forbind-google.ps1 -Server homelab.local -User heine
+.\deploy\forbind-google.ps1 -Server homelab.local -User <bruger>
 ```
 
 Browseren åbner Kalenderindstillinger. Tryk **Forbind Google-konto**, log ind, og tryk Enter i terminalen.
@@ -123,7 +123,7 @@ Bruger du en reverse proxy foran, skal WebSockets være slået til.
 ## Opdatering
 
 ```powershell
-.\deploy\publish-server.ps1 -Server homelab.local -User heine
+.\deploy\publish-server.ps1 -Server homelab.local -User <bruger>
 ```
 
 Køkkenskærmen viser kort "Et øjeblik …" og genindlæser af sig selv, når den nye version kører.
@@ -135,12 +135,12 @@ Family Hub gemmer sine data to steder i containeren:
 
 - **`/app/app_dbs`**: databasen `app.db` og loggen `log.db`. `app.db` indeholder husstanden og nøglerne, der
   krypterer den gemte Google-adgang. Mistes nøglerne, skal Google-kontiene forbindes igen.
-- **`/data`**: kalender, skoleskemaer og madplan, som flyttes ind i `app.db` et område ad gangen.
+- **`/data`**: de gamle data fra før `app.db`. De læses kun af importen og bruges ellers ikke.
 
 Første gang en version med `app.db` starter, flytter den de gamle data fra `/data` ind i `app.db` af sig selv.
 Nøglerne (`/data/keys`) flyttes først, derefter husstanden (`/data/household.json`). `/data` læses kun og ændres aldrig af importen, og hvert område flyttes kun én
 gang (tabellen `LegacyImports` i `app.db` holder styr på det). Indstillingen `LegacyImport:DataDirectory` peger på
-den gamle mappe. Tom betyder `FamilyHub:DataDirectory` (`/data`).
+den gamle mappe (`/data` i Docker).
 
 `/app/app_dbs` har endnu ingen volumen, så `app.db` starter forfra, når containeren genskabes. Nøglerne og
 husstanden flyttes så igen fra `/data`, og ændringer i husstanden siden sidste flytning mistes. `/data` ligger i en Docker-volumen eller i en mappe på serveren:

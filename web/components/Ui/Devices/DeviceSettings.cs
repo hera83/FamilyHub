@@ -1,32 +1,5 @@
 namespace web.Components.Ui;
 
-/// <summary>When the on-screen keyboard is offered.</summary>
-public enum KeyboardMode
-{
-    /// <summary>Shown when a text field is tapped with a finger on a touch screen (default).</summary>
-    Auto,
-
-    /// <summary>Shown whenever a text field gets focus, regardless of input device.</summary>
-    Always,
-
-    /// <summary>Never shown on this screen.</summary>
-    Off,
-}
-
-public enum ThemeMode
-{
-    /// <summary>Light by day, dark during the night hours.</summary>
-    Auto,
-    Light,
-    Dark,
-}
-
-public enum ResolvedTheme
-{
-    Light,
-    Dark,
-}
-
 /// <summary>
 /// Settings that belong to one physical screen (the kitchen display, a laptop, a phone).
 /// Stored in that browser's localStorage – never shared between screens.

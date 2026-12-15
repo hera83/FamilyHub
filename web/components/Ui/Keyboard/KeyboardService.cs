@@ -1,14 +1,5 @@
 namespace web.Components.Ui;
 
-public enum KeyboardVisibility
-{
-    Hidden,
-    Expanded,
-
-    /// <summary>Collapsed to a small "Vis tastatur" button while the field keeps focus.</summary>
-    Minimized,
-}
-
 /// <summary>
 /// State of the on-screen keyboard for one screen. The keyboard itself decides when to
 /// appear (see KeyboardPolicy and keyboard.js); pages normally never touch this.
