@@ -1,12 +1,11 @@
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
-using web.Components.MealPlan;
 using web.Extensions;
 using web.Managers.Recipes.Rules;
 using web.Repositories.RecipeBookSnapshots.Dtos;
 
-namespace web.Managers.PrintJobs;
+namespace web.Managers.PrintJobs.Pdf;
 
 /// <summary>
 /// A recipe as an A4 PDF for the kitchen: title, facts and photo at the top, the ingredients in a column on the left and
@@ -87,7 +86,7 @@ public static class RecipePdf
 
         column.Item().Text(recipe.Title).FontSize(26).Bold().LineHeight(1.1f);
 
-        var facts = new[] { DinnerLook.Time(recipe), DinnerLook.Servings(recipe), recipe.Difficulty?.Label() }.OfType<string>().ToList();
+        var facts = new[] { recipe.TimeText, recipe.ServingsText, recipe.Difficulty?.Label() }.OfType<string>().ToList();
         if (facts.Count > 0)
         {
             column.Item().PaddingTop(2).Text(string.Join("   ·   ", facts)).FontSize(11).FontColor(Muted);

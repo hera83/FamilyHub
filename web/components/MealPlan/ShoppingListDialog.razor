@@ -8,8 +8,7 @@
 @inject IShoppingListManager Shopping
 @inject IMealPlanManager MealPlan
 @inject IRecipeManager Recipes
-@inject ShoppingListPrinter Printer
-@inject PrintService Printing
+@inject IPrintJobManager Printing
 @inject IToastService Toasts
 @inject ILogger<ShoppingListDialog> Logger
 
@@ -112,7 +111,7 @@
         </div>
     </ChildContent>
     <Footer>
-        @if (Printer.IsConfigured)
+        @if (printConfigured)
         {
             <div class="sl-print">
                 <HubButton Icon="IconName.Printer" OnClick="PrintAsync" Disabled="@(loading || list.Remaining == 0)"
@@ -191,13 +190,15 @@
     }
 
     private PrintJobToasts? jobs;
+    private bool printConfigured;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         jobs = new PrintJobToasts(Printing, Toasts, InvokeAsync, "Indkøbslisten blev ikke udskrevet", "Listen udskrives, når det er ordnet.");
         Shopping.Changed += OnDataChanged;
         MealPlan.Changed += OnDataChanged;
         Recipes.Changed += OnDataChanged;
+        printConfigured = await Printing.IsConfiguredAsync();
     }
 
     protected override async Task OnParametersSetAsync()
@@ -300,9 +301,9 @@
         PrintJob job;
         try
         {
-            job = await Printer.PrintAsync(list);
+            job = await Printing.PrintShoppingListAsync(list);
         }
-        catch (PrintApiException ex)
+        catch (PrintException ex)
         {
             // The message is short and Danish ("Printeren svarer ikke."), so it says what to do.
             Toasts.Error("Indkøbslisten blev ikke udskrevet", ex.Message);

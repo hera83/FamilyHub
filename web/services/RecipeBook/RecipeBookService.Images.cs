@@ -4,7 +4,7 @@ using web.Services.RecipeBook.Dtos.Recipes;
 
 namespace web.Services.RecipeBook;
 
-// The recipes' photos (PUT and DELETE /recipes/{id}/image).
+// The recipes' photos (PUT and DELETE /recipes/{id}/image, and downloading a photo by its address).
 public partial class RecipeBookService
 {
     private const int ImageTimeoutFactor = 4;
@@ -34,4 +34,36 @@ public partial class RecipeBookService
 
     public Task RemoveRecipeImageAsync(int id, CancellationToken cancellationToken = default) =>
         DeleteAsync($"recipes/{Number(id)}/image", cancellationToken);
+
+    // The photo's address comes from the recipe (imageUrl) and may be on another host, so it is fetched without the key.
+    public async Task<byte[]> DownloadImageAsync(string imageUrl, CancellationToken cancellationToken = default)
+    {
+        if (!Uri.TryCreate(imageUrl, UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https"))
+        {
+            throw new RecipeBookException(HttpStatusCode.BadRequest, RecipeBookProblem.Invalid, "Billedet har ikke en gyldig adresse.");
+        }
+
+        using var client = httpClientFactory.CreateForImages();
+        using var message = new HttpRequestMessage(HttpMethod.Get, url);
+        using var response = await SendAsync(client, message, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            throw new RecipeBookException(HttpStatusCode.NotFound, RecipeBookProblem.NotFound, "Billedet findes ikke længere.", response.StatusCode);
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new RecipeBookException(response.StatusCode, RecipeBookProblem.Failed, "Billedet kunne ikke hentes.", response.StatusCode);
+        }
+
+        try
+        {
+            return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        }
+        catch (HttpRequestException ex)
+        {
+            // The connection broke halfway. (An image over RecipeImages.MaxBytes is refused by the client in SendAsync: Offline.)
+            throw new RecipeBookException(HttpStatusCode.BadGateway, RecipeBookProblem.Failed, "Billedet kunne ikke hentes.", response.StatusCode, innerException: ex);
+        }
+    }
 }

@@ -1,5 +1,4 @@
 using web.Components.Ui;
-using web.Extensions;
 using web.Managers.Recipes.Rules;
 using web.Repositories.Dinners.Dtos;
 using web.Repositories.RecipeBookSnapshots.Dtos;
@@ -18,21 +17,9 @@ public static class DinnerLook
             ? IconName.Utensils
             : IconName.BookOpen;
 
-    /// <summary>"45 min" – null when the recipe book has no time (0 = not filled in).</summary>
-    public static string? Time(RecipeDto recipe) =>
-        recipe.TotalTimeMinutes > 0 ? DanishFormatHelper.Duration(TimeSpan.FromMinutes(recipe.TotalTimeMinutes)) : null;
-
-    /// <summary>"4 personer" – null when not filled in.</summary>
-    public static string? Servings(RecipeDto recipe) => recipe.Servings switch
-    {
-        <= 0 => null,
-        1 => "1 person",
-        var n => $"{n} personer",
-    };
-
     /// <summary>"45 min · Aftensmad" – the facts that exist, for lists and cards.</summary>
     public static string Summary(RecipeDto recipe) =>
-        string.Join(" · ", new[] { Time(recipe), recipe.HasCategory ? recipe.Category : null }.OfType<string>());
+        string.Join(" · ", new[] { recipe.TimeText, recipe.HasCategory ? recipe.Category : null }.OfType<string>());
 }
 
 /// <summary>A day's dinner (all its dishes) dragged to another day.</summary>

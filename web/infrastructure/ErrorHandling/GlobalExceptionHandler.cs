@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics;
 using web.Services.Google;
 using web.Services.Mambeno;
+using web.Services.Print;
 using web.Services.RecipeBook;
 using web.Services.SchoolCalendar;
 
@@ -21,6 +22,7 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
             SchoolCalendarException ex => (int)ex.StatusCode,
             RecipeBookException ex => (int)ex.StatusCode,
             MambenoException ex => (int)ex.StatusCode,
+            PrintException ex => (int)ex.StatusCode,
             _ => StatusCodes.Status500InternalServerError
         };
 

@@ -7,7 +7,7 @@ using web.Managers.MealPlans.Rules;
 using web.Managers.ShoppingLists.Dtos;
 using web.Managers.ShoppingLists.Rules;
 
-namespace web.Managers.PrintJobs;
+namespace web.Managers.PrintJobs.Pdf;
 
 /// <summary>
 /// The shopping list as an A4 PDF to take to the shop: by section, in two columns, with a box to tick per grocery.

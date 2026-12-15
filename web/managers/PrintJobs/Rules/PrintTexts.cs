@@ -1,8 +1,10 @@
-namespace web.Services.Print;
+using web.Managers.PrintJobs.Dtos;
+
+namespace web.Managers.PrintJobs.Rules;
 
 /// <summary>
 /// Danish texts for what the printer and the print server report (IPP keywords, job states).
-/// The print server itself speaks English – screens show these instead. Pure functions – unit-tested.
+/// The print server itself speaks English – screens show these instead. Pure functions, unit-tested.
 /// </summary>
 public static class PrintTexts
 {

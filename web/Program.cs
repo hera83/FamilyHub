@@ -24,6 +24,7 @@ using web.Managers.Households.Interfaces;
 using web.Managers.MealPlans;
 using web.Managers.MealPlans.Interfaces;
 using web.Managers.PrintJobs;
+using web.Managers.PrintJobs.Interfaces;
 using web.Managers.Recipes;
 using web.Managers.Recipes.Interfaces;
 using web.Managers.SchoolCalendars;
@@ -64,6 +65,7 @@ using web.Services.Google.Interfaces;
 using web.Services.Mambeno;
 using web.Services.Mambeno.Interfaces;
 using web.Services.Print;
+using web.Services.Print.Interfaces;
 using web.Services.RecipeBook;
 using web.Services.RecipeBook.Interfaces;
 using web.Services.SchoolCalendar;
@@ -114,12 +116,7 @@ builder.Services.AddOptions<FamilyHubOptions>()
     .Validate(o => TimeZoneResolver.TryFind(o.TimeZone, out _), "FamilyHub:TimeZone er ikke en kendt tidszone (brug fx 'Europe/Copenhagen').")
     .ValidateOnStart();
 
-// The external systems that are still options classes (rebuilt in step 11-12). An empty address or key = not set up.
-builder.Services.AddOptions<PrintApiOptions>()
-    .Bind(builder.Configuration.GetSection(PrintApiOptions.SectionName))
-    .Validate(o => string.IsNullOrWhiteSpace(o.BaseUrl) || o.TryGetBaseUri(out _),
-        $"{PrintApiOptions.SectionName}:BaseUrl skal være tom eller en http(s)-adresse, fx http://homelab.local:8080.")
-    .ValidateOnStart();
+// The external system that is still an options class (rebuilt in step 12). An empty address or key = not set up.
 builder.Services.AddOptions<DexcomOptions>()
     .Bind(builder.Configuration.GetSection(DexcomOptions.SectionName))
     .Validate(o => string.IsNullOrWhiteSpace(o.BaseUrl) || o.TryGetBaseUri(out _),
@@ -138,11 +135,12 @@ builder.Services.AddDataProtection()
 
 // HTTP clients for the external systems.
 builder.Services.AddHttpClient();
-builder.Services.AddHttpClient(PrintApiClient.HttpClientName);
+builder.Services.AddHttpClient(PrintHttpClientFactory.HttpClientName);
 builder.Services.AddHttpClient(DexcomService.HttpClientName);
 builder.Services.AddHttpClient(MambenoHttpClientFactory.HttpClientName);
 builder.Services.AddHttpClient(RecipeBookHttpClientFactory.HttpClientName);
-builder.Services.AddHttpClient(RecipePrinter.HttpClientName);
+// A recipe photo for the printout: no key, at most RecipeImages.MaxBytes (RecipeBookHttpClientFactory.CreateForImages).
+builder.Services.AddHttpClient(RecipeBookHttpClientFactory.ImageHttpClientName);
 builder.Services.AddHttpClient(GoogleHttpClientFactory.HttpClientName);
 // A school calendar link holds a private key (in the query or, e.g. at Google, in the path) - so no request logging for it.
 // The timeout is set per call from SchoolCalendar:RequestTimeoutSeconds (SchoolCalendarService).
@@ -196,13 +194,10 @@ builder.Services.AddSingleton<ISchoolCalendarManager, SchoolCalendarManager>();
 builder.Services.AddSingleton<IRecipeManager, RecipeManager>();
 builder.Services.AddSingleton<IMealPlanManager, MealPlanManager>();
 builder.Services.AddSingleton<IShoppingListManager, ShoppingListManager>();
-builder.Services.AddSingleton<PrintService>();
-builder.Services.AddSingleton<RecipePrinter>();
-builder.Services.AddSingleton<ShoppingListPrinter>();
+builder.Services.AddSingleton<IPrintJobManager, PrintJobManager>();
 builder.Services.AddSingleton<GlucoseMonitor>();
 
 // Eksterne services
-builder.Services.AddSingleton<PrintApiClient>();
 builder.Services.AddSingleton<IDexcomService, DexcomService>();
 builder.Services.AddSingleton<IGoogleConfigurationProvider, GoogleConfigurationProvider>();
 builder.Services.AddSingleton<GoogleHttpClientFactory>();
@@ -214,6 +209,9 @@ builder.Services.AddSingleton<IRecipeBookService, RecipeBookService>();
 builder.Services.AddSingleton<IMambenoConfigurationProvider, MambenoConfigurationProvider>();
 builder.Services.AddSingleton<MambenoHttpClientFactory>();
 builder.Services.AddSingleton<IMambenoService, MambenoService>();
+builder.Services.AddSingleton<IPrintConfigurationProvider, PrintConfigurationProvider>();
+builder.Services.AddSingleton<PrintHttpClientFactory>();
+builder.Services.AddSingleton<IPrintService, PrintService>();
 
 // The screen's own UI services: one per screen (Blazor circuit).
 builder.Services.AddScoped<IToastService, ToastService>();
@@ -232,7 +230,7 @@ builder.Services.AddHostedService<SchoolCalendarSyncWorker>();
 var app = builder.Build();
 
 // A wrong address is a mistake in the setup, so the app stops at start with the key's name (an empty key is fine: not set up).
-// The recipe book always has an address; Mambeno may be empty.
+// The recipe book always has an address; Mambeno and the printer may be empty.
 if (!RecipeBookSettings.TryGetBaseUri(app.Configuration[$"{RecipeBookConfigurationProvider.Section}:BaseUrl"], out _))
 {
     throw new InvalidOperationException($"{RecipeBookConfigurationProvider.Section}:BaseUrl skal være en http(s)-adresse, fx https://opskriftsbog.ramskov.pro/api/v1.");
@@ -241,6 +239,15 @@ var mambenoBaseUrl = app.Configuration[$"{MambenoConfigurationProvider.Section}:
 if (!string.IsNullOrWhiteSpace(mambenoBaseUrl) && !MambenoSettings.TryGetBaseUri(mambenoBaseUrl, out _))
 {
     throw new InvalidOperationException($"{MambenoConfigurationProvider.Section}:BaseUrl skal være tom eller en http(s)-adresse, fx https://mambeno.appcore.cc.");
+}
+var printBaseUrl = app.Configuration[$"{PrintConfigurationProvider.Section}:BaseUrl"];
+if (!string.IsNullOrWhiteSpace(printBaseUrl) && !PrintSettings.TryGetBaseUri(printBaseUrl, out _))
+{
+    throw new InvalidOperationException($"{PrintConfigurationProvider.Section}:BaseUrl skal være tom eller en http(s)-adresse, fx http://homelab.local:8080.");
+}
+if (!PrintSettings.TryParsePrinterId(app.Configuration[$"{PrintConfigurationProvider.Section}:PrinterId"], out _))
+{
+    throw new InvalidOperationException($"{PrintConfigurationProvider.Section}:PrinterId skal være tom eller et positivt heltal (printerens id på printserveren).");
 }
 
 // app.db: migrations, start data, the old data and the household, before anything uses the database or DataProtection.

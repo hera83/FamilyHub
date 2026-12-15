@@ -1,3 +1,4 @@
+using web.Extensions;
 using web.Managers.Recipes.Dtos;
 using web.Repositories.RecipeBookSnapshots.Dtos;
 
@@ -14,6 +15,17 @@ public static class RecipeRules
 
         /// <summary>The recipe says how many people it is for, so it can be scaled.</summary>
         public bool CanScale => recipe.Servings > 0;
+
+        /// <summary>"45 min", or null when the recipe book has no time (0 = not filled in). Shown on the screen and on paper.</summary>
+        public string? TimeText => recipe.TotalTimeMinutes > 0 ? DanishFormatHelper.Duration(TimeSpan.FromMinutes(recipe.TotalTimeMinutes)) : null;
+
+        /// <summary>"4 personer", or null when not filled in.</summary>
+        public string? ServingsText => recipe.Servings switch
+        {
+            <= 0 => null,
+            1 => "1 person",
+            var n => $"{n} personer",
+        };
     }
 
     extension(RecipeIngredientDto ingredient)

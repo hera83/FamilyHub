@@ -34,6 +34,12 @@ public interface IRecipeBookService
     /// <summary><c>DELETE /recipes/{id}/image</c>.</summary>
     Task RemoveRecipeImageAsync(int id, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Downloads a photo from its address (a recipe's <c>imageUrl</c>) without the key, because it may be on another host.
+    /// At most 10 MB and 10 seconds (<see cref="RecipeBookHttpClientFactory.ImageTimeout"/>).
+    /// </summary>
+    Task<byte[]> DownloadImageAsync(string imageUrl, CancellationToken cancellationToken = default);
+
     /// <summary><c>GET /categories</c>: with the number of recipes in each.</summary>
     Task<List<CategoryResponseDto>> GetCategoriesAsync(CancellationToken cancellationToken = default);
 

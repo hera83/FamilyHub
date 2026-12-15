@@ -19,6 +19,7 @@ Servicen er tilstandsløs og logger ikke. `RecipeBookConfigurationProvider` læs
 | `DeleteRecipeAsync(int id)` | `DELETE recipes/{id}` | Sletter opskriften med ingredienser, trin og foto. |
 | `SetRecipeImageAsync(int id, Stream image, string fileName)` | `PUT recipes/{id}/image` | Uploader eller erstatter fotoet (multipart). Kun jpg, png, webp og gif og højst 10 MB (`RecipeImages`). |
 | `RemoveRecipeImageAsync(int id)` | `DELETE recipes/{id}/image` | Fjerner fotoet. |
+| `DownloadImageAsync(string imageUrl)` | `GET <imageUrl>` | Henter fotoet til et printet opskriftsark. Adressen er opskriftens `imageUrl` (en fuld http(s)-adresse). Kaldet sendes uden nøgle på HTTP-klienten `RecipeBook.Images` med 10 sekunders timeout og højst 10 MB (`RecipeImages.MaxBytes`). |
 | `GetCategoriesAsync()` | `GET categories` | Alle kategorier med antal opskrifter. |
 | `GetCategoryAsync(int id)` | `GET categories/{id}` | Én kategori, eller `null`. |
 | `CreateCategoryAsync(CategoryRequestDto request)` | `POST categories` | Opretter en kategori. Et navn, der er i brug, giver 409. |
@@ -42,8 +43,12 @@ Alle fejl kastes som `RecipeBookException` med `StatusCode` (det, appen ville sv
 | 400 og 422 | `Invalid` | 400/422 | API'ets egen tekst, ellers "Opskriftsbogen afviste oplysningerne." |
 | Andre fejlsvar (fx 5xx) | `Failed` | API'ets statuskode | "Opskriftsbogen svarede med en fejl." |
 | Svaret kan ikke læses | `Failed` | 502 | "Opskriftsbogen svarede med noget uventet." Endpoint og type står i den indre exception. |
+| `DownloadImageAsync`: adressen er ikke en http(s)-adresse | `Invalid` | 400 | "Billedet har ikke en gyldig adresse." |
+| `DownloadImageAsync`: 404 | `NotFound` | 404 | "Billedet findes ikke længere." |
+| `DownloadImageAsync`: andre fejlsvar | `Failed` | API'ets statuskode | "Billedet kunne ikke hentes." |
+| `DownloadImageAsync`: billedet er over 10 MB | `Offline` | 502 | "Opskriftsbogen kan ikke nås lige nu." HTTP-klienten afviser svaret, mens det hentes, og grænsen står i den indre exception. |
 
 ## Faldgruber
 - Sværhedsgraderne hedder "Let", "Middel" og "Svær" i API'et. `RecipeRules.ParseDifficulty` skelner mellem store og små bogstaver.
-- Et foto vises fra API'ets egen adresse (`imageUrl`). Billedet hentes ikke af servicen (print henter det i step 11).
+- Et foto vises på skærmen fra API'ets egen adresse (`imageUrl`). Servicen henter det kun til print (`DownloadImageAsync`), og uden nøgle, fordi adressen kan pege på en anden host end API'et.
 - `BaseUrl` skal pege på API-versionen (`/api/v1`). Uden den rammer alle kald forkert og giver 404.

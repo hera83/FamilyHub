@@ -2,8 +2,7 @@
     A planned dish (main course, starter or dessert): the dish first (photo, time, ingredients), then what can be done –
     change it, remove it (with "Fortryd") or print the recipe. Moving a day's dinner is done by dragging it in the week.
 *@
-@inject RecipePrinter Printer
-@inject PrintService Printing
+@inject IPrintJobManager Printing
 @inject IToastService Toasts
 @implements IDisposable
 
@@ -73,7 +72,7 @@
         }
     </ChildContent>
     <Footer>
-        @if (Recipe is { } printable && Printer.IsConfigured)
+        @if (Recipe is { } printable && printConfigured)
         {
             <div class="mp-details__print">
                 <HubButton Variant="ButtonVariant.Secondary" Icon="IconName.Printer" OnClick="() => PrintAsync(printable)"
@@ -118,12 +117,12 @@
     private static IReadOnlyList<(IconName Icon, string Text)> Facts(RecipeDto recipe)
     {
         var facts = new List<(IconName, string)>();
-        if (DinnerLook.Time(recipe) is { } time)
+        if (recipe.TimeText is { } time)
         {
             facts.Add((IconName.Clock, time));
         }
 
-        if (DinnerLook.Servings(recipe) is { } servings)
+        if (recipe.ServingsText is { } servings)
         {
             facts.Add((IconName.Users, servings));
         }
@@ -152,9 +151,13 @@
     // ------------------------------------------------------------------ print
 
     private PrintJobToasts? jobs;
+    private bool printConfigured;
 
-    protected override void OnInitialized() =>
+    protected override async Task OnInitializedAsync()
+    {
         jobs = new PrintJobToasts(Printing, Toasts, InvokeAsync, "Opskriften blev ikke udskrevet", "Opskriften udskrives, når det er ordnet.");
+        printConfigured = await Printing.IsConfiguredAsync();
+    }
 
     public void Dispose() => jobs?.Dispose();
 
@@ -163,9 +166,9 @@
         PrintJob job;
         try
         {
-            job = await Printer.PrintAsync(recipe);
+            job = await Printing.PrintRecipeAsync(recipe);
         }
-        catch (PrintApiException ex)
+        catch (PrintException ex)
         {
             // The message is short and Danish ("Printeren svarer ikke."), so it says what to do.
             Toasts.Error("Opskriften blev ikke udskrevet", ex.Message);

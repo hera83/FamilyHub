@@ -1,6 +1,7 @@
 using web.Components.Ui;
-using web.Managers.PrintJobs;
-using web.Services.Print;
+using web.Managers.PrintJobs.Dtos;
+using web.Managers.PrintJobs.Interfaces;
+using web.Managers.PrintJobs.Rules;
 
 namespace web.Components.MealPlan;
 
@@ -12,7 +13,7 @@ internal sealed class PrintJobToasts : IDisposable
 {
     // Jobs printed from this screen, with the last problem told.
     private readonly Dictionary<Guid, string?> printed = [];
-    private readonly PrintService printing;
+    private readonly IPrintJobManager printing;
     private readonly IToastService toasts;
     private readonly Func<Action, Task> invokeAsync;
     private readonly string failedTitle;
@@ -21,7 +22,7 @@ internal sealed class PrintJobToasts : IDisposable
     /// <param name="invokeAsync">The component's <c>InvokeAsync</c> – job changes come from a background thread.</param>
     /// <param name="failedTitle">"Opskriften blev ikke udskrevet".</param>
     /// <param name="waitingText">Under a problem: "Opskriften udskrives, når det er ordnet."</param>
-    public PrintJobToasts(PrintService printing, IToastService toasts, Func<Action, Task> invokeAsync, string failedTitle, string waitingText)
+    public PrintJobToasts(IPrintJobManager printing, IToastService toasts, Func<Action, Task> invokeAsync, string failedTitle, string waitingText)
     {
         this.printing = printing;
         this.toasts = toasts;

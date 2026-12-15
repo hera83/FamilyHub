@@ -1,10 +1,11 @@
 using System.Globalization;
+using web.Managers.PrintJobs.Dtos;
 
-namespace web.Services.Print;
+namespace web.Managers.PrintJobs.Rules;
 
 /// <summary>
 /// The print server's rules, checked before sending – so the answer is Danish and nothing large is sent in vain.
-/// Pure functions – unit-tested.
+/// Pure functions, unit-tested.
 /// </summary>
 public static class PrintValidation
 {
