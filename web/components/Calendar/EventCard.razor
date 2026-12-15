@@ -27,7 +27,7 @@
 
 @code {
     [Parameter, EditorRequired]
-    public CalendarEvent Event { get; set; } = null!;
+    public CalendarEventDto Event { get; set; } = null!;
 
     [Parameter]
     public CalendarEntry? Calendar { get; set; }
@@ -48,7 +48,7 @@
     public bool Past { get; set; }
 
     [Parameter]
-    public EventCallback<CalendarEvent> OnSelect { get; set; }
+    public EventCallback<CalendarEventDto> OnSelect { get; set; }
 
     private string Owner => Calendar?.Member?.Name ?? Calendar?.Name ?? "";
 

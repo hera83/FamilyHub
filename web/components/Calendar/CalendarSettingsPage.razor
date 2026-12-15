@@ -1,7 +1,6 @@
 @attribute [Microsoft.AspNetCore.Components.Route(CalendarRoutes.SettingsPath)]
 @implements IDisposable
-@inject CalendarService Calendar
-@inject GoogleCredentialsProvider Credentials
+@inject ICalendarManager Calendar
 @inject IHouseholdManager Household
 @inject IHubClock Clock
 @inject NavigationManager Navigation
@@ -16,7 +15,6 @@
         {
             <InfoBox Tone="HubTone.Neutral" Title="Google-forbindelsen er ikke sat op endnu">
                 Udfyld GOOGLE_CLIENT_ID og GOOGLE_CLIENT_SECRET i .env på serveren, og genstart med docker compose up -d.
-                Eller læg nøglefilen fra Google Cloud her: <span class="cal-path">@Credentials.FilePath</span>
                 Vejledningen står i manualen.
             </InfoBox>
         }
@@ -46,7 +44,7 @@
                             @foreach (var account in Calendar.Accounts)
                             {
                                 <HubListItem Title="@account.Email" Icon="IconName.User"
-                                             Subtitle="@(account.NeedsReconnect ? "Skal forbindes igen" : $"Forbundet {DanishFormatHelper.LongDate(DateOnly.FromDateTime(account.ConnectedAt.DateTime)).ToLower(DanishFormatHelper.Culture)}")">
+                                             Subtitle="@(account.NeedsReconnect ? "Skal forbindes igen" : $"Forbundet {DanishFormatHelper.LongDate(DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(account.ConnectedAt, Clock.TimeZone))).ToLower(DanishFormatHelper.Culture)}")">
                                     <Trailing>
                                         @if (account.NeedsReconnect)
                                         {
@@ -93,7 +91,7 @@
             }
 
             <HubCard>
-                @if (Calendar.Calendars.Count == 0)
+                @if (calendars.Count == 0)
                 {
                     @if (Calendar.Status.LastAttempt is null || Calendar.Status.IsSyncing)
                     {
@@ -109,7 +107,7 @@
                 else
                 {
                     <HubList>
-                        @foreach (var calendar in Calendar.Calendars)
+                        @foreach (var calendar in calendars)
                         {
                             <HubListItem Title="@calendar.Name" Subtitle="@Subtitle(calendar)" OnClick="() => Edit(calendar)">
                                 <Leading>
@@ -184,10 +182,11 @@
 
     private bool isSignInAddress;
     private CalendarEntry? editing;
+    private IReadOnlyList<CalendarEntry> calendars = [];
     private IReadOnlyList<ChoiceOption<string>> ownerOptions = [];
     private IDisposable? tick;
 
-    // The key file is picked up without a restart, so this is checked on every render.
+    // A new key file is picked up when the page opens, without a restart.
     private bool canSignIn => isSignInAddress && Calendar.IsConfigured;
 
     private string SyncText
@@ -200,21 +199,25 @@
                 return "Opdaterer …";
             }
 
-            var every = $"Opdateres hvert {CalendarService.SyncInterval.TotalMinutes:0}. minut.";
+            var every = $"Opdateres hvert {Calendar.SyncInterval.TotalMinutes:0}. minut.";
             return status.LastSuccess is { } last
                 ? $"{every} Senest {DanishFormatHelper.RelativeDay(DateOnly.FromDateTime(last.DateTime), Clock.Today).ToLower(DanishFormatHelper.Culture)} kl. {DanishFormatHelper.Time(TimeOnly.FromDateTime(last.DateTime))}."
                 : every;
         }
     }
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
-        isSignInAddress = GoogleOAuthClient.CanSignInFrom(new Uri(Navigation.BaseUri));
+        isSignInAddress = GoogleSignIn.CanSignInFrom(new Uri(Navigation.BaseUri));
         BuildOwnerOptions();
+        BuildCalendars();
         Calendar.Changed += OnChanged;
         Household.Changed += OnHouseholdChanged;
         tick = Clock.SubscribeMinuteTick(time => OnChanged());
+        await Calendar.CheckConfigurationAsync();
     }
+
+    private void BuildCalendars() => calendars = CalendarOwners.Resolve(Calendar.Calendars, Household.Current.Members);
 
     private void BuildOwnerOptions() => ownerOptions =
     [
@@ -243,16 +246,17 @@
 
     private Task SetOwnerAsync(string value) => editing is { } calendar
         ? SaveAsync(calendar, p => value == SharedOwner
-            ? p with { MemberId = null, Color = CalendarMatching.NextSharedColor(Household.Current.Members, Calendar.Calendars.Where(c => c.Id != calendar.Id).Select(c => c.Preference)) }
+            ? p with { MemberId = null, Color = CalendarMatching.NextSharedColor(Household.Current.Members, calendars.Where(c => c.Id != calendar.Id).Select(c => c.Preference)) }
             : p with { MemberId = Guid.Parse(value) })
         : Task.CompletedTask;
 
     // Takes effect right away; the list behind the dialog shows the result, so no toast.
-    private async Task SaveAsync(CalendarEntry calendar, Func<CalendarPreference, CalendarPreference> update)
+    private async Task SaveAsync(CalendarEntry calendar, Func<CalendarPreferenceDto, CalendarPreferenceDto> update)
     {
         if (await Toasts.TryAsync(() => Calendar.UpdatePreferenceAsync(calendar.Id, update), "Ændringen blev ikke gemt", Logger))
         {
-            editing = Calendar.Calendars.FirstOrDefault(c => c.Id == calendar.Id);
+            BuildCalendars();
+            editing = calendars.FirstOrDefault(c => c.Id == calendar.Id);
         }
     }
 
@@ -270,13 +274,13 @@
         }
 
         var redirect = new Uri(new Uri(Navigation.BaseUri), CalendarRoutes.CallbackPath.TrimStart('/'));
-        Navigation.NavigateTo(Calendar.BeginSignIn(redirect).ToString(), forceLoad: true);
+        Navigation.NavigateTo((await Calendar.BeginSignInAsync(redirect)).ToString(), forceLoad: true);
     }
 
     // Remove right away and offer "Fortryd" instead of asking "Er du sikker?".
-    private async Task RemoveAsync(GoogleAccount account)
+    private async Task RemoveAsync(GoogleAccountDto account)
     {
-        await Calendar.RemoveAccountAsync(account.Id);
+        await Calendar.RemoveAccountAsync(account);
         Toasts.Undoable($"{account.Email} er fjernet", () => Calendar.RestoreAccountAsync(account));
     }
 
@@ -284,9 +288,10 @@
 
     private void OnChanged() => _ = InvokeAsync(() =>
     {
+        BuildCalendars();
         if (editing is { } calendar)
         {
-            editing = Calendar.Calendars.FirstOrDefault(c => c.Id == calendar.Id);
+            editing = calendars.FirstOrDefault(c => c.Id == calendar.Id);
         }
 
         StateHasChanged();
@@ -295,6 +300,12 @@
     private void OnHouseholdChanged(HouseholdDto settings) => _ = InvokeAsync(() =>
     {
         BuildOwnerOptions();
+        BuildCalendars();
+        if (editing is { } calendar)
+        {
+            editing = calendars.FirstOrDefault(c => c.Id == calendar.Id);
+        }
+
         StateHasChanged();
     });
 

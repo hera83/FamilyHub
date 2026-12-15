@@ -53,7 +53,7 @@
     public IReadOnlyList<DateOnly> Days { get; set; } = [];
 
     [Parameter, EditorRequired]
-    public IReadOnlyList<CalendarEvent> Events { get; set; } = [];
+    public IReadOnlyList<CalendarEventDto> Events { get; set; } = [];
 
     [Parameter, EditorRequired]
     public IReadOnlyDictionary<string, CalendarEntry> Calendars { get; set; } = new Dictionary<string, CalendarEntry>();
@@ -62,12 +62,12 @@
     public DateTimeOffset Now { get; set; }
 
     [Parameter]
-    public EventCallback<CalendarEvent> OnSelect { get; set; }
+    public EventCallback<CalendarEventDto> OnSelect { get; set; }
 
     [Parameter]
     public EventCallback<DateOnly> OnDaySelected { get; set; }
 
-    private CalendarEntry? Find(CalendarEvent e) => Calendars.GetValueOrDefault(e.CalendarId);
+    private CalendarEntry? Find(CalendarEventDto e) => Calendars.GetValueOrDefault(e.CalendarId);
 
     private static string DayClass(DateOnly day, DateOnly today)
     {

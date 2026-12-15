@@ -1,12 +1,12 @@
 using System.Text.Json.Serialization;
 
-namespace web.Managers.Calendars;
+namespace web.Repositories.CalendarSnapshots.Dtos;
 
 /// <summary>
-/// One appointment, already converted to the household's time zone.
-/// Recurring events arrive expanded, so every occurrence is its own <see cref="CalendarEvent"/>.
+/// One appointment in the household's time zone (the project's deviation 8). Recurring events arrive expanded, so every occurrence
+/// is its own event.
 /// </summary>
-public sealed record CalendarEvent
+public sealed record CalendarEventDto
 {
     public const int MaxTitleLength = 120;
 
@@ -58,18 +58,7 @@ public sealed record CalendarEvent
     /// <summary>True when the event touches <paramref name="day"/>.</summary>
     public bool OccursOn(DateOnly day) => day >= StartDate && day < EndDate;
 
-    /// <summary>Same event in the same calendar – used to merge results from several accounts or fetches.</summary>
+    /// <summary>Same event in the same calendar. Used to merge results from several accounts or fetches.</summary>
     [JsonIgnore]
     public string Key => $"{CalendarId}\n{Id}";
-}
-
-public enum EventRestriction
-{
-    None,
-
-    /// <summary>An invitation from someone else – only the organiser may change it.</summary>
-    Invitation,
-
-    /// <summary>Made by Google itself (birthdays from Contacts, events from Gmail) or locked by the calendar.</summary>
-    Locked,
 }

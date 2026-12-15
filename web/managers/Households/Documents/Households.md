@@ -21,4 +21,4 @@
 ## Faldgruber
 - Singleton med delt tilstand (projektets afvigelse 4). Komponenter abonnerer på `Changed` og afmelder sig i `Dispose`.
 - En abonnent, der fejler, logges som advarsel, og de andre får stadig besked.
-- Kalenderens og skolens managers bruger den midlertidigt direkte, indtil step 07 og 08 bygger dem om.
+- Skolens manager bruger den midlertidigt direkte, indtil step 08 bygger den om. Kalenderen læser medlemmerne via `IHouseholdRepository`, og skærmene kobler kalendere og medlemmer med `CalendarOwners`.

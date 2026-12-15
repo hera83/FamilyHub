@@ -1,20 +1,22 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using web.Data.Models;
+using web.Repositories.CalendarPreferences.Dtos;
+using web.Repositories.CalendarSnapshots.Dtos;
 using web.Repositories.Households.Dtos;
 
-namespace web.Managers.Calendars;
+namespace web.Managers.Calendars.Rules;
 
 /// <summary>Sensible defaults for a newly found calendar, so most families never have to adjust anything.</summary>
-internal static class CalendarMatching
+public static class CalendarMatching
 {
     private static readonly CultureInfo Danish = CultureInfo.GetCultureInfo("da-DK");
 
     /// <summary>
     /// The family member a calendar most likely belongs to: "Emma", "Emmas fodbold" or "heine.ramskov@gmail.com"
-    /// match on the first name. Null when nobody – or more than one – matches.
+    /// match on the first name. Null when nobody, or more than one, matches.
     /// </summary>
-    public static FamilyMemberDto? GuessMember(CalendarSource source, IReadOnlyList<FamilyMemberDto> members)
+    public static FamilyMemberDto? GuessMember(CalendarSourceDto source, IReadOnlyList<FamilyMemberDto> members)
     {
         var words = Words(source.Name).Concat(source.IsPrimary ? Words(source.Id.Split('@')[0]) : []).ToHashSet();
         var matches = members
@@ -25,7 +27,7 @@ internal static class CalendarMatching
     }
 
     /// <summary>The first colour not used by a family member or another shared calendar.</summary>
-    public static MemberColor NextSharedColor(IReadOnlyList<FamilyMemberDto> members, IEnumerable<CalendarPreference> preferences)
+    public static MemberColor NextSharedColor(IReadOnlyList<FamilyMemberDto> members, IEnumerable<CalendarPreferenceDto> preferences)
     {
         var used = members.Select(m => m.Color)
             .Concat(preferences.Where(p => p.MemberId is null).Select(p => p.Color))
@@ -33,7 +35,7 @@ internal static class CalendarMatching
         return Enum.GetValues<MemberColor>().Where(c => !used.Contains(c)).DefaultIfEmpty(MemberColor.Stone).First();
     }
 
-    // Letters only: "heine.ramskov2020@gmail.com" → heine, ramskov, gmail, com.
+    // Letters only: "heine.ramskov2020@gmail.com" gives heine, ramskov, gmail, com.
     private static IEnumerable<string> Words(string text) =>
         Regex.Split(text, @"[^\p{L}]+")
             .Where(w => w.Length > 1)

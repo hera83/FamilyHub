@@ -17,6 +17,12 @@ public class WebDbContext(DbContextOptions<WebDbContext> options) : DbContext(op
 
     public DbSet<FamilyMember> FamilyMembers => Set<FamilyMember>();
 
+    public DbSet<GoogleAccount> GoogleAccounts => Set<GoogleAccount>();
+
+    public DbSet<CalendarPreference> CalendarPreferences => Set<CalendarPreference>();
+
+    public DbSet<CalendarSnapshot> CalendarSnapshots => Set<CalendarSnapshot>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

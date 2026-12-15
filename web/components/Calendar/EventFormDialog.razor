@@ -1,4 +1,4 @@
-@inject CalendarService Calendar
+@inject ICalendarManager Calendar
 @inject IHubClock Clock
 
 @*
@@ -9,7 +9,7 @@
 <HubDialog Open="Open" OpenChanged="OpenChanged" Title="@(Event is null ? "Tilføj aftale" : "Ret aftale")" CloseOnBackdrop="false">
     <ChildContent>
         <HubTextField Label="Titel" Placeholder="Fx Tandlæge" Kind="InputKind.Text" AutoFocus="@(Event is null)"
-                      MaxLength="CalendarEvent.MaxTitleLength" Error="@titleError" @bind-Value="title" />
+                      MaxLength="CalendarEventDto.MaxTitleLength" Error="@titleError" @bind-Value="title" />
 
         @if (Event is { IsRecurring: true })
         {
@@ -89,7 +89,7 @@
 
     /// <summary>The appointment to change – null to add a new one.</summary>
     [Parameter]
-    public CalendarEvent? Event { get; set; }
+    public CalendarEventDto? Event { get; set; }
 
     /// <summary>Calendars that may get new appointments.</summary>
     [Parameter]
@@ -104,10 +104,10 @@
     public string? InitialCalendarId { get; set; }
 
     [Parameter]
-    public EventCallback<CalendarEvent> OnAdded { get; set; }
+    public EventCallback<CalendarEventDto> OnAdded { get; set; }
 
     [Parameter]
-    public EventCallback<CalendarEvent> OnSaved { get; set; }
+    public EventCallback<CalendarEventDto> OnSaved { get; set; }
 
     private string EndsText
     {
@@ -168,7 +168,7 @@
     }
 
     // The form starts as the appointment is. A time that doesn't fit the steps (10:10, 45 min) is kept as it is.
-    private void FillFrom(CalendarEvent e)
+    private void FillFrom(CalendarEventDto e)
     {
         title = e.Title;
         calendarId = e.CalendarId;
@@ -231,7 +231,7 @@
         await OnAdded.InvokeAsync(created);
     }
 
-    private async Task SaveAsync(CalendarEvent original)
+    private async Task SaveAsync(CalendarEventDto original)
     {
         if (Draft() is not { } draft)
         {

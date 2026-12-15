@@ -1,5 +1,6 @@
 using web.Extensions;
-using web.Managers.Calendars;
+using web.Managers.Calendars.Dtos;
+using web.Repositories.CalendarSnapshots.Dtos;
 
 namespace web.Components.Calendar;
 
@@ -8,7 +9,7 @@ namespace web.Components.Calendar;
 /// <param name="EndMinute">Minutes after midnight where it ends on this day (1440 = midnight).</param>
 /// <param name="Lane">Column within a group of overlapping events (0-based).</param>
 /// <param name="Lanes">Number of columns the group needs.</param>
-public sealed record PositionedEvent(CalendarEvent Event, int StartMinute, int EndMinute, int Lane, int Lanes);
+public sealed record PositionedEvent(CalendarEventDto Event, int StartMinute, int EndMinute, int Lane, int Lanes);
 
 /// <summary>Date maths and layout for the day, week and month views. Pure functions – unit-tested.</summary>
 public static class CalendarLayout
@@ -94,7 +95,7 @@ public static class CalendarLayout
     /// Shown in the all-day row on <paramref name="day"/>: all-day events, and timed events that cover the
     /// whole day (the middle of a trip).
     /// </summary>
-    public static bool IsAllDayOn(CalendarEvent e, DateOnly day)
+    public static bool IsAllDayOn(CalendarEventDto e, DateOnly day)
     {
         if (!e.OccursOn(day))
         {
@@ -111,7 +112,7 @@ public static class CalendarLayout
     }
 
     /// <summary>The part of an event that falls on <paramref name="day"/>, in minutes after midnight.</summary>
-    public static (int Start, int End) MinutesOn(CalendarEvent e, DateOnly day)
+    public static (int Start, int End) MinutesOn(CalendarEventDto e, DateOnly day)
     {
         var dayStart = day.ToDateTime(TimeOnly.MinValue);
         var start = e.Start.DateTime <= dayStart ? 0 : (int)(e.Start.DateTime - dayStart).TotalMinutes;
@@ -123,7 +124,7 @@ public static class CalendarLayout
     /// Places the timed events of one day side by side where they overlap – like a paper calendar:
     /// each group of overlapping events shares the width equally.
     /// </summary>
-    public static IReadOnlyList<PositionedEvent> LayoutDay(IEnumerable<CalendarEvent> events, DateOnly day)
+    public static IReadOnlyList<PositionedEvent> LayoutDay(IEnumerable<CalendarEventDto> events, DateOnly day)
     {
         var items = events
             .Where(e => e.OccursOn(day) && !IsAllDayOn(e, day))
@@ -133,7 +134,7 @@ public static class CalendarLayout
             .ToList();
 
         var result = new List<PositionedEvent>();
-        var group = new List<(CalendarEvent Event, int Start, int End, int Lane)>();
+        var group = new List<(CalendarEventDto Event, int Start, int End, int Lane)>();
         var laneEnds = new List<int>();
         var groupEnd = -1;
 
@@ -188,7 +189,7 @@ public static class CalendarLayout
     }
 
     /// <summary>"15:30–17:00", "Fra 20:00", "Til 10:00" or "Hele dagen" – how the event looks on that day.</summary>
-    public static string TimeLabel(CalendarEvent e, DateOnly day)
+    public static string TimeLabel(CalendarEventDto e, DateOnly day)
     {
         if (IsAllDayOn(e, day))
         {
@@ -208,7 +209,7 @@ public static class CalendarLayout
     }
 
     /// <summary>The full "when" for the details dialog: "Lørdag 26. september · 10:00–11:30".</summary>
-    public static string WhenLabel(CalendarEvent e)
+    public static string WhenLabel(CalendarEventDto e)
     {
         var lastDay = e.EndDate.AddDays(-1);
         if (e.IsAllDay)

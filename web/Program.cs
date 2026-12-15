@@ -18,6 +18,7 @@ using web.Infrastructure.Logging;
 using web.Infrastructure.Storage;
 using web.Infrastructure.Time;
 using web.Managers.Calendars;
+using web.Managers.Calendars.Interfaces;
 using web.Managers.Glucose;
 using web.Managers.Households;
 using web.Managers.Households.Interfaces;
@@ -27,6 +28,12 @@ using web.Managers.Recipes;
 using web.Managers.SchoolCalendars;
 using web.Managers.SchoolSchedules;
 using web.Managers.ShoppingLists;
+using web.Repositories.CalendarPreferences;
+using web.Repositories.CalendarPreferences.Interfaces;
+using web.Repositories.CalendarSnapshots;
+using web.Repositories.CalendarSnapshots.Interfaces;
+using web.Repositories.GoogleAccounts;
+using web.Repositories.GoogleAccounts.Interfaces;
 using web.Repositories.Households;
 using web.Repositories.Households.Interfaces;
 using web.Repositories.LegacyImports;
@@ -35,6 +42,7 @@ using web.Repositories.Logs;
 using web.Repositories.Logs.Interfaces;
 using web.Services.Dexcom;
 using web.Services.Google;
+using web.Services.Google.Interfaces;
 using web.Services.Mambeno;
 using web.Services.Print;
 using web.Services.RecipeBook;
@@ -123,7 +131,7 @@ builder.Services.AddHttpClient(DexcomService.HttpClientName);
 builder.Services.AddHttpClient(MambenoService.HttpClientName);
 builder.Services.AddHttpClient(RecipeApiClient.HttpClientName);
 builder.Services.AddHttpClient(RecipePrinter.HttpClientName);
-builder.Services.AddHttpClient(GoogleOAuthClient.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(30));
+builder.Services.AddHttpClient(GoogleHttpClientFactory.HttpClientName);
 // A school calendar link holds a private key (in the query or, e.g. at Google, in the path) - so no request logging for it.
 builder.Services.AddHttpClient(ScheduleFeedService.HttpClientName, client =>
     {
@@ -148,16 +156,22 @@ builder.Services.AddDbContextFactory<MealPlanDbContext>((provider, options) => o
 builder.Services.AddSingleton<ILogRepository, LogRepository>();
 builder.Services.AddSingleton<ILegacyImportRepository, LegacyImportRepository>();
 builder.Services.AddSingleton<IHouseholdRepository, HouseholdRepository>();
+builder.Services.AddSingleton<IGoogleAccountRepository, GoogleAccountRepository>();
+builder.Services.AddSingleton<ICalendarPreferenceRepository, CalendarPreferenceRepository>();
+builder.Services.AddSingleton<ICalendarSnapshotRepository, CalendarSnapshotRepository>();
 
 // Import of the old data from before app.db (infrastructure/LegacyData). The imports run in this order: the keys first.
 builder.Services.AddSingleton<LegacyDataFolder>();
 builder.Services.AddSingleton<ILegacyDataImport, DataProtectionKeysImport>();
 builder.Services.AddSingleton<ILegacyDataImport, HouseholdImport>();
+builder.Services.AddSingleton<ILegacyDataImport, GoogleAccountsImport>();
+builder.Services.AddSingleton<ILegacyDataImport, CalendarPreferencesImport>();
+builder.Services.AddSingleton<ILegacyDataImport, CalendarSnapshotImport>();
 builder.Services.AddSingleton<LegacyDataImporter>();
 
 // Managers
 builder.Services.AddSingleton<IHouseholdManager, HouseholdManager>();
-builder.Services.AddSingleton<CalendarService>();
+builder.Services.AddSingleton<ICalendarManager, CalendarManager>();
 builder.Services.AddSingleton<SchoolScheduleService>();
 builder.Services.AddSingleton<ScheduleFeedService>();
 builder.Services.AddSingleton<RecipeService>();
@@ -173,9 +187,9 @@ builder.Services.AddSingleton<PrintApiClient>();
 builder.Services.AddSingleton<IDexcomService, DexcomService>();
 builder.Services.AddSingleton<IMambenoService, MambenoService>();
 builder.Services.AddSingleton<RecipeApiClient>();
-builder.Services.AddSingleton<GoogleCredentialsProvider>();
-builder.Services.AddSingleton<GoogleOAuthClient>();
-builder.Services.AddSingleton<GoogleCalendarApi>();
+builder.Services.AddSingleton<IGoogleConfigurationProvider, GoogleConfigurationProvider>();
+builder.Services.AddSingleton<GoogleHttpClientFactory>();
+builder.Services.AddSingleton<IGoogleService, GoogleService>();
 
 // The screen's own UI services: one per screen (Blazor circuit).
 builder.Services.AddScoped<IToastService, ToastService>();
@@ -201,8 +215,9 @@ await using (var scope = app.Services.CreateAsyncScope())
     await DataSeeder.SeedAsync(dbContext);
     await scope.ServiceProvider.GetRequiredService<LegacyDataImporter>().RunAsync();
 
-    // The household is read once here, so every screen and manager has it from the first request.
+    // The household and the calendar are read once here, so every screen has them from the first request.
     await scope.ServiceProvider.GetRequiredService<IHouseholdManager>().LoadAsync();
+    await scope.ServiceProvider.GetRequiredService<ICalendarManager>().LoadAsync();
 }
 
 // The error page (/Error) in all environments. GlobalExceptionHandler logs, so the middleware must not log a second time.

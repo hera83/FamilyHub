@@ -1,5 +1,5 @@
 @attribute [Microsoft.AspNetCore.Components.Route(CalendarRoutes.CallbackPath)]
-@inject CalendarService Calendar
+@inject ICalendarManager Calendar
 @inject NavigationManager Navigation
 @inject IToastService Toasts
 @inject ILogger<GoogleCallbackPage> Logger
@@ -39,7 +39,16 @@
             try
             {
                 var account = await Calendar.CompleteSignInAsync(State, Code);
-                Toasts.Success($"{account.Email} er forbundet", "Kalenderne hentes nu.");
+                if (account is null)
+                {
+                    // Unknown or older than 15 minutes, e.g. the page was reloaded.
+                    Logger.LogInformation("Google sign-in was unknown or had expired");
+                    Toasts.Error("Google-kontoen blev ikke forbundet", "Prøv igen om lidt.");
+                }
+                else
+                {
+                    Toasts.Success($"{account.Email} er forbundet", "Kalenderne hentes nu.");
+                }
             }
             catch (Exception ex)
             {

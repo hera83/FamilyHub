@@ -1,10 +1,12 @@
-using Microsoft.Extensions.Logging;
-using web.Managers.Calendars;
+using web.Managers.Calendars.Interfaces;
 
 namespace web.BgWorkers;
 
-/// <summary>Keeps the calendar fresh: syncs at start-up, every five minutes and whenever something asks for it.</summary>
-internal sealed class CalendarSyncWorker(CalendarService calendar, ILogger<CalendarSyncWorker> logger) : BackgroundService
+/// <summary>
+/// Keeps the calendar fresh: syncs at start-up, every <c>Calendar:WorkerIntervalSeconds</c> (default 5 minutes) and whenever something
+/// asks for it. Uses the manager's own wait instead of a PeriodicTimer, so it can be woken (the project's deviation 7).
+/// </summary>
+internal sealed class CalendarSyncWorker(ICalendarManager calendar, ILogger<CalendarSyncWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -20,8 +22,8 @@ internal sealed class CalendarSyncWorker(CalendarService calendar, ILogger<Calen
             }
             catch (Exception ex)
             {
-                // Never let the worker die – the next round may well succeed. Status is shown on the screen.
-                logger.LogError(ex, "Calendar sync failed");
+                // Never let the worker die: the next round may well succeed. The status is shown on the screen.
+                logger.LogError(ex, "{Worker} failed", nameof(CalendarSyncWorker));
             }
 
             try

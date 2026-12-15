@@ -64,7 +64,7 @@
     public DateOnly Today { get; set; }
 
     [Parameter, EditorRequired]
-    public IReadOnlyList<CalendarEvent> Events { get; set; } = [];
+    public IReadOnlyList<CalendarEventDto> Events { get; set; } = [];
 
     [Parameter, EditorRequired]
     public IReadOnlyDictionary<string, CalendarEntry> Calendars { get; set; } = new Dictionary<string, CalendarEntry>();

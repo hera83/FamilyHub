@@ -2,11 +2,11 @@
     Everything about one appointment. "Ret" opens the form; "Slet" deletes at once and offers "Fortryd".
     Location, description and guests are only shown – they are changed in Google Calendar.
 *@
-@inject CalendarService CalendarService
+@inject ICalendarManager CalendarManager
 @inject IToastService Toasts
 
 <HubDialog Open="Event is not null" OpenChanged="OnOpenChanged" Title="@(Event?.Title ?? "")" Size="DialogSize.Small"
-           Footer="@(Event is { } shown && CalendarService.CanChange(shown) ? ChangeFooter : null)">
+           Footer="@(Event is { } shown && CalendarManager.CanChange(shown) ? ChangeFooter : null)">
     @if (Event is { } e)
     {
         <div class="cal-details">
@@ -63,7 +63,7 @@
 @code {
     /// <summary>The appointment to show. Null closes the dialog.</summary>
     [Parameter]
-    public CalendarEvent? Event { get; set; }
+    public CalendarEventDto? Event { get; set; }
 
     [Parameter]
     public CalendarEntry? Calendar { get; set; }
@@ -73,7 +73,7 @@
 
     /// <summary>"Ret" was tapped – the page opens the form for this appointment.</summary>
     [Parameter]
-    public EventCallback<CalendarEvent> OnEdit { get; set; }
+    public EventCallback<CalendarEventDto> OnEdit { get; set; }
 
     private RenderFragment ChangeFooter => @<text>
         <div class="cal-details__delete">
@@ -105,9 +105,9 @@
             return;
         }
 
-        await CalendarService.DeleteEventAsync(e);
+        await CalendarManager.DeleteEventAsync(e);
         await OnClose.InvokeAsync();
-        Toasts.Undoable($"{e.Title} er slettet", () => CalendarService.RestoreEventAsync(e),
+        Toasts.Undoable($"{e.Title} er slettet", () => CalendarManager.RestoreEventAsync(e),
             e.IsRecurring ? "Kun denne gang – resten af gentagelserne er der stadig." : null);
     }
 

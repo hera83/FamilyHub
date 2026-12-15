@@ -1,6 +1,7 @@
 @attribute [Microsoft.AspNetCore.Components.Route(CalendarRoutes.Path)]
 @implements IDisposable
-@inject CalendarService Calendar
+@inject ICalendarManager Calendar
+@inject IHouseholdManager Household
 @inject IHubClock Clock
 @inject NavigationManager Navigation
 @inject IToastService Toasts
@@ -121,16 +122,16 @@
     private DateTimeOffset now;
     private string owner = AllOwners;
 
-    private IReadOnlyList<CalendarEvent> events = [];
+    private IReadOnlyList<CalendarEventDto> events = [];
     private IReadOnlyDictionary<string, CalendarEntry> calendarsById = new Dictionary<string, CalendarEntry>();
     private IReadOnlyList<CalendarEntry> writable = [];
     private IReadOnlyList<ChoiceOption<string>> ownerOptions = [];
     private IReadOnlyList<DayColumn> columns = [];
-    private GoogleAccount? reconnect;
+    private GoogleAccountDto? reconnect;
     private bool loadFailed;
 
-    private CalendarEvent? selected;
-    private CalendarEvent? editing;
+    private CalendarEventDto? selected;
+    private CalendarEventDto? editing;
     private bool formOpen;
     private IDisposable? tick;
 
@@ -162,6 +163,7 @@
     protected override void OnInitialized()
     {
         Calendar.Changed += OnCalendarChanged;
+        Household.Changed += OnHouseholdChanged;
         tick = Clock.SubscribeMinuteTick(time => OnCalendarChanged());
     }
 
@@ -182,7 +184,7 @@
         today = DateOnly.FromDateTime(now.DateTime);
         date = DateOnly.TryParseExact(DateParameter, "yyyy-MM-dd", out var parsed) ? parsed : today;
 
-        var visible = Calendar.VisibleCalendars;
+        var visible = CalendarOwners.Resolve(Calendar.Calendars, Household.Current.Members).Where(c => c.Visible).ToList();
         writable = [.. visible.Where(c => c.CanWrite)];
         reconnect = Calendar.Accounts.FirstOrDefault(a => a.NeedsReconnect);
 
@@ -235,6 +237,9 @@
         }
     }
 
+    // Member names and colours come from the household.
+    private void OnHouseholdChanged(HouseholdDto household) => OnCalendarChanged();
+
     private void OnCalendarChanged() => _ = InvokeAsync(() =>
     {
         Refresh();
@@ -262,7 +267,7 @@
         Refresh();
     }
 
-    private void Select(CalendarEvent e) => selected = e;
+    private void Select(CalendarEventDto e) => selected = e;
 
     private void NavigateTo(CalendarView target, DateOnly day)
     {
@@ -287,7 +292,7 @@
     }
 
     // The details close and the form opens with the appointment.
-    private void Edit(CalendarEvent e)
+    private void Edit(CalendarEventDto e)
     {
         selected = null;
         editing = e;
@@ -295,7 +300,7 @@
     }
 
     // Visible where it landed → no message. Otherwise say where it went.
-    private void OnSaved(CalendarEvent saved)
+    private void OnSaved(CalendarEventDto saved)
     {
         var wasEditing = editing is not null;
         editing = null;
@@ -310,6 +315,7 @@
     public void Dispose()
     {
         Calendar.Changed -= OnCalendarChanged;
+        Household.Changed -= OnHouseholdChanged;
         tick?.Dispose();
     }
 }

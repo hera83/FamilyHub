@@ -94,7 +94,7 @@
     public DateTimeOffset Now { get; set; }
 
     [Parameter]
-    public EventCallback<CalendarEvent> OnSelect { get; set; }
+    public EventCallback<CalendarEventDto> OnSelect { get; set; }
 
-    private CalendarEntry? Find(CalendarEvent e) => Calendars.GetValueOrDefault(e.CalendarId);
+    private CalendarEntry? Find(CalendarEventDto e) => Calendars.GetValueOrDefault(e.CalendarId);
 }
