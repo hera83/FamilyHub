@@ -29,6 +29,14 @@ public class WebDbContext(DbContextOptions<WebDbContext> options) : DbContext(op
 
     public DbSet<RecipeBookSnapshot> RecipeBookSnapshots => Set<RecipeBookSnapshot>();
 
+    public DbSet<Dinner> Dinners => Set<Dinner>();
+
+    public DbSet<FixedItem> FixedItems => Set<FixedItem>();
+
+    public DbSet<GroceryRule> GroceryRules => Set<GroceryRule>();
+
+    public DbSet<ShoppingMark> ShoppingMarks => Set<ShoppingMark>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

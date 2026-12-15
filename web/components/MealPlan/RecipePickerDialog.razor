@@ -44,7 +44,7 @@
             </div>
         }
 
-        <HubTextField Label="Søg" Kind="InputKind.Search" Placeholder="@SearchPlaceholder" MaxLength="MealPlanService.MaxTitleLength"
+        <HubTextField Label="Søg" Kind="InputKind.Search" Placeholder="@SearchPlaceholder" MaxLength="MealPlanRules.MaxTitleLength"
                       Value="@search" ValueChanged="OnSearchChanged" OnEnter="OnSearchEnterAsync" Help="@SearchHelp" />
 
         @if (source == PickerSource.Inspiration)
@@ -192,7 +192,7 @@
     private string? SearchHelp => source == PickerSource.Inspiration ? null : "Findes retten ikke i opskriftsbogen, kan du skrive den selv.";
 
     /// <summary>The search text, cleaned – offered as the family's own dish.</summary>
-    private string? Typed => MealPlanService.CleanTitle(search);
+    private string? Typed => MealPlanRules.CleanTitle(search);
 
     private RenderFragment PreviewFooter => @<text>
         <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.ArrowLeft" OnClick="BackToList">Tilbage</HubButton>
@@ -322,7 +322,7 @@
         // Without the recipe book the dish can still be planned by name.
         if (!Recipes.IsConfigured)
         {
-            await OnPickText.InvokeAsync(MealPlanService.CleanTitle(recipe.Title) ?? recipe.Title);
+            await OnPickText.InvokeAsync(MealPlanRules.CleanTitle(recipe.Title) ?? recipe.Title);
             return;
         }
 

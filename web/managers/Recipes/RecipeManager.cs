@@ -1,7 +1,7 @@
 using System.Text.Json;
+using web.Data.Models;
 using web.Extensions;
 using web.Infrastructure.Time;
-using web.Managers.MealPlans;
 using web.Managers.Recipes.Dtos;
 using web.Managers.Recipes.Interfaces;
 using web.Managers.Recipes.Rules;

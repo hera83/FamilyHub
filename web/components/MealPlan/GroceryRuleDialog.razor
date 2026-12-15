@@ -34,7 +34,7 @@
                                 }
                             </div>
                         }
-                        @if (sizes.Count < ShoppingListService.MaxPackSizes)
+                        @if (sizes.Count < BuyingRules.MaxPackSizes)
                         {
                             <div>
                                 <HubButton Variant="ButtonVariant.Quiet" Size="ButtonSize.Small" Icon="IconName.Plus" OnClick="() => AddSize(m)">Tilføj størrelse</HubButton>
@@ -84,7 +84,7 @@
 
     /// <summary>"Gem" – the caller saves the rule (errors become a toast on the button).</summary>
     [Parameter]
-    public EventCallback<GroceryRule> OnSave { get; set; }
+    public EventCallback<GroceryRuleDto> OnSave { get; set; }
 
     /// <summary>"Brug standard" – forget the family's rule for the grocery.</summary>
     [Parameter]
@@ -160,7 +160,7 @@
 
     private static double MaxFor(Measure m) => m == Measure.Count ? 30 : 5000;
 
-    private GroceryRule Draft(ShoppingLine line) => new()
+    private GroceryRuleDto Draft(ShoppingLine line) => new()
     {
         Key = line.Key,
         IsStaple = staple,

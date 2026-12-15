@@ -1,0 +1,35 @@
+using web.Data.Models;
+using web.Repositories.Dinners.Dtos;
+using web.Repositories.RecipeBookSnapshots.Dtos;
+
+namespace web.Managers.MealPlans.Interfaces;
+
+public interface IMealPlanManager
+{
+    /// <summary>Raised after the plan changed. May come from any thread – use <c>InvokeAsync</c>.</summary>
+    event Action? Changed;
+
+    /// <summary>
+    /// The dishes in [<paramref name="from"/>, <paramref name="toExclusive"/>), by date and in menu order
+    /// (starter, main course, dessert). Days without a plan are left out.
+    /// </summary>
+    Task<IReadOnlyDictionary<DateOnly, IReadOnlyList<DinnerDto>>> GetDishesAsync(DateOnly from, DateOnly toExclusive, CancellationToken cancellationToken = default);
+
+    /// <summary>Plans a recipe as the day's <paramref name="course"/> – replaces that course if it was planned.</summary>
+    Task<DinnerDto> PlanRecipeAsync(DateOnly date, DinnerCourse course, RecipeDto recipe, CancellationToken cancellationToken = default);
+
+    /// <summary>Plans the family's own dish ("Rester", "Pizza ude") as the day's <paramref name="course"/>. Throws <see cref="ArgumentException"/> without text.</summary>
+    Task<DinnerDto> PlanTextAsync(DateOnly date, DinnerCourse course, string title, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes one dish right away – the day's other courses stay. Returns it, for "Fortryd" via <see cref="RestoreAsync"/>.</summary>
+    Task<DinnerDto?> RemoveAsync(DateOnly date, DinnerCourse course, CancellationToken cancellationToken = default);
+
+    /// <summary>"Fortryd": puts a removed dish back on its day.</summary>
+    Task<DinnerDto> RestoreAsync(DinnerDto dish, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Moves the whole dinner on <paramref name="from"/> (starter, main course and dessert) to <paramref name="to"/>.
+    /// If <paramref name="to"/> already has dishes, the two days swap menus – so a changed schedule never loses a dish.
+    /// </summary>
+    Task MoveAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
+}

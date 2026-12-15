@@ -107,7 +107,7 @@
 
     /// <summary>The week's dishes by day, in menu order.</summary>
     [Parameter, EditorRequired]
-    public IReadOnlyDictionary<DateOnly, IReadOnlyList<PlannedDish>> Dishes { get; set; } = new Dictionary<DateOnly, IReadOnlyList<PlannedDish>>();
+    public IReadOnlyDictionary<DateOnly, IReadOnlyList<DinnerDto>> Dishes { get; set; } = new Dictionary<DateOnly, IReadOnlyList<DinnerDto>>();
 
     /// <summary>Looks a recipe up in the local copy of the recipe book.</summary>
     [Parameter, EditorRequired]
@@ -122,7 +122,7 @@
 
     /// <summary>A dish was tapped.</summary>
     [Parameter]
-    public EventCallback<PlannedDish> OnDishSelected { get; set; }
+    public EventCallback<DinnerDto> OnDishSelected { get; set; }
 
     /// <summary>"Tilføj ret" on an empty day, or "Tilføj" under the dishes.</summary>
     [Parameter]
@@ -179,7 +179,7 @@
         return Dishes.ContainsKey(day) ? css + " mp-day--planned" : css;
     }
 
-    private static string AriaLabel(PlannedDish dish, RecipeDto? recipe) =>
+    private static string AriaLabel(DinnerDto dish, RecipeDto? recipe) =>
         $"{DanishFormatHelper.LongDate(dish.Date)}, {dish.Course.Label().ToLower(DanishFormatHelper.Culture)}: {DinnerLook.Title(dish, recipe)}";
 
     private static string Iso(DateOnly day) => day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);

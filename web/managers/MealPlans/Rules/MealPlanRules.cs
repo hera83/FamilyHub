@@ -1,0 +1,125 @@
+using web.Data.Models;
+using web.Extensions;
+using web.Repositories.Dinners.Dtos;
+using web.Repositories.RecipeBookSnapshots.Dtos;
+
+namespace web.Managers.MealPlans.Rules;
+
+/// <summary>The meal plan's rules as pure functions – unit-tested.</summary>
+public static class MealPlanRules
+{
+    /// <summary>Max length of a dish typed by hand ("Rester", "Pizza ude").</summary>
+    public const int MaxTitleLength = 100;
+
+    extension(DinnerDto dish)
+    {
+        /// <summary>A recipe from the recipe book, not the family's own text.</summary>
+        public bool IsFromRecipeBook => dish.RecipeId is not null;
+    }
+
+    /// <summary>Trimmed, single spaces, capital first letter, at most <see cref="MaxTitleLength"/> characters. Null when nothing is left.</summary>
+    public static string? CleanTitle(string? title)
+    {
+        var text = string.Join(' ', (title ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return text.Length == 0 ? null : DanishFormatHelper.Capitalize(Limit(text, MaxTitleLength));
+    }
+
+    /// <summary>At most <paramref name="max"/> characters, without a trailing space.</summary>
+    public static string Limit(string text, int max) => text.Length <= max ? text : text[..max].TrimEnd();
+
+    /// <summary>Monday of the (Danish, ISO) week containing <paramref name="date"/>.</summary>
+    public static DateOnly WeekStart(DateOnly date) => date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
+
+    /// <summary>Monday to Sunday of the week containing <paramref name="date"/>.</summary>
+    public static IReadOnlyList<DateOnly> WeekDays(DateOnly date)
+    {
+        var monday = WeekStart(date);
+        return [.. Enumerable.Range(0, 7).Select(monday.AddDays)];
+    }
+
+    /// <summary>Tonight's dinner shows on the home screen from this time in the morning …</summary>
+    public static readonly TimeOnly TonightFrom = new(6, 0);
+
+    /// <summary>… until this time, when the family has eaten.</summary>
+    public static readonly TimeOnly TonightUntil = new(19, 0);
+
+    /// <summary>The home screen shows today's dinner between 06:00 and 19:00.</summary>
+    public static bool ShowTonight(TimeOnly now) => now >= TonightFrom && now < TonightUntil;
+
+    /// <summary>"Uge 40".</summary>
+    public static string WeekTitle(DateOnly date) => $"Uge {DanishFormatHelper.WeekNumber(date)}";
+
+    /// <summary>"Denne uge · 28. september – 4. oktober", "Næste uge · …" or just the dates (with the year if it isn't this year).</summary>
+    public static string WeekDetail(DateOnly date, DateOnly today)
+    {
+        var days = WeekDays(date);
+        var range = DanishFormatHelper.DayRange(days[0], days[6]);
+        if (days[0].Year != today.Year || days[6].Year != today.Year)
+        {
+            range = days[0].Year == days[6].Year ? $"{range} {days[6].Year}" : range;
+        }
+
+        var weeks = (days[0].DayNumber - WeekStart(today).DayNumber) / 7;
+        return weeks switch
+        {
+            0 => $"Denne uge · {range}",
+            1 => $"Næste uge · {range}",
+            -1 => $"Sidste uge · {range}",
+            _ => range,
+        };
+    }
+
+    /// <summary>
+    /// Where the dishes end up when the dinner on <paramref name="from"/> is moved to <paramref name="to"/>: the whole menu
+    /// goes to <paramref name="to"/>, and whatever was there goes to <paramref name="from"/> (the days swap).
+    /// </summary>
+    public static IReadOnlyList<DinnerDto> Move(IEnumerable<DinnerDto> source, IEnumerable<DinnerDto> target, DateOnly from, DateOnly to) =>
+        [.. source.Select(d => d with { Date = to }), .. target.Select(d => d with { Date = from })];
+
+    /// <summary>The courses not planned yet, in menu order. Empty = the day's menu is full.</summary>
+    public static IReadOnlyList<DinnerCourse> FreeCourses(IEnumerable<DinnerDto> dishes)
+    {
+        var taken = dishes.Select(d => d.Course).ToHashSet();
+        return [.. DinnerCourses.MenuOrder.Where(c => !taken.Contains(c))];
+    }
+
+    /// <summary>
+    /// The course "Tilføj" suggests: the main course first, then dessert (far more common than a starter), then the starter.
+    /// Null when all three are planned.
+    /// </summary>
+    public static DinnerCourse? NextCourse(IEnumerable<DinnerDto> dishes)
+    {
+        var free = FreeCourses(dishes);
+        foreach (var course in new[] { DinnerCourse.Main, DinnerCourse.Dessert, DinnerCourse.Starter })
+        {
+            if (free.Contains(course))
+            {
+                return course;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The dish that stands for the day (home screen): the main course, else the first one planned.</summary>
+    public static DinnerDto? Headline(IReadOnlyList<DinnerDto> dishes) =>
+        dishes.FirstOrDefault(d => d.Course == DinnerCourse.Main) ?? dishes.FirstOrDefault();
+
+    /// <summary>
+    /// The recipe book's category that fits a course – "Dessert" for desserts, a "Forret"/"Forretter" category for
+    /// starters – so the picker starts there. Null (all recipes) for the main course, or when the book has no such category.
+    /// </summary>
+    public static int? CategoryFor(DinnerCourse course, IEnumerable<RecipeCategoryDto> categories)
+    {
+        var word = course switch
+        {
+            DinnerCourse.Starter => "forret",
+            DinnerCourse.Dessert => "dessert",
+            _ => null,
+        };
+
+        return word is null
+            ? null
+            : categories.FirstOrDefault(c => c.RecipeCount > 0 && c.Name.Contains(word, StringComparison.OrdinalIgnoreCase))?.Id;
+    }
+}

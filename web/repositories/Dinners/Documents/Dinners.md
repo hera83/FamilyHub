@@ -1,0 +1,20 @@
+# Dinners (repository)
+
+**Formål:** Madplanens retter: pr. dag en hovedret og eventuelt en forret og en dessert, enten en opskrift fra opskriftsbogen eller familiens egen tekst ("Rester").
+**Brug det når:** madplanen eller indkøbslisten skal læse eller gemme ugens retter.
+**Brug det ikke til:** opskrifterne selv (det er repositoriet `RecipeBookSnapshots` og servicen `RecipeBook`).
+**Tabeller/filer:** `Dinners` (unikt indeks på `Date` og `Course`)
+
+## Metoder
+| Metode | Beskrivelse |
+|---|---|
+| `GetRangeAsync(DateOnly from, DateOnly toExclusive)` | Retterne i perioden, sorteret efter dato. |
+| `SaveAsync(DinnerDto dish)` | Gemmer retten som dagens ret af den type. Erstatter en ret, der stod der. |
+| `DeleteAsync(DateOnly date, DinnerCourse course)` | Fjerner én ret og returnerer den (til "Fortryd"), eller `null`, hvis der ikke stod noget. |
+| `ReplaceDaysAsync(dates, dishes)` | Gør `dishes` til hele menuen på hver af `dates` i én gemning. Bruges, når to dage bytter menu. |
+| `AnyAsync()` | Findes der retter? Bruges af importen af den gamle `madplan.db`. |
+| `AddRangeAsync(dishes)` | Tilføjer retterne i én gemning. Bruges af importen. |
+
+## Faldgruber
+- Dato og ret-type er unikke. `ReplaceDaysAsync` lader rækkerne beholde dato og ret-type og skifter kun indholdet, så indekset aldrig brydes midt i en gemning.
+- `Course` gemmes som tekst (`Main`, `Starter`, `Dessert`). `RecipeId` er opskriftsbogens id uden fremmednøgle. En slettet opskrift står stadig med sin titel.

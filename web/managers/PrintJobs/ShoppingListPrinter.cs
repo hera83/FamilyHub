@@ -1,5 +1,5 @@
 using web.Infrastructure.Time;
-using web.Managers.ShoppingLists;
+using web.Managers.ShoppingLists.Dtos;
 using web.Services.Print;
 
 namespace web.Managers.PrintJobs;

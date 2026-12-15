@@ -1,5 +1,5 @@
 @implements IDisposable
-@inject MealPlanService MealPlan
+@inject IMealPlanManager MealPlan
 @inject IRecipeManager Recipes
 @inject IHubClock Clock
 @inject ILogger<TonightWidget> Logger
@@ -44,7 +44,7 @@
 
 @code {
     private DateOnly day;
-    private IReadOnlyList<PlannedDish> dishes = [];
+    private IReadOnlyList<DinnerDto> dishes = [];
     private IDisposable? tick;
 
     protected override async Task OnInitializedAsync()

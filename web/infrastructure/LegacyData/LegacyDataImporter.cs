@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Xml;
+using Microsoft.Data.Sqlite;
 using web.Infrastructure.LegacyData.Interfaces;
 using web.Repositories.LegacyImports.Dtos;
 using web.Repositories.LegacyImports.Interfaces;
@@ -59,5 +60,5 @@ public class LegacyDataImporter(
     }
 
     private static bool IsUnreadableFile(Exception ex) =>
-        ex is JsonException or XmlException or FormatException or InvalidDataException or IOException or UnauthorizedAccessException;
+        ex is JsonException or XmlException or FormatException or InvalidDataException or IOException or UnauthorizedAccessException or SqliteException;
 }

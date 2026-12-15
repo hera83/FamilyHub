@@ -2,18 +2,18 @@
     A fixed item: "Mælk – 2 l – hver uge". Only the name is typed; amount, unit and week are picked.
     When adding, Enter ("Tilføj") adds the item and makes room for the next one, so several go in a row.
 *@
-@inject ShoppingListService Shopping
+@inject IShoppingListManager Shopping
 @inject IToastService Toasts
 
 <HubDialog Open="Open" OpenChanged="OnOpenChanged" Title="@(Item is null ? "Tilføj fast vare" : "Redigér fast vare")" CloseOnBackdrop="false">
     <ChildContent>
-        <HubTextField Label="Vare" Placeholder="Fx Skyr" Kind="InputKind.Text" AutoFocus="@(Item is null)" MaxLength="FixedItem.MaxNameLength"
+        <HubTextField Label="Vare" Placeholder="Fx Skyr" Kind="InputKind.Text" AutoFocus="@(Item is null)" MaxLength="FixedItemRules.MaxNameLength"
                       Error="@nameError" @bind-Value="name" OnEnter="EnterAsync"
                       EnterLabel="@(Item is null ? "Tilføj" : null)" KeepKeyboardOnEnter="@(Item is null)"
                       Help="@(added.Count > 0 ? $"Tilføjet: {string.Join(", ", added)}" : null)" />
 
-        <NumberStepper TValue="decimal" Label="Antal" Value="quantity" ValueChanged="v => quantity = v" Min="0m" Max="FixedItem.MaxQuantity"
-                       Step="FixedItem.StepFor(unit)" Format="QuantityText" />
+        <NumberStepper TValue="decimal" Label="Antal" Value="quantity" ValueChanged="v => quantity = v" Min="0m" Max="FixedItemRules.MaxQuantity"
+                       Step="FixedItemRules.StepFor(unit)" Format="QuantityText" />
 
         @if (quantity > 0)
         {
@@ -41,7 +41,7 @@
 
 @code {
     private static readonly IReadOnlyList<ChoiceOption<string>> UnitOptions =
-        [new("", "Ingen"), .. FixedItem.Units.Select(u => new ChoiceOption<string>(u, u == "l" ? "liter" : u))];
+        [new("", "Ingen"), .. FixedItemRules.Units.Select(u => new ChoiceOption<string>(u, u == "l" ? "liter" : u))];
 
     private bool wasOpen;
     private string name = "";
@@ -59,7 +59,7 @@
 
     /// <summary>The item to change – null to add a new one.</summary>
     [Parameter]
-    public FixedItem? Item { get; set; }
+    public FixedItemDto? Item { get; set; }
 
     /// <summary>The Monday of the week shown – used for "Kun uge 40".</summary>
     [Parameter, EditorRequired]
@@ -91,13 +91,13 @@
         unit = value;
 
         // Pieces and packs are whole numbers.
-        var step = FixedItem.StepFor(unit);
+        var step = FixedItemRules.StepFor(unit);
         quantity = Math.Ceiling(quantity / step) * step;
     }
 
     private FixedItemDraft? Draft()
     {
-        if (ShoppingListService.CleanName(name) is not { } clean)
+        if (FixedItemRules.CleanName(name) is not { } clean)
         {
             nameError = "Skriv en vare";
             return null;
@@ -148,7 +148,7 @@
         await CloseAsync();
     }
 
-    private async Task SaveAsync(FixedItem item)
+    private async Task SaveAsync(FixedItemDto item)
     {
         if (Draft() is not { } draft)
         {
@@ -160,7 +160,7 @@
     }
 
     // Removed at once, with "Fortryd" (the feedback standard).
-    private async Task RemoveAsync(FixedItem item)
+    private async Task RemoveAsync(FixedItemDto item)
     {
         var removed = await Shopping.RemoveItemAsync(item.Id);
         await CloseAsync();

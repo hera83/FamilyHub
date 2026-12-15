@@ -1,7 +1,7 @@
 using web.Components.Ui;
 using web.Extensions;
-using web.Managers.MealPlans;
 using web.Managers.Recipes.Rules;
+using web.Repositories.Dinners.Dtos;
 using web.Repositories.RecipeBookSnapshots.Dtos;
 
 namespace web.Components.MealPlan;
@@ -10,7 +10,7 @@ namespace web.Components.MealPlan;
 public static class DinnerLook
 {
     /// <summary>The recipe's current title (it may have been renamed in the book), otherwise the one saved with the plan.</summary>
-    public static string Title(PlannedDish dish, RecipeDto? recipe) => recipe?.Title ?? dish.Title;
+    public static string Title(DinnerDto dish, RecipeDto? recipe) => recipe?.Title ?? dish.Title;
 
     /// <summary>Utensils for dinner recipes and the family's own dishes, an open book for other categories.</summary>
     public static IconName Icon(RecipeDto? recipe) =>

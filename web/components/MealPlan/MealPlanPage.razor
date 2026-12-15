@@ -1,6 +1,6 @@
 @attribute [Microsoft.AspNetCore.Components.Route(MealPlanRoutes.Path)]
 @implements IDisposable
-@inject MealPlanService MealPlan
+@inject IMealPlanManager MealPlan
 @inject IRecipeManager Recipes
 @inject IHubClock Clock
 @inject NavigationManager Navigation
@@ -71,7 +71,7 @@
     private DateOnly today;
     private DateOnly monday;
     private IReadOnlyList<DateOnly> days = [];
-    private IReadOnlyDictionary<DateOnly, IReadOnlyList<PlannedDish>> dishes = new Dictionary<DateOnly, IReadOnlyList<PlannedDish>>();
+    private IReadOnlyDictionary<DateOnly, IReadOnlyList<DinnerDto>> dishes = new Dictionary<DateOnly, IReadOnlyList<DinnerDto>>();
     private bool loading = true;
     private bool loadFailed;
     private int loadVersion;
@@ -87,7 +87,7 @@
     [SupplyParameterFromQuery(Name = "dato")]
     public string? DateParameter { get; set; }
 
-    private PlannedDish? Shown => shown is { } s ? Find(s.Day, s.Course) : null;
+    private DinnerDto? Shown => shown is { } s ? Find(s.Day, s.Course) : null;
 
     private IReadOnlyCollection<DinnerCourse> PickerTaken =>
         pickerDay is { } day && !pickerReplacing ? [.. DishesOn(day).Select(d => d.Course)] : [];
@@ -173,12 +173,12 @@
         StateHasChanged();
     });
 
-    private IReadOnlyList<PlannedDish> DishesOn(DateOnly day) => dishes.GetValueOrDefault(day) ?? [];
+    private IReadOnlyList<DinnerDto> DishesOn(DateOnly day) => dishes.GetValueOrDefault(day) ?? [];
 
-    private PlannedDish? Find(DateOnly? day, DinnerCourse course) =>
+    private DinnerDto? Find(DateOnly? day, DinnerCourse course) =>
         day is { } d ? DishesOn(d).FirstOrDefault(x => x.Course == course) : null;
 
-    private void ShowDish(PlannedDish dish) => shown = (dish.Date, dish.Course);
+    private void ShowDish(DinnerDto dish) => shown = (dish.Date, dish.Course);
 
     // An empty day suggests the main course; "Tilføj" under a dish suggests the next free course (dessert before starter).
     private void AddDish(DateOnly day)

@@ -1,5 +1,6 @@
+using web.Data.Models;
 using web.Extensions;
-using web.Managers.MealPlans;
+using web.Managers.MealPlans.Rules;
 using web.Managers.Recipes.Dtos;
 using web.Repositories.RecipeBookSnapshots.Dtos;
 

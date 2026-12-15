@@ -8,7 +8,6 @@ using web.BgWorkers;
 using web.Components;
 using web.Components.Ui;
 using web.Data;
-using web.Data.MealPlan;
 using web.Data.Seeds;
 using web.Infrastructure.Configuration;
 using web.Infrastructure.ErrorHandling;
@@ -23,6 +22,7 @@ using web.Managers.Glucose;
 using web.Managers.Households;
 using web.Managers.Households.Interfaces;
 using web.Managers.MealPlans;
+using web.Managers.MealPlans.Interfaces;
 using web.Managers.PrintJobs;
 using web.Managers.Recipes;
 using web.Managers.Recipes.Interfaces;
@@ -31,12 +31,19 @@ using web.Managers.SchoolCalendars.Interfaces;
 using web.Managers.SchoolSchedules;
 using web.Managers.SchoolSchedules.Interfaces;
 using web.Managers.ShoppingLists;
+using web.Managers.ShoppingLists.Interfaces;
 using web.Repositories.CalendarPreferences;
 using web.Repositories.CalendarPreferences.Interfaces;
 using web.Repositories.CalendarSnapshots;
 using web.Repositories.CalendarSnapshots.Interfaces;
+using web.Repositories.Dinners;
+using web.Repositories.Dinners.Interfaces;
+using web.Repositories.FixedItems;
+using web.Repositories.FixedItems.Interfaces;
 using web.Repositories.GoogleAccounts;
 using web.Repositories.GoogleAccounts.Interfaces;
+using web.Repositories.GroceryRules;
+using web.Repositories.GroceryRules.Interfaces;
 using web.Repositories.Households;
 using web.Repositories.Households.Interfaces;
 using web.Repositories.LegacyImports;
@@ -49,6 +56,8 @@ using web.Repositories.SchoolCalendarCaches;
 using web.Repositories.SchoolCalendarCaches.Interfaces;
 using web.Repositories.SchoolSchedules;
 using web.Repositories.SchoolSchedules.Interfaces;
+using web.Repositories.ShoppingMarks;
+using web.Repositories.ShoppingMarks.Interfaces;
 using web.Services.Dexcom;
 using web.Services.Google;
 using web.Services.Google.Interfaces;
@@ -148,10 +157,6 @@ appDb.DataSource = Path.GetFullPath(Path.Combine(builder.Environment.ContentRoot
 Directory.CreateDirectory(Path.GetDirectoryName(appDb.DataSource)!);
 builder.Services.AddDbContextFactory<WebDbContext>(options => options.UseSqlite(appDb.ToString()));
 
-// The meal plan: SQLite in the data folder (madplan/madplan.db), until it moves to app.db (step 10).
-builder.Services.AddDbContextFactory<MealPlanDbContext>((provider, options) => options.UseSqlite(
-    new SqliteConnectionStringBuilder { DataSource = provider.GetRequiredService<IAppDataPaths>().GetFilePath("madplan/madplan.db") }.ToString()));
-
 // Repositories
 builder.Services.AddSingleton<ILogRepository, LogRepository>();
 builder.Services.AddSingleton<ILegacyImportRepository, LegacyImportRepository>();
@@ -162,6 +167,10 @@ builder.Services.AddSingleton<ICalendarSnapshotRepository, CalendarSnapshotRepos
 builder.Services.AddSingleton<ISchoolScheduleRepository, SchoolScheduleRepository>();
 builder.Services.AddSingleton<ISchoolCalendarCacheRepository, SchoolCalendarCacheRepository>();
 builder.Services.AddSingleton<IRecipeBookSnapshotRepository, RecipeBookSnapshotRepository>();
+builder.Services.AddSingleton<IDinnerRepository, DinnerRepository>();
+builder.Services.AddSingleton<IFixedItemRepository, FixedItemRepository>();
+builder.Services.AddSingleton<IGroceryRuleRepository, GroceryRuleRepository>();
+builder.Services.AddSingleton<IShoppingMarkRepository, ShoppingMarkRepository>();
 
 // Import of the old data from before app.db (infrastructure/LegacyData). The imports run in this order: the keys first.
 builder.Services.AddSingleton<LegacyDataFolder>();
@@ -173,6 +182,10 @@ builder.Services.AddSingleton<ILegacyDataImport, CalendarSnapshotImport>();
 builder.Services.AddSingleton<ILegacyDataImport, SchoolSchedulesImport>();
 builder.Services.AddSingleton<ILegacyDataImport, SchoolCalendarCachesImport>();
 builder.Services.AddSingleton<ILegacyDataImport, RecipeBookSnapshotImport>();
+builder.Services.AddSingleton<ILegacyDataImport, DinnersImport>();
+builder.Services.AddSingleton<ILegacyDataImport, FixedItemsImport>();
+builder.Services.AddSingleton<ILegacyDataImport, GroceryRulesImport>();
+builder.Services.AddSingleton<ILegacyDataImport, ShoppingMarksImport>();
 builder.Services.AddSingleton<LegacyDataImporter>();
 
 // Managers
@@ -181,8 +194,8 @@ builder.Services.AddSingleton<ICalendarManager, CalendarManager>();
 builder.Services.AddSingleton<ISchoolScheduleManager, SchoolScheduleManager>();
 builder.Services.AddSingleton<ISchoolCalendarManager, SchoolCalendarManager>();
 builder.Services.AddSingleton<IRecipeManager, RecipeManager>();
-builder.Services.AddSingleton<MealPlanService>();
-builder.Services.AddSingleton<ShoppingListService>();
+builder.Services.AddSingleton<IMealPlanManager, MealPlanManager>();
+builder.Services.AddSingleton<IShoppingListManager, ShoppingListManager>();
 builder.Services.AddSingleton<PrintService>();
 builder.Services.AddSingleton<RecipePrinter>();
 builder.Services.AddSingleton<ShoppingListPrinter>();

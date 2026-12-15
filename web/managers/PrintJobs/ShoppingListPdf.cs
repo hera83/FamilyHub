@@ -1,9 +1,11 @@
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using web.Data.Models;
 using web.Extensions;
-using web.Managers.MealPlans;
-using web.Managers.ShoppingLists;
+using web.Managers.MealPlans.Rules;
+using web.Managers.ShoppingLists.Dtos;
+using web.Managers.ShoppingLists.Rules;
 
 namespace web.Managers.PrintJobs;
 

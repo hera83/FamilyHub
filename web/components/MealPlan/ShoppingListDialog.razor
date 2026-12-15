@@ -5,8 +5,8 @@
     Everything is saved at once and shared with the other screens; nothing needs a "Gem".
 *@
 @implements IDisposable
-@inject ShoppingListService Shopping
-@inject MealPlanService MealPlan
+@inject IShoppingListManager Shopping
+@inject IMealPlanManager MealPlan
 @inject IRecipeManager Recipes
 @inject ShoppingListPrinter Printer
 @inject PrintService Printing
@@ -141,7 +141,7 @@
 
     private ShoppingLine? editing;
     private bool itemDialogOpen;
-    private FixedItem? editingItem;
+    private FixedItemDto? editingItem;
 
     [Parameter]
     public bool Open { get; set; }
@@ -184,7 +184,7 @@
         ? "Vælg ugens retter, eller tilføj de varer, I køber hver uge."
         : "Ugens retter bruger kun basisvarer. Tryk på dem, der mangler.";
 
-    private string ItemText(FixedItem item)
+    private string ItemText(FixedItemDto item)
     {
         var when = item.IsEveryWeek ? "Hver uge" : $"Kun {MealPlanRules.WeekTitle(Week).ToLower(DanishFormatHelper.Culture)}";
         return item.AmountText.Length > 0 ? $"{item.AmountText} · {when.ToLower(DanishFormatHelper.Culture)}" : when;
@@ -224,7 +224,7 @@
         var version = ++loadVersion;
         try
         {
-            var result = await Shopping.GetAsync(Week, From);
+            var result = await Shopping.GetAsync(Week, From, Recipes.Recipes);
             if (version == loadVersion)
             {
                 list = result;
@@ -271,14 +271,14 @@
     {
         var done = !line.IsDone;
         list = list with { Lines = [.. list.Lines.Select(l => l.Key == line.Key ? l with { IsDone = done } : l)] };
-        await Toasts.TryAsync(() => Shopping.SetMarkAsync(Week, line.Key, ShoppingMarks.Done, done), "Varen blev ikke streget ud", Logger);
+        await Toasts.TryAsync(() => Shopping.SetMarkAsync(Week, line.Key, ShoppingMarkFlags.Done, done), "Varen blev ikke streget ud", Logger);
     }
 
     private Task ToggleNeededAsync(ShoppingLine staple) =>
-        Toasts.TryAsync(() => Shopping.SetMarkAsync(Week, staple.Key, ShoppingMarks.Needed, !staple.IsNeeded), "Basisvaren blev ikke sat på listen", Logger);
+        Toasts.TryAsync(() => Shopping.SetMarkAsync(Week, staple.Key, ShoppingMarkFlags.Needed, !staple.IsNeeded), "Basisvaren blev ikke sat på listen", Logger);
 
     // Called by the rule dialog's buttons, which show an error toast if it fails.
-    private async Task SaveRuleAsync(GroceryRule rule)
+    private async Task SaveRuleAsync(GroceryRuleDto rule)
     {
         await Shopping.SetRuleAsync(rule);
         editing = null;
@@ -319,7 +319,7 @@
         itemDialogOpen = true;
     }
 
-    private void EditItem(FixedItem item)
+    private void EditItem(FixedItemDto item)
     {
         editingItem = item;
         itemDialogOpen = true;
