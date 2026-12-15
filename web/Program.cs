@@ -4,11 +4,15 @@ using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Serilog;
+using Serilog.Events;
 using web.BgWorkers;
 using web.Components;
 using web.Components.Ui;
 using web.Data.MealPlan;
 using web.Infrastructure.Configuration;
+using web.Infrastructure.ErrorHandling;
+using web.Infrastructure.Logging;
 using web.Infrastructure.Storage;
 using web.Infrastructure.Time;
 using web.Managers.Calendars;
@@ -20,6 +24,8 @@ using web.Managers.Recipes;
 using web.Managers.SchoolCalendars;
 using web.Managers.SchoolSchedules;
 using web.Managers.ShoppingLists;
+using web.Repositories.Logs;
+using web.Repositories.Logs.Interfaces;
 using web.Services.Dexcom;
 using web.Services.Google;
 using web.Services.Mambeno;
@@ -33,9 +39,34 @@ CultureInfo.DefaultThreadCurrentUICulture = danish;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Serilog and the log database (logging.md). ConnectionStrings:Logs moves log.db, e.g. out of OneDrive during development.
+var logDatabaseSettings = new LogDatabaseSettings(builder.Environment.ContentRootPath, builder.Configuration.GetConnectionString("Logs"));
+Directory.CreateDirectory(Path.GetDirectoryName(logDatabaseSettings.DatabasePath)!);
+builder.Services.AddSingleton(logDatabaseSettings);
+builder.Host.UseSerilog((_, _, loggerConfiguration) => loggerConfiguration
+    .MinimumLevel.Information()
+    .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
+    .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
+    // One line per call to an external system (every minute for Dexcom) would fill log.db.
+    .MinimumLevel.Override("System.Net.Http.HttpClient", LogEventLevel.Warning)
+    // The keys lie unencrypted in the data folder, which is fine on a home device, so no warning about it.
+    .MinimumLevel.Override("Microsoft.AspNetCore.DataProtection", LogEventLevel.Error)
+    .Enrich.FromLogContext()
+    .WriteTo.Console()
+    .WriteTo.SQLite(
+        sqliteDbPath: logDatabaseSettings.DatabasePath,
+        tableName: LogDatabaseSettings.TableName,
+        storeTimestampInUtc: true,
+        maxDatabaseSize: LogDatabaseSettings.SinkMaxSizeMegabytes,
+        rollOver: false));
+
+// The pages are Blazor components (they replace views). Controllers are only used for addresses that are not pages.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents(options => options.DetailedErrors = builder.Environment.IsDevelopment());
-builder.Services.AddHealthChecks();
+builder.Services.AddControllers();
+
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 // App-wide settings: the household's time zone and the defaults for new screens.
 builder.Services.AddOptions<FamilyHubOptions>()
@@ -78,6 +109,7 @@ builder.Services.AddOptions<KeyManagementOptions>()
         options.XmlRepository = new FileSystemXmlRepository(new DirectoryInfo(paths.GetDirectory("keys")), loggers));
 
 // HTTP clients for the external systems.
+builder.Services.AddHttpClient();
 builder.Services.AddHttpClient(PrintApiClient.HttpClientName);
 builder.Services.AddHttpClient(DexcomService.HttpClientName);
 builder.Services.AddHttpClient(MambenoService.HttpClientName);
@@ -95,6 +127,9 @@ builder.Services.AddHttpClient(ScheduleFeedService.HttpClientName, client =>
 // The meal plan: SQLite in the data folder (madplan/madplan.db).
 builder.Services.AddDbContextFactory<MealPlanDbContext>((provider, options) => options.UseSqlite(
     new SqliteConnectionStringBuilder { DataSource = provider.GetRequiredService<IAppDataPaths>().GetFilePath("madplan/madplan.db") }.ToString()));
+
+// Repositories
+builder.Services.AddSingleton<ILogRepository, LogRepository>();
 
 // Managers
 builder.Services.AddSingleton<IHouseholdService, HouseholdService>();
@@ -125,6 +160,7 @@ builder.Services.AddScoped<KeyboardService>();
 builder.Services.AddScoped<DialogService>();
 
 // Workers
+builder.Services.AddHostedService<LogCleanupWorker>();
 builder.Services.AddHostedService<PrintJobWorker>();
 builder.Services.AddHostedService<CalendarSyncWorker>();
 builder.Services.AddHostedService<RecipeSyncWorker>();
@@ -133,27 +169,29 @@ builder.Services.AddHostedService<ScheduleFeedWorker>();
 
 var app = builder.Build();
 
-if (!app.Environment.IsDevelopment())
+// The error page (/Error) in all environments. GlobalExceptionHandler logs, so the middleware must not log a second time.
+app.UseExceptionHandler(new ExceptionHandlerOptions
 {
-    app.UseExceptionHandler("/Error", createScopeForErrors: true);
-}
+    ExceptionHandlingPath = "/Error",
+    CreateScopeForErrors = true,
+    SuppressDiagnosticsCallback = _ => true
+});
 
+// Empty 4xx/5xx responses show the status page.
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+
+app.UseHttpsRedirection();
 app.UseRequestLocalization(new RequestLocalizationOptions
 {
     DefaultRequestCulture = new("da-DK"),
     SupportedCultures = [danish],
     SupportedUICultures = [danish],
 });
+app.UseRouting();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
-app.MapHealthChecks("/health");
-
-// Public privacy policy required by Google's OAuth consent screen. Plain HTML (not Blazor), so it can be read
-// without JavaScript. Intentionally not linked from the app.
-app.MapGet("/privacypolicy", (IWebHostEnvironment env) =>
-    Results.Stream(env.WebRootFileProvider.GetFileInfo("privacypolicy.html").CreateReadStream(), "text/html; charset=utf-8"));
+app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Index}/{id?}");
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

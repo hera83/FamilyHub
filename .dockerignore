@@ -31,6 +31,8 @@ data/
 **/*.db-shm
 **/*.db-wal
 **/*.sqlite
+**/app_dbs/
+**/app_files/
 
 # Ikke nødvendigt for at bygge serveren
 .tests/

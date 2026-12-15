@@ -55,7 +55,7 @@ $include = @(
     "global.json"
 )
 # --no-fflags/--no-xattrs: Windows-filattributter giver ellers advarsler fra tar på Linux.
-tar -czf $archive -C $root --no-fflags --no-xattrs --exclude bin --exclude obj --exclude node_modules --exclude "*.user" --exclude ".claude" --exclude "CLAUDE.md" --exclude "appsettings.Development.json" @include
+tar -czf $archive -C $root --no-fflags --no-xattrs --exclude bin --exclude obj --exclude node_modules --exclude "*.user" --exclude ".claude" --exclude "CLAUDE.md" --exclude "appsettings.Development.json" --exclude app_dbs --exclude app_files @include
 if ($LASTEXITCODE -ne 0) { throw "Kunne ikke pakke filerne." }
 Write-Host ("    Pakke: {0} ({1:N1} MB)" -f $archive, ((Get-Item $archive).Length / 1MB))
 

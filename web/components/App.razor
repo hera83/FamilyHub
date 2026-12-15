@@ -41,5 +41,12 @@
 @code {
     // Interactive from the start, without prerendering: component life cycles run exactly once,
     // and JS interop is available in OnAfterRenderAsync. Right for a kiosk on localhost.
-    private static readonly IComponentRenderMode PageRenderMode = new InteractiveServerRenderMode(prerender: false);
+    private static readonly IComponentRenderMode InteractiveMode = new InteractiveServerRenderMode(prerender: false);
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    // Pages with [ExcludeFromInteractiveRouting] (the error page) are rendered statically on the server, so they show
+    // even when the exception handler re-executes a request, and the interactive router never takes over the original address.
+    private IComponentRenderMode? PageRenderMode => HttpContext.AcceptsInteractiveRouting() ? InteractiveMode : null;
 }

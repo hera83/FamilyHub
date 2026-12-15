@@ -151,7 +151,7 @@ Alt, hvad Family Hub gemmer, ligger i `/data` i containeren: husstand, kalender,
 ```bash
 cd ~/familyhub
 docker compose ps                   # kører den? (healthy)
-docker compose logs -f              # følg loggen
+docker compose logs -f              # følg loggen (den gemmes også i /app/app_dbs/log.db)
 docker compose restart              # genstart (skærmen genindlæser selv)
 docker compose down                 # stop (data bliver)
 ```
@@ -174,11 +174,14 @@ også skærmtastaturet, hvis din skærm har touch.
 web/                     Appen (ét projekt, Blazor Server)
   components/            Skærmene: layout, forside, indstillinger, designsystemet (Ui)
                          og menuerne Calendar, School, MealPlan og Dexcom
+  controllers/           Adresser, der ikke er skærme: /health og /privacypolicy
   managers/              Logikken bag menuerne
+  repositories/          Læsning af egne databaser (indtil videre loggen)
   services/              De eksterne systemer: Google, printeren, opskriftsbogen, Mambeno, Dexcom
-  bgworkers/             Baggrundsjob: synkronisering og print
+  bgworkers/             Baggrundsjob: synkronisering, print og oprydning i loggen
   data/                  Databasen (EF Core)
-  infrastructure/        Opsætning: konfiguration, lagring, tid
+  infrastructure/        Opsætning: fejlhåndtering, logning, konfiguration, lagring, tid
+  app_dbs/               Loggen (log.db). Kommer ikke i git
   extensions/            Små hjælpefunktioner
   wwwroot/               Css, skrifttype, scripts
 Dockerfile               Imaget (byg + kør)

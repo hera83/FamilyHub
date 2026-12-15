@@ -1,5 +1,6 @@
 @page "/Error"
-@using System.Diagnostics
+@attribute [ExcludeFromInteractiveRouting]
+@using web.Infrastructure.ErrorHandling
 
 <HubPage Title="Der opstod en fejl" Width="PageWidth.Narrow">
     <InfoBox Tone="HubTone.Danger" Title="Family Hub kunne ikke vise siden">
@@ -22,5 +23,5 @@
 
     private string? RequestId { get; set; }
 
-    protected override void OnInitialized() => RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+    protected override void OnInitialized() => RequestId = HttpContext is null ? null : ErrorReference.For(HttpContext);
 }
