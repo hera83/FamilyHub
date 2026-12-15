@@ -1,13 +1,13 @@
 namespace web.Services.Print;
 
 /// <summary>
-/// Where the family's print server (Print API) lives – the <c>FamilyHub:Printing</c> section.
+/// Where the family's print server (Print API) lives – the <c>Print</c> section.
 /// The API key is a secret: <c>.env</c> on the server (<c>PRINT_API_KEY</c>), <c>dotnet user-secrets</c> during development.
 /// Use a standard key (<c>ak_…</c>, may only print) – never the print server's master key.
 /// </summary>
 public sealed class PrintApiOptions
 {
-    public const string SectionName = "FamilyHub:Printing";
+    public const string SectionName = "Print";
 
     /// <summary>The Print API's root, e.g. <c>http://homelab.local:8080</c>. Empty = printing not set up.</summary>
     public string BaseUrl { get; set; } = "";
@@ -19,7 +19,7 @@ public sealed class PrintApiOptions
     public int? PrinterId { get; set; }
 
     /// <summary>Seconds before a single call gives up (sending a document gets three times as long).</summary>
-    public int TimeoutSeconds { get; set; } = 20;
+    public int RequestTimeoutSeconds { get; set; } = 20;
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey) && TryGetBaseUri(out _);
 

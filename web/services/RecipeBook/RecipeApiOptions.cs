@@ -1,13 +1,13 @@
 namespace web.Services.RecipeBook;
 
 /// <summary>
-/// Where the family's recipe book ("Mors Opskrifter") lives – the <c>FamilyHub:MealPlan:Recipes</c> section.
+/// Where the family's recipe book ("Mors Opskrifter") lives – the <c>RecipeBook</c> section.
 /// The API key is a secret: <c>.env</c> on the server (<c>RECIPES_API_KEY</c>), <c>dotnet user-secrets</c> during development.
 /// Never in appsettings.json in git.
 /// </summary>
 public sealed class RecipeApiOptions
 {
-    public const string SectionName = "FamilyHub:MealPlan:Recipes";
+    public const string SectionName = "RecipeBook";
 
     /// <summary>The API root including the version, e.g. <c>https://opskriftsbog.ramskov.pro/api/v1</c>.</summary>
     public string BaseUrl { get; set; } = "https://opskriftsbog.ramskov.pro/api/v1";
@@ -16,7 +16,7 @@ public sealed class RecipeApiOptions
     public string? ApiKey { get; set; }
 
     /// <summary>Seconds before a single call gives up (image uploads get four times as long).</summary>
-    public int TimeoutSeconds { get; set; } = 20;
+    public int RequestTimeoutSeconds { get; set; } = 20;
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey) && TryGetBaseUri(out _);
 

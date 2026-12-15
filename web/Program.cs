@@ -43,7 +43,9 @@ var builder = WebApplication.CreateBuilder(args);
 var logDatabaseSettings = new LogDatabaseSettings(builder.Environment.ContentRootPath, builder.Configuration.GetConnectionString("Logs"));
 Directory.CreateDirectory(Path.GetDirectoryName(logDatabaseSettings.DatabasePath)!);
 builder.Services.AddSingleton(logDatabaseSettings);
-builder.Host.UseSerilog((_, _, loggerConfiguration) => loggerConfiguration
+// preserveStaticLogger: each host gets its own logger instead of the static Log.Logger (which the code never uses),
+// so test hosts running side by side never write to, or close, each other's log.
+builder.Host.UseSerilog(preserveStaticLogger: true, configureLogger: (_, _, loggerConfiguration) => loggerConfiguration
     .MinimumLevel.Information()
     .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
     .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)

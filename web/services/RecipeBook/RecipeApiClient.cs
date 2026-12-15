@@ -215,7 +215,7 @@ public sealed class RecipeApiClient(IHttpClientFactory httpClients, IOptionsMoni
         }
 
         using var http = httpClients.CreateClient(HttpClientName);
-        http.Timeout = TimeSpan.FromSeconds(Math.Max(1, settings.TimeoutSeconds) * timeoutFactor);
+        http.Timeout = TimeSpan.FromSeconds(Math.Max(1, settings.RequestTimeoutSeconds) * timeoutFactor);
 
         using var request = new HttpRequestMessage(method, new Uri(baseUri, path));
         request.Headers.Add(ApiKeyHeader, settings.ApiKey!.Trim());

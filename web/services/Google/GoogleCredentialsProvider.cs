@@ -11,16 +11,16 @@ public sealed record GoogleClientCredentials(string ClientId, string ClientSecre
 /// <summary>
 /// Finds the Google OAuth client. Checked on every use, so dropping the file in place works without a restart.
 /// <list type="number">
-/// <item>Configuration <c>FamilyHub:Calendar:Google:ClientId</c> / <c>ClientSecret</c> (e.g. <c>dotnet user-secrets</c>).</item>
-/// <item>The JSON file downloaded from Google Cloud: <c>FamilyHub:Calendar:Google:KeyFile</c> if set
-/// (relative to the content root – development points it at <c>secrets/</c>), otherwise <c>kalender/google-client.json</c> in the data folder.</item>
+/// <item>Configuration <c>Google:ClientId</c> / <c>ClientSecret</c> (e.g. <c>dotnet user-secrets</c>).</item>
+/// <item>The JSON file downloaded from Google Cloud: <c>Google:KeyFile</c> if set
+/// (relative to the content root – development points it at <c>.secrets/</c>), otherwise <c>kalender/google-client.json</c> in the data folder.</item>
 /// </list>
 /// Secrets never live in appsettings.json in git.
 /// </summary>
 public sealed class GoogleCredentialsProvider(IConfiguration configuration, IAppDataPaths paths, IHostEnvironment environment, ILogger<GoogleCredentialsProvider> logger)
 {
     public const string RelativeFilePath = "kalender/google-client.json";
-    public const string ConfigurationSection = "FamilyHub:Calendar:Google";
+    public const string ConfigurationSection = "Google";
 
     private readonly Lock gate = new();
     private DateTime cachedWriteTime;

@@ -1,13 +1,13 @@
 namespace web.Services.Dexcom;
 
 /// <summary>
-/// Where the family's glucose API (Dexcom readings) lives – the <c>FamilyHub:Dexcom</c> section.
+/// Where the family's glucose API (Dexcom readings) lives – the <c>Dexcom</c> section.
 /// The API key is a secret: <c>.env</c> on the server (<c>DEXCOM_API_KEY</c>), <c>dotnet user-secrets</c> during development.
 /// Use a standard key (<c>ak_…</c>) – never the API's master key.
 /// </summary>
 public sealed class DexcomOptions
 {
-    public const string SectionName = "FamilyHub:Dexcom";
+    public const string SectionName = "Dexcom";
 
     /// <summary>The API's root, e.g. <c>https://dexcom.appcore.cc</c>. Empty = not set up.</summary>
     public string BaseUrl { get; set; } = "";
@@ -16,7 +16,7 @@ public sealed class DexcomOptions
     public string? ApiKey { get; set; }
 
     /// <summary>Seconds before a single call gives up.</summary>
-    public int TimeoutSeconds { get; set; } = 15;
+    public int RequestTimeoutSeconds { get; set; } = 15;
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey) && TryGetBaseUri(out _);
 

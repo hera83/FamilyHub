@@ -19,25 +19,26 @@ services:
     ports:
       - "8080:8080"
 
+    # Til venstre appens indstillinger (sektion__nøgle), til højre navnene i .env.
     environment:
       TZ: ${FAMILYHUB_TIMEZONE:-Europe/Copenhagen}
       FamilyHub__TimeZone: ${FAMILYHUB_TIMEZONE:-Europe/Copenhagen}
       # Tom = ikke sat op endnu. Kalenderen viser så, hvad der mangler.
-      FamilyHub__Calendar__Google__ClientId: ${GOOGLE_CLIENT_ID:-}
-      FamilyHub__Calendar__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
+      Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+      Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
       # Madplanens opskrifter. Tom nøgle = ikke sat op endnu.
-      FamilyHub__MealPlan__Recipes__BaseUrl: ${RECIPES_API_URL:-https://opskriftsbog.ramskov.pro/api/v1}
-      FamilyHub__MealPlan__Recipes__ApiKey: ${RECIPES_API_KEY:-}
+      RecipeBook__BaseUrl: ${RECIPES_API_URL:-https://opskriftsbog.ramskov.pro/api/v1}
+      RecipeBook__ApiKey: ${RECIPES_API_KEY:-}
       # Printserveren (Print API). Tom adresse eller nøgle = ikke sat op.
-      FamilyHub__Printing__BaseUrl: ${PRINT_API_URL:-}
-      FamilyHub__Printing__ApiKey: ${PRINT_API_KEY:-}
-      FamilyHub__Printing__PrinterId: ${PRINT_PRINTER_ID:-}
+      Print__BaseUrl: ${PRINT_API_URL:-}
+      Print__ApiKey: ${PRINT_API_KEY:-}
+      Print__PrinterId: ${PRINT_PRINTER_ID:-}
       # Blodsukker (familiens API foran Dexcom). Tom nøgle = ikke sat op.
-      FamilyHub__Dexcom__BaseUrl: ${DEXCOM_API_URL:-https://dexcom.appcore.cc}
-      FamilyHub__Dexcom__ApiKey: ${DEXCOM_API_KEY:-}
+      Dexcom__BaseUrl: ${DEXCOM_API_URL:-https://dexcom.appcore.cc}
+      Dexcom__ApiKey: ${DEXCOM_API_KEY:-}
       # Opskrifter fra Mambeno (familiens API foran Mambeno). Tom nøgle = ikke sat op.
-      FamilyHub__Mambeno__BaseUrl: ${MAMBENO_API_URL:-https://mambeno.appcore.cc}
-      FamilyHub__Mambeno__ApiKey: ${MAMBENO_API_KEY:-}
+      Mambeno__BaseUrl: ${MAMBENO_API_URL:-https://mambeno.appcore.cc}
+      Mambeno__ApiKey: ${MAMBENO_API_KEY:-}
 
     volumes:
       # Et navn = Docker-volumen. En sti (./data, /mnt/ssd/familyhub) = mappe på serveren.

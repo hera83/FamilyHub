@@ -164,7 +164,9 @@ Kræver .NET 10 SDK.
 dotnet run --project web                   # åbn http://localhost:5080
 ```
 
-Google-nøgler under udvikling: læg nøglefilen som `secrets\google-client.json` (mappen er i `.gitignore`).
+Google-nøgler under udvikling: læg nøglefilen som `.secrets\google-client.json` (mappen er i `.gitignore`), og sæt
+`Google:KeyFile` til `../.secrets/google-client.json` i `web\appsettings.Development.json`. Øvrige nøgler: `dotnet user-secrets`
+(fx `dotnet user-secrets set Dexcom:ApiKey <nøgle> --project web`). Alle indstillinger står i `web\appsettings.json`.
 Gå til **Indstillinger → Komponentoversigt** for at se og afprøve alle byggeklodserne –
 også skærmtastaturet, hvis din skærm har touch.
 

@@ -87,7 +87,7 @@ public sealed class MambenoService(IHttpClientFactory httpClients, IOptionsMonit
         }
 
         using var http = httpClients.CreateClient(HttpClientName);
-        http.Timeout = TimeSpan.FromSeconds(Math.Max(1, settings.TimeoutSeconds));
+        http.Timeout = TimeSpan.FromSeconds(Math.Max(1, settings.RequestTimeoutSeconds));
 
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(baseUri, path));
         request.Headers.Add(ApiKeyHeader, settings.ApiKey!.Trim());
