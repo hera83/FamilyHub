@@ -39,7 +39,13 @@ public static class GlucoseRules
             LowMmolL = Math.Round(Math.Clamp(settings.LowMmolL, GlucoseSettings.MinLow, GlucoseSettings.MaxLow), 1),
             HighMmolL = Math.Round(Math.Clamp(settings.HighMmolL, GlucoseSettings.MinHigh, GlucoseSettings.MaxHigh), 1),
             ChartHours = GlucoseSettings.ChartHourOptions.Contains(settings.ChartHours) ? settings.ChartHours : GlucoseSettings.DefaultChartHours,
+            ShownMemberIds = settings.ShownMemberIds is { } ids ? [.. ids.Where(id => id != Guid.Empty).Distinct()] : null,
         };
+
+        /// <summary>The members shown, in the order of <paramref name="members"/>: every member until the family has chosen.</summary>
+        public IReadOnlyList<GlucoseMember> ShownOf(IReadOnlyList<GlucoseMember> members) => settings.ShownMemberIds is { } ids
+            ? [.. members.Where(m => ids.Contains(m.Id))]
+            : members;
 
         /// <summary>The settings as the repository stores them.</summary>
         public GlucosePreferenceDto ToPreferenceDto() => new()
@@ -47,6 +53,7 @@ public static class GlucoseRules
             LowMmolL = settings.LowMmolL,
             HighMmolL = settings.HighMmolL,
             ChartHours = settings.ChartHours,
+            ShownMemberIds = settings.ShownMemberIds,
         };
     }
 
@@ -58,6 +65,7 @@ public static class GlucoseRules
             LowMmolL = preference.LowMmolL,
             HighMmolL = preference.HighMmolL,
             ChartHours = preference.ChartHours,
+            ShownMemberIds = preference.ShownMemberIds,
         }.Normalized();
     }
 

@@ -12,10 +12,10 @@ public class GlucosePreferenceRepository(IDbContextFactory<WebDbContext> dbConte
     public async Task<GlucosePreferenceDto?> GetAsync(CancellationToken cancellationToken = default)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await dbContext.GlucosePreferences.AsNoTracking()
+        var entity = await dbContext.GlucosePreferences.AsNoTracking()
             .OrderBy(x => x.CreatedAt)
-            .Select(GlucosePreferenceMapper.ToDtoExpression)
             .FirstOrDefaultAsync(cancellationToken);
+        return entity?.ToDto();
     }
 
     public async Task SaveAsync(GlucosePreferenceDto preference, CancellationToken cancellationToken = default)

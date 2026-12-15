@@ -9,8 +9,8 @@ namespace web.Services.Dexcom;
 
 /// <summary>
 /// The family's own API in front of Dexcom (Dexcom v2): family members and their readings (<c>DexcomService.Family.cs</c>),
-/// followers (<c>.Follow.cs</c>), the health check (<c>.Health.cs</c>) and the administration with the master key (<c>.Keys.cs</c>,
-/// <c>.Logs.cs</c>). Plain HTTP and JSON. Every failure becomes a <see cref="DexcomException"/>. The service does not log: the
+/// followers (<c>.Follow.cs</c>) and the health check (<c>.Health.cs</c>). The API's administration (<c>Keys</c>, <c>Logs</c>) needs its
+/// master key and is deliberately left out. Plain HTTP and JSON. Every failure becomes a <see cref="DexcomException"/>. The service does not log: the
 /// manager does, and never a reading, a password or a key.
 /// </summary>
 public partial class DexcomService(
@@ -25,9 +25,6 @@ public partial class DexcomService(
 
     public async Task<bool> IsConfiguredAsync(CancellationToken cancellationToken = default) =>
         (await configurationProvider.GetActiveConfigurationAsync(cancellationToken)).IsConfigured;
-
-    public async Task<string?> GetConfiguredMemberNameAsync(CancellationToken cancellationToken = default) =>
-        (await configurationProvider.GetActiveConfigurationAsync(cancellationToken)).MemberName is { Length: > 0 } name ? name : null;
 
     /// <summary>UTC with milliseconds and "Z", so the "+" of an offset never needs escaping in the query string.</summary>
     internal static string ToQueryTime(DateTimeOffset time) =>
@@ -59,7 +56,7 @@ public partial class DexcomService(
 
         return status switch
         {
-            // 401 is about the app's own key (Dexcom:ApiKey or Dexcom:MasterKey), so it is not passed on as 401.
+            // 401 is about the app's own key (Dexcom:ApiKey), so it is not passed on as 401.
             HttpStatusCode.Unauthorized => Fail(HttpStatusCode.BadGateway, DexcomProblem.Unauthorized, "Blodsukkermåleren afviste nøglen."),
             HttpStatusCode.Forbidden => Fail(HttpStatusCode.Forbidden, DexcomProblem.Unauthorized, "Blodsukkermåleren afviste nøglen."),
             HttpStatusCode.NotFound => Fail(status, DexcomProblem.NotFound, "Blodsukkermåleren kender ikke det, der blev spurgt efter."),

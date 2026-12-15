@@ -11,3 +11,10 @@
     justify-content: space-between;
     gap: var(--hub-space-3);
 }
+
+/* One switch per family member, in the order of the glucose API's names. */
+.dx-settings__members {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-2);
+}

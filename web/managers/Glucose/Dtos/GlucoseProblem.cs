@@ -17,12 +17,6 @@ public enum GlucoseProblem
     /// <summary>The family has no members in the API yet.</summary>
     NoMembers,
 
-    /// <summary>No member has the name in Dexcom:MemberName.</summary>
-    MemberNotFound,
-
-    /// <summary>The family has several members, and Dexcom:MemberName is empty.</summary>
-    MemberNotChosen,
-
     /// <summary>Dexcom refuses the member's login (the member is passive): the stored readings are shown, but no new ones arrive.</summary>
     LoginRejected,
 

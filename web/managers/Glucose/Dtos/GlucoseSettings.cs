@@ -1,7 +1,8 @@
 namespace web.Managers.Glucose.Dtos;
 
 /// <summary>
-/// The family's target range and how the page starts: shared by every screen (the table GlucosePreferences in app.db).
+/// The family's target range, how the page starts and which family members are shown: shared by every screen (the table
+/// GlucosePreferences in app.db).
 /// Changed under Dexcom → the gear. <c>settings.Normalized()</c> (Rules) keeps the values within the limits below.
 /// </summary>
 public sealed record GlucoseSettings
@@ -30,4 +31,10 @@ public sealed record GlucoseSettings
 
     /// <summary>The graph's period when the page opens.</summary>
     public int ChartHours { get; init; } = DefaultChartHours;
+
+    /// <summary>
+    /// The glucose API's ids of the family members shown. Null = the family has not chosen yet, so every member is shown;
+    /// once chosen, a new member is shown only when it is switched on. Empty = none.
+    /// </summary>
+    public IReadOnlyList<Guid>? ShownMemberIds { get; init; }
 }

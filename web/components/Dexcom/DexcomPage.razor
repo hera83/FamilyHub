@@ -17,22 +17,56 @@
                 </Actions>
             </EmptyState>
         }
-        else
+        else if (member is null)
         {
             @if (GlucoseSetupInfo.Shows(Glucose.Status.Problem))
             {
-                <GlucoseSetupInfo Problem="Glucose.Status.Problem" MemberName="@Glucose.MemberName" />
+                <GlucoseSetupInfo Problem="Glucose.Status.Problem" />
             }
-            else if (IsStale)
+            else if (Glucose.Members.Count > 0)
+            {
+                <EmptyState Icon="IconName.Droplet" Title="Ingen er valgt">
+                    <ChildContent>Vælg under indstillingerne, hvis blodsukker der skal vises.</ChildContent>
+                    <Actions>
+                        <HubButton Href="@DexcomRoutes.SettingsPath.TrimStart('/')">Vælg familiemedlemmer</HubButton>
+                    </Actions>
+                </EmptyState>
+            }
+            else if (IsStale(Glucose.Status))
+            {
+                <InfoBox Tone="HubTone.Warning" Icon="IconName.WifiOff" Title="Blodsukker kunne ikke hentes">Family Hub prøver igen hvert minut.</InfoBox>
+            }
+            else
+            {
+                <div class="dx-overview">
+                    <HubCard><HubSkeleton Lines="4" /></HubCard>
+                    <HubCard><HubSkeleton Lines="6" /></HubCard>
+                </div>
+            }
+        }
+        else
+        {
+            var status = Glucose.GetStatus(member.Id);
+            var stale = IsStale(status);
+            @if (GlucoseSetupInfo.Shows(Glucose.Status.Problem))
+            {
+                @* The key was refused: the readings already fetched stay below the box. *@
+                <GlucoseSetupInfo Problem="Glucose.Status.Problem" />
+            }
+            else if (member.LoginRejected)
+            {
+                <GlucoseSetupInfo Problem="GlucoseProblem.LoginRejected" MemberName="@member.Name" />
+            }
+            else if (stale)
             {
                 <InfoBox Tone="HubTone.Warning" Icon="IconName.WifiOff" Title="Blodsukker kunne ikke hentes">
-                    @(Glucose.Status.LastSuccess is { } last ? $"Viser målingerne fra {GlucoseRules.When(last, now, Clock.TimeZone)}. " : "")Family Hub prøver igen hvert minut.
+                    @(status.LastSuccess is { } last ? $"Viser målingerne fra {GlucoseRules.When(last, now, Clock.TimeZone)}. " : "")Family Hub prøver igen hvert minut.
                 </InfoBox>
             }
 
-            @if (!Glucose.HasData)
+            @if (status.LastSuccess is null)
             {
-                @if (!IsStale && !GlucoseSetupInfo.Shows(Glucose.Status.Problem))
+                @if (!stale && !member.LoginRejected && !GlucoseSetupInfo.Shows(Glucose.Status.Problem))
                 {
                     <div class="dx-overview">
                         <HubCard><HubSkeleton Lines="4" /></HubCard>
@@ -44,7 +78,7 @@
             {
                 <div class="dx-dashboard">
                     <div class="dx-overview">
-                        <CurrentGlucose Reading="Glucose.Latest" Settings="settings" Now="now" Zone="Clock.TimeZone" />
+                        <CurrentGlucose Reading="Glucose.GetLatest(member.Id)" Settings="settings" Now="now" Zone="Clock.TimeZone" />
                         <HubCard Title="@GlucoseRules.HoursTitle(hours)" Class="dx-graph">
                             <HeaderActions>
                                 <HubChoice TValue="int" Options="HourOptions" Value="hours" ValueChanged="ChangeHours" />
@@ -87,10 +121,12 @@
     private int? coveredDays;
     private IDisposable? tick;
 
+    private GlucoseMember? member;
+
     /// <summary>Failing for more than a few minutes – a single missed round is not worth a box.</summary>
-    private bool IsStale =>
-        Glucose.Status.Problem is GlucoseProblem.Offline or GlucoseProblem.Failed
-        && (Glucose.Status.LastSuccess is not { } last || now - last > TimeSpan.FromMinutes(3));
+    private bool IsStale(GlucoseSyncStatus status) =>
+        status.Problem is GlucoseProblem.Offline or GlucoseProblem.Failed
+        && (status.LastSuccess is not { } last || now - last > TimeSpan.FromMinutes(3));
 
     protected override void OnInitialized()
     {
@@ -107,8 +143,20 @@
     {
         now = Clock.Now;
         settings = Glucose.Settings;
-        chartReadings = Glucose.GetReadings(now.AddHours(-hours), now);
-        timeInRange = TimeInRange.Compute(Glucose.GetReadings(now.AddDays(-days), now), settings);
+
+        // The member chosen on this screen while it is still shown, otherwise the first one shown.
+        var shown = Glucose.ShownMembers;
+        member = shown.FirstOrDefault(m => m.Id == member?.Id) ?? shown.FirstOrDefault();
+        if (member is null)
+        {
+            chartReadings = [];
+            timeInRange = TimeInRangeResult.Empty;
+            coveredDays = null;
+            return;
+        }
+
+        chartReadings = Glucose.GetReadings(member.Id, now.AddHours(-hours), now);
+        timeInRange = TimeInRange.Compute(Glucose.GetReadings(member.Id, now.AddDays(-days), now), settings);
         coveredDays = TimeInRange.CoveredDays(timeInRange, now, days);
     }
 

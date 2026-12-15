@@ -6,6 +6,37 @@
 @inject ILogger<DexcomSettingsPage> Logger
 
 <HubPage Title="Dexcom-indstillinger" BackHref="@DexcomRoutes.Path.TrimStart('/')" BackLabel="Dexcom" Width="PageWidth.Narrow">
+    <HubSection Title="Familiemedlemmer" Description="Dem, der er slået til, vises på Dexcom-siden, forsiden og pauseskærmen. Gælder med det samme på alle skærme.">
+        <HubCard>
+            @if (!Glucose.IsConfigured)
+            {
+                <p class="hub-muted">Familiemedlemmerne vises her, når blodsukker er sat op.</p>
+            }
+            else if (Glucose.Members.Count > 0)
+            {
+                <div class="dx-settings__members">
+                    @foreach (var member in Glucose.Members)
+                    {
+                        <HubSwitch Label="@member.Name" Description="@(member.LoginRejected ? "Dexcom afviser login. Der kommer ingen nye målinger." : null)"
+                                   Value="IsShown(member)" ValueChanged="shown => SetShownAsync(member, shown)" />
+                    }
+                </div>
+            }
+            else if (Glucose.Status.Problem == GlucoseProblem.NoMembers)
+            {
+                <p>Ingen i familien er sat op i blodsukker-API'et endnu.</p>
+            }
+            else if (Glucose.Status.Problem is GlucoseProblem.Offline or GlucoseProblem.Failed or GlucoseProblem.Unauthorized)
+            {
+                <p>Familiemedlemmerne kunne ikke hentes. Se <strong>Forbindelse</strong> herunder.</p>
+            }
+            else
+            {
+                <HubSkeleton Lines="2" />
+            }
+        </HubCard>
+    </HubSection>
+
     <HubSection Title="Målområde" Description="Bruges til farverne, grafen og tid i målområdet. Gælder med det samme på alle skærme.">
         <HubCard>
             <ChildContent>
@@ -58,7 +89,7 @@
                         <InfoBox Tone="HubTone.Warning" Title="Målingerne kunne ikke hentes">Family Hub prøver igen hvert minut.</InfoBox>
                         break;
                 }
-                <GlucoseSetupInfo Problem="Glucose.Status.Problem" MemberName="@Glucose.MemberName" />
+                <GlucoseSetupInfo Problem="Glucose.Status.Problem" />
                 <p>@StatusText</p>
                 <p class="hub-muted hub-small">Henter nye målinger hvert minut. Tid i målområdet kan vises for op til 90 dage.</p>
             }
@@ -80,10 +111,7 @@
         get
         {
             var now = Clock.Now;
-            var member = Glucose.MemberName is { Length: > 0 } name ? $"Viser målingerne for {name}. " : "";
-            var updated = Glucose.Status.LastSuccess is { } last ? $"Opdateret {GlucoseRules.When(last, now, Clock.TimeZone)}." : "Ikke hentet endnu.";
-            var latest = Glucose.Latest is { } reading ? $" Seneste måling: {GlucoseRules.When(reading.Time, now, Clock.TimeZone)}." : "";
-            return member + updated + latest;
+            return Glucose.Status.LastSuccess is { } last ? $"Opdateret {GlucoseRules.When(last, now, Clock.TimeZone)}." : "Ikke hentet endnu.";
         }
     }
 
@@ -92,7 +120,16 @@
         settings = Glucose.Settings;
         Glucose.Changed += OnGlucoseChanged;
         tick = Clock.SubscribeMinuteTick(time => _ = InvokeAsync(StateHasChanged));
+
+        // A member just created in the glucose API shows up here at once, not only at the next half-hourly lookup.
+        Glucose.RequestRefresh(lookUpMembers: true);
     }
+
+    private bool IsShown(GlucoseMember member) => Glucose.ShownMembers.Any(m => m.Id == member.Id);
+
+    // The switch moves at once – no message. Only a failure gets a toast.
+    private Task SetShownAsync(GlucoseMember member, bool shown) =>
+        Toasts.TryAsync(() => Glucose.SetShownAsync(member.Id, shown), "Valget blev ikke gemt", Logger);
 
     private void OnGlucoseChanged() => _ = InvokeAsync(() =>
     {

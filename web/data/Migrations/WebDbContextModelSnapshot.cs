@@ -215,6 +215,10 @@ namespace web.data.Migrations
                         .HasPrecision(3, 1)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ShownMemberIds")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("TEXT");
 

@@ -1,59 +1,60 @@
 # Glucose (manager)
 
-**Formål:** Blodsukker til alle skærme: ét familiemedlems målinger fra familiens API foran Dexcom (Dexcom v2: seneste måling, historik i op til 90 dage og tid i målområdet) og familiens indstillinger (målområde og grafens periode). Delt mellem alle skærme (singleton) med `event Action? Changed`, så ti åbne skærme stadig kun giver ét kald i minuttet.
-**Brug det når:** opgaven skal vise eller bruge blodsukkermålinger eller ændre målområdet.
+**Formål:** Blodsukker til alle skærme: familiens medlemmer i familiens API foran Dexcom (Dexcom v2), målingerne for hvert medlem, der vises (seneste måling, historik i op til 90 dage og tid i målområdet), og familiens indstillinger (målområde, grafens periode og hvilke medlemmer der vises). Delt mellem alle skærme (singleton) med `event Action? Changed`, så ti åbne skærme stadig kun giver én runde i minuttet.
+**Brug det når:** opgaven skal vise eller bruge blodsukkermålinger, ændre målområdet eller vælge, hvem der vises.
 **Brug det ikke til:** at gemme målinger. Målingerne er helbredsdata og findes kun i hukommelsen. De gemmes og logges aldrig og hentes igen efter en genstart.
 **Bruger:** `services/Dexcom/` og `repositories/GlucosePreferences/`.
 
 ## Metoder
 | Metode | Beskrivelse |
 |---|---|
-| `LoadAsync()` | Læser indstillingerne fra `app.db` (eller standarden 3,9-10,0 mmol/L og 24 timer) og tjekker, om `Dexcom` er sat op. Kaldes én gang ved opstart. |
-| `SaveSettingsAsync(GlucoseSettings settings)` | Holder indstillingerne inden for grænserne (`Normalized()`), viser dem straks på alle skærme og gemmer dem. En fejl ved gemningen når kalderen (en toast). |
-| `RefreshAsync()` | Én runde (`GlucoseSyncWorker` hvert minut). Først vælges familiemedlemmet (se Medlemmet nedenfor). Første gang hentes det seneste døgn og derefter historikken 30 dage ad gangen tilbage til 90 dage. Bagefter de sidste 3 timer og hver halve time hele det seneste døgn, fordi Dexcom kan fylde huller på flere timer. Lykkes historikken ikke helt, prøves den igen ved næste runde. |
-| `GetReadings(DateTimeOffset from, DateTimeOffset to)` | Målingerne i perioden, ældste først. |
+| `LoadAsync()` | Læser indstillingerne fra `app.db` (eller standarden 3,9-10,0 mmol/L, 24 timer og alle medlemmer) og tjekker, om `Dexcom` er sat op. Kaldes én gang ved opstart. |
+| `SaveSettingsAsync(GlucoseSettings settings)` | Holder indstillingerne inden for grænserne (`Normalized()`), viser dem straks på alle skærme og gemmer dem. Ændres de viste medlemmer, beder den om en runde med det samme. En fejl ved gemningen når kalderen (en toast). |
+| `SetShownAsync(Guid memberId, bool shown)` | Slår ét medlem til eller fra og gemmer som `SaveSettingsAsync`. Det første valg gør "alle" til en liste, og medlemmer, som ikke længere findes i API'et, glemmes. |
+| `RefreshAsync()` | Én runde (`GlucoseSyncWorker`). Først slås medlemmerne op, hvis det er tid (se Medlemmerne nedenfor). Derefter hentes hvert vist medlem: første gang det seneste døgn og så historikken 30 dage ad gangen tilbage til 90 dage, bagefter de sidste 3 timer og hver halve time hele det seneste døgn, fordi Dexcom kan fylde huller på flere timer. Lykkes historikken ikke helt, prøves den igen ved næste runde. |
+| `RequestRefresh(bool lookUpMembers = false)` | Vækker `GlucoseSyncWorker`, så runden kommer nu og ikke først efter intervallet. Med `lookUpMembers` slås medlemmerne også op. **Dexcom-indstillinger** beder om det, når siden åbnes. |
+| `WaitForRefreshRequestAsync()` | Bruges af `GlucoseSyncWorker` mellem runderne, sammen med intervallet. |
+| `GetStatus(Guid memberId)`, `GetLatest(Guid memberId)`, `GetReadings(Guid memberId, DateTimeOffset from, DateTimeOffset to)` | Ét medlems status (seneste forsøg, seneste succes, problem og om historikken er hentet), seneste måling og målinger i perioden, ældste først. Tomt for et medlem, der ikke vises. |
 
-`IsConfigured`, `MemberName` (medlemmet, hvis målinger vises), `Settings`, `Status` (seneste forsøg, seneste succes, problem og om historikken er hentet), `Latest` og `HasData` viser tilstanden lige nu.
+`IsConfigured`, `Settings`, `Status` (forbindelsen som helhed), `Members` og `ShownMembers` viser tilstanden lige nu.
 
-## Medlemmet
-API'et har en familie med et eller flere medlemmer, hvert med sit eget Dexcom-login. Manageren viser ét af dem:
+## Medlemmerne
+API'et har en familie med et eller flere medlemmer, hvert med sit eget Dexcom-login. `Members` er dem alle, sorteret efter navn. `ShownMembers` er dem, familien har slået til under **Dexcom-indstillinger** (`Settings.ShownMemberIds`, blodsukker-API'ets id'er i `app.db`). Har familien ikke valgt endnu (`null`), vises alle. Når der er valgt, vises et nyt medlem først, når det slås til. Et medlem, der oprettes igen i API'et, får et nyt id og er derfor et nyt medlem.
 
-- `Dexcom:MemberName` er sat: medlemmet med det navn (store og små bogstaver og mellemrum i enderne er ligegyldige).
-- `Dexcom:MemberName` er tom: familiens eneste medlem.
+Medlemmerne slås op (`GetAllFamilyAsync`) ved første runde, hver halve time (sammen med det seneste døgn), når nøglen har været væk, når nogen beder om det (`RequestRefresh(lookUpMembers: true)`), og i samme runde, når `GetValues` svarer 404 for et medlem. Kun viste medlemmer hentes. Slås et medlem fra, eller forsvinder det fra API'et, smides dets målinger fra hukommelsen ved næste runde.
 
-Medlemmerne slås op (`GetAllFamilyAsync`) ved første runde, hver halve time (sammen med det seneste døgn), når `Dexcom:MemberName` ændres, når nøglen har været væk, og i hver runde, så længe intet medlem kan vælges. Svarer `GetValues` 404, fordi medlemmet er slettet eller oprettet igen med et nyt id, slås medlemmerne op igen i samme runde. Skifter medlemmet, smides de målinger, der er i hukommelsen, og historikken hentes forfra for det nye medlem. Reglen står i `Rules/DexcomMapping.ChooseMember`.
-
-| Situation | `GlucoseProblem` | Målinger |
+| Situation | Hvor | Målinger |
 |---|---|---|
-| Familien har ingen medlemmer | `NoMembers` | Ingen |
-| Flere medlemmer og intet navn | `MemberNotChosen` | Ingen |
-| Intet medlem har navnet | `MemberNotFound` | Ingen |
-| Medlemmet er passivt (Dexcom afviser login) | `LoginRejected` | De gemte målinger vises, men der kommer ingen nye |
+| Familien har ingen medlemmer | `Status.Problem` = `NoMembers` | Ingen |
+| Familien har slået alle fra | `ShownMembers` er tom | Ingen |
+| Et medlem er passivt (Dexcom afviser login) | `GlucoseMember.LoginRejected`, og medlemmets status har `LoginRejected` | De gemte målinger vises, men der kommer ingen nye |
 
-De tre første logges som advarsel én gang, når problemet opstår, med antallet af medlemmer og aldrig navne. Et passivt medlem logges én gang med API'ets `StatusReason`.
+`NoMembers` logges som advarsel én gang, når det opstår. Nye passive medlemmer logges én gang med antallet. Navne logges aldrig.
 
 ## Fejl
-`RefreshAsync` kaster ikke. En `DexcomException` (se servicens `Documents/Dexcom.md`) bliver til `Status.Problem`, og målingerne, der allerede er hentet, bliver stående:
+`RefreshAsync` kaster ikke. En `DexcomException` (se servicens `Documents/Dexcom.md`) bliver til et problem, og målingerne, der allerede er hentet, bliver stående:
 
-| `DexcomProblem` | `GlucoseProblem` | Log |
-|---|---|---|
-| `NotConfigured` (også når nøglen forsvinder undervejs) | `NotConfigured` | Ingen, og intet kald |
-| `Offline` | `Offline` | Information |
-| `Unauthorized` | `Unauthorized` | Advarsel |
-| `NotFound` (efter et nyt opslag), `Invalid`, `Conflict`, `Failed` | `Failed` | Advarsel |
+| `DexcomProblem` | `GlucoseProblem` | Rammer | Log |
+|---|---|---|---|
+| `NotConfigured` (også når nøglen forsvinder undervejs) | `NotConfigured` | Alle (`Status` og hvert medlem) | Ingen, og intet kald |
+| `Offline` | `Offline` | Alle | Information |
+| `Unauthorized` | `Unauthorized` | Alle | Advarsel |
+| `NotFound`, `Invalid`, `Conflict`, `Failed` ved et medlems målinger | `Failed` | Kun det medlem. De andre hentes. Svigter alle, får `Status` også `Failed` | Advarsel |
+| `NotFound`, `Invalid`, `Conflict`, `Failed` ved opslaget af medlemmerne | `Failed` | Alle | Advarsel |
 
-Hver mislykket runde logges én gang med problemet, API'ets statuskode og API'ets egen (engelske) tekst. Loggen indeholder aldrig en måling eller nøglen.
+Hver runde logger højst én linje: problemet, antallet af medlemmer, det ramte, API'ets statuskode og API'ets egen (engelske) tekst. Loggen indeholder aldrig en måling, et navn eller nøglen.
 
 ## Regler (`Rules/`)
-- `DexcomMapping`: valget af medlem (`ChooseMember`, `IsPassive`) og oversættelsen fra servicens Dtos til appens målinger (`ToReadings`, `ToReading`, `ToTrend`). En måling uden tid eller værdi springes over.
+- `DexcomMapping`: oversættelsen fra servicens Dtos til appens medlemmer (`ToMembers`, `ToMember`, `IsPassive`) og målinger (`ToReadings`, `ToReading`, `ToTrend`). En måling uden tid eller værdi springes over.
 - `GlucoseHistory`: sammenlægning af de hentede målinger med dem i hukommelsen og udsnit pr. periode.
-- `GlucoseRules`: lav, i målområdet og høj, hvornår en måling er for gammel (8 minutter), danske tekster og indstillingernes grænser (`settings.Normalized()`, `settings.ToPreferenceDto()`, `preference.ToSettings()`, `level.Label()`).
+- `GlucoseRules`: lav, i målområdet og høj, hvornår en måling er for gammel (8 minutter), danske tekster og indstillingernes grænser og medlemmer (`settings.Normalized()`, `settings.ShownOf(members)`, `settings.ToPreferenceDto()`, `preference.ToSettings()`, `level.Label()`).
 - `GlucoseTrendRules`: retningens ord og pil (`trend.Label()`, `trend.Arrow()`).
 - `TimeInRange`: tid under, i og over målområdet for en periode.
 
 ## Faldgruber
 - `Changed` kan komme fra enhver tråd. Skærmene bruger `InvokeAsync(StateHasChanged)`.
-- En ny nøgle i `Dexcom:ApiKey` og et nyt navn i `Dexcom:MemberName` virker uden genstart. `IsConfigured` og medlemmet opdateres ved næste runde.
+- En ny nøgle i `Dexcom:ApiKey` virker uden genstart. `IsConfigured` og medlemmerne opdateres ved næste runde.
+- Målområde og graf er fælles for alle medlemmer.
 - API'ets periode er fra og med `FromUtc` til, men ikke med, `ToUtc`. `GlucoseHistory.Merge` beholder målingerne på kanterne.
-- Intervallet styres af `Dexcom:WorkerIntervalSeconds` (standard 60). Dexcom måler hvert 5. minut.
+- Intervallet styres af `Dexcom:WorkerIntervalSeconds` (standard 60) og regnes fra slutningen af en runde. Dexcom måler hvert 5. minut. Første runde for et nyt medlem henter 90 dage og tager lidt længere.
 - Testene bruger en falsk API på `https://dexcom.test` og må aldrig kalde det rigtige.

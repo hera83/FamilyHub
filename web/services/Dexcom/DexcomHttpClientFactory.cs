@@ -11,23 +11,11 @@ public class DexcomHttpClientFactory(IHttpClientFactory httpClientFactory)
 
     public HttpClient Create(DexcomSettings settings, DexcomKey key)
     {
-        var value = key switch
-        {
-            DexcomKey.Family => settings.ApiKey,
-            DexcomKey.Master => settings.MasterKey,
-            _ => string.Empty,
-        };
-
+        var value = key == DexcomKey.Family ? settings.ApiKey : string.Empty;
         if (!settings.TryGetBaseUri(out var baseUri) || (key == DexcomKey.Family && value.Length == 0))
         {
             // Dexcom:BaseUrl or Dexcom:ApiKey is missing. The message is the family's, the keys are in Documents/Dexcom.md.
             throw new DexcomException(HttpStatusCode.InternalServerError, DexcomProblem.NotConfigured, "Blodsukker er ikke sat op endnu.");
-        }
-
-        if (key == DexcomKey.Master && value.Length == 0)
-        {
-            // Dexcom:MasterKey is missing: only Keys and Logs need it.
-            throw new DexcomException(HttpStatusCode.InternalServerError, DexcomProblem.NotConfigured, "Administrationen af blodsukker-API'et er ikke sat op.");
         }
 
         var client = httpClientFactory.CreateClient(HttpClientName);

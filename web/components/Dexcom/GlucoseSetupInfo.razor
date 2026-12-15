@@ -1,5 +1,5 @@
-@* The problems the family (or whoever runs the server) must fix by hand: the key, the choice of member and the member's Dexcom login.
-   Shown on both Dexcom pages. Offline and Failed are not here: each page shows them its own way. *@
+@* The problems the family (or whoever runs the server) must fix by hand: the key, members in the glucose API and a member's
+   Dexcom login. Shown on both Dexcom pages. Offline and Failed are not here: each page shows them its own way. *@
 @switch (Problem)
 {
     case GlucoseProblem.Unauthorized:
@@ -9,17 +9,7 @@
         break;
     case GlucoseProblem.NoMembers:
         <InfoBox Tone="HubTone.Neutral" Title="Ingen i familien er sat op endnu">
-            Opret familiemedlemmet med sit Dexcom-login i blodsukker-API'et. Family Hub viser målingerne, når medlemmet findes.
-        </InfoBox>
-        break;
-    case GlucoseProblem.MemberNotChosen:
-        <InfoBox Tone="HubTone.Neutral" Title="Vælg hvem der skal vises">
-            Der er flere familiemedlemmer i blodsukker-API'et. Skriv navnet på den, der skal vises, i Dexcom__MemberName i .env på serveren, og genstart Family Hub.
-        </InfoBox>
-        break;
-    case GlucoseProblem.MemberNotFound:
-        <InfoBox Tone="HubTone.Warning" Title="Familiemedlemmet findes ikke">
-            Ingen i blodsukker-API'et hedder det navn, der står i Dexcom__MemberName i .env på serveren. Ret navnet, og genstart Family Hub.
+            Opret familiemedlemmerne med deres Dexcom-login i blodsukker-API'et. Så kan de vælges under Dexcom-indstillinger.
         </InfoBox>
         break;
     case GlucoseProblem.LoginRejected:
@@ -33,10 +23,10 @@
     [Parameter]
     public GlucoseProblem Problem { get; set; }
 
+    /// <summary>The member a refused login belongs to.</summary>
     [Parameter]
     public string? MemberName { get; set; }
 
-    /// <summary>The problems this box shows. While one of them is there, a page without readings shows no skeleton.</summary>
-    public static bool Shows(GlucoseProblem problem) => problem is GlucoseProblem.Unauthorized or GlucoseProblem.NoMembers
-        or GlucoseProblem.MemberNotChosen or GlucoseProblem.MemberNotFound or GlucoseProblem.LoginRejected;
+    /// <summary>The problems for the connection as a whole that this box shows. While one is there, a page without readings shows no skeleton.</summary>
+    public static bool Shows(GlucoseProblem problem) => problem is GlucoseProblem.Unauthorized or GlucoseProblem.NoMembers;
 }

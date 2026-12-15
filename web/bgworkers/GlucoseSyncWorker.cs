@@ -3,9 +3,10 @@ using web.Managers.Glucose.Interfaces;
 namespace web.BgWorkers;
 
 /// <summary>
-/// Fetches new glucose readings at once at start-up, then every <c>Dexcom:WorkerIntervalSeconds</c> (standard 60). Dexcom measures every
-/// 5 minutes, so a new reading shows within a minute. Failures are kept in the manager's status and shown on the screen.
-/// The manager is a singleton (the project's deviation 4), so no scope is needed.
+/// Fetches new glucose readings at once at start-up, then <c>Dexcom:WorkerIntervalSeconds</c> (standard 60) after each round, or at
+/// once when the manager asks for it (a family member switched on). Dexcom measures every 5 minutes, so a new reading shows within a
+/// minute. Uses its own wait instead of a PeriodicTimer, so it can be woken (the project's deviation 7). Failures are kept in the
+/// manager's status and shown on the screen. The manager is a singleton (the project's deviation 4), so no scope is needed.
 /// </summary>
 public class GlucoseSyncWorker(
     IGlucoseManager glucoseManager,
@@ -23,29 +24,34 @@ public class GlucoseSyncWorker(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(IntervalFrom(configuration), timeProvider);
-        try
+        var interval = IntervalFrom(configuration);
+        while (!stoppingToken.IsCancellationRequested)
         {
-            do
+            try
             {
-                try
-                {
-                    await glucoseManager.RefreshAsync(stoppingToken);
-                }
-                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-                {
-                    // Expected at shutdown.
-                }
-                catch (Exception ex)
-                {
-                    // Never let the worker die – the next round may well succeed. The status is shown on the screen.
-                    logger.LogError(ex, "{Worker} failed", nameof(GlucoseSyncWorker));
-                }
-            } while (await timer.WaitForNextTickAsync(stoppingToken));
-        }
-        catch (OperationCanceledException)
-        {
-            // WaitForNextTickAsync throws when stoppingToken is cancelled.
+                await glucoseManager.RefreshAsync(stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                // Never let the worker die – the next round may well succeed. The status is shown on the screen.
+                logger.LogError(ex, "{Worker} failed", nameof(GlucoseSyncWorker));
+            }
+
+            try
+            {
+                using var wait = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+                await Task.WhenAny(Task.Delay(interval, timeProvider, wait.Token), glucoseManager.WaitForRefreshRequestAsync(wait.Token));
+                await wait.CancelAsync();
+                stoppingToken.ThrowIfCancellationRequested();
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
         }
     }
 }

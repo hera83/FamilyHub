@@ -1,23 +1,18 @@
 using web.Services.Dexcom.Dtos.Family;
 using web.Services.Dexcom.Dtos.Follow;
 using web.Services.Dexcom.Dtos.Health;
-using web.Services.Dexcom.Dtos.Keys;
-using web.Services.Dexcom.Dtos.Logs;
 
 namespace web.Services.Dexcom.Interfaces;
 
 /// <summary>
 /// The family's own API in front of Dexcom (Dexcom v2), one method per endpoint. <c>Family</c> and <c>Follow</c> send the family's key
-/// (<c>Dexcom:ApiKey</c>), <c>Keys</c> and <c>Logs</c> the master key (<c>Dexcom:MasterKey</c>) and <c>Health</c> no key.
+/// (<c>Dexcom:ApiKey</c>) and <c>Health</c> no key. The API's administration (<c>Keys</c>, <c>Logs</c>) needs its master key and is left out.
 /// Throws <see cref="DexcomException"/>.
 /// </summary>
 public interface IDexcomService
 {
     /// <summary>The family's key and the address are set (<c>Dexcom:ApiKey</c>, <c>Dexcom:BaseUrl</c>): readings can be fetched.</summary>
     Task<bool> IsConfiguredAsync(CancellationToken cancellationToken = default);
-
-    /// <summary>The member chosen in <c>Dexcom:MemberName</c>, or null for the only member.</summary>
-    Task<string?> GetConfiguredMemberNameAsync(CancellationToken cancellationToken = default);
 
     /// <summary><c>GET /api/Family/GetAll</c>: every member of the family.</summary>
     Task<List<GetAllFamilyResponseDto>> GetAllFamilyAsync(CancellationToken cancellationToken = default);
@@ -54,25 +49,4 @@ public interface IDexcomService
 
     /// <summary><c>GET /api/Health/Get</c>: whether the API is running. Needs only <c>Dexcom:BaseUrl</c>.</summary>
     Task<GetHealthResponseDto> GetHealthAsync(CancellationToken cancellationToken = default);
-
-    /// <summary><c>GET /api/Keys/GetAll</c>: every key. Master key.</summary>
-    Task<List<GetAllKeysResponseDto>> GetAllKeysAsync(CancellationToken cancellationToken = default);
-
-    /// <summary><c>GET /api/Keys/GetById/{id}</c>: one key. Master key.</summary>
-    Task<GetByIdKeysResponseDto> GetByIdKeysAsync(Guid id, CancellationToken cancellationToken = default);
-
-    /// <summary><c>POST /api/Keys/Create</c>: a new standard key (a new family). The raw key is only in this answer. Master key.</summary>
-    Task<CreateKeysResponseDto> CreateKeysAsync(CreateKeysRequestDto request, CancellationToken cancellationToken = default);
-
-    /// <summary><c>PUT /api/Keys/Update/{id}</c>: overwrites every field. Master key.</summary>
-    Task<UpdateKeysResponseDto> UpdateKeysAsync(Guid id, UpdateKeysRequestDto request, CancellationToken cancellationToken = default);
-
-    /// <summary><c>DELETE /api/Keys/Delete/{id}</c>: the key stops working at once. Master key.</summary>
-    Task DeleteKeysAsync(Guid id, CancellationToken cancellationToken = default);
-
-    /// <summary><c>POST /api/Keys/Rollover/{id}</c>: a new raw value, only in this answer; the old one stops working at once. Master key.</summary>
-    Task<RolloverKeysResponseDto> RolloverKeysAsync(Guid id, CancellationToken cancellationToken = default);
-
-    /// <summary><c>GET /api/Logs/Search</c>: one page of the API's log, newest first. Master key.</summary>
-    Task<SearchLogsResponseDto> SearchLogsAsync(SearchLogsRequestDto request, CancellationToken cancellationToken = default);
 }

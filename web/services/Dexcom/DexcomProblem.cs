@@ -3,7 +3,7 @@ namespace web.Services.Dexcom;
 /// <summary>What kind of problem a <see cref="DexcomException"/> is. The glucose manager decides what to show from it.</summary>
 public enum DexcomProblem
 {
-    /// <summary>Dexcom:BaseUrl is not an http(s) address, or the key the call needs (Dexcom:ApiKey or Dexcom:MasterKey) is empty.</summary>
+    /// <summary>Dexcom:BaseUrl is not an http(s) address, or Dexcom:ApiKey is empty for a call that needs it.</summary>
     NotConfigured,
 
     /// <summary>The API could not be reached or did not answer in time.</summary>

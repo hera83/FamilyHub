@@ -8,7 +8,7 @@
     renders nothing, so the home screen never shows an old value as if it were now. Low and high tint the card,
     always together with an icon and a word. No sound, no blinking.
 *@
-@if (Glucose.IsConfigured && Glucose.Latest is { } reading && GlucoseRules.IsFresh(reading, now))
+@if (Glucose.IsConfigured && Glucose.ShownMembers is [var member, ..] && Glucose.GetLatest(member.Id) is { } reading && GlucoseRules.IsFresh(reading, now))
 {
     var level = GlucoseRules.Classify(reading.MmolL, Glucose.Settings);
     <div class="dx-widget dx-widget--@GlucoseLook.CssName(level)">

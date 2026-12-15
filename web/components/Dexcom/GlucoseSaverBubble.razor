@@ -8,7 +8,7 @@
     After 8 minutes without a new reading the number gives way to a dash, like on the Dexcom page.
     Not set up, or no readings at all: renders nothing, and the ring stays away.
 *@
-@if (Glucose.IsConfigured && Glucose.Latest is { } reading)
+@if (Glucose.IsConfigured && Glucose.ShownMembers is [var member, ..] && Glucose.GetLatest(member.Id) is { } reading)
 {
     var fresh = GlucoseRules.IsFresh(reading, now);
     <span class="dx-saver__value hub-numeric">@(fresh ? GlucoseRules.Format(reading.MmolL) : "–")</span>

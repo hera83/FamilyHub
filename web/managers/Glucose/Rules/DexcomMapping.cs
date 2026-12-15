@@ -1,35 +1,27 @@
+using web.Extensions;
 using web.Managers.Glucose.Dtos;
 using web.Services.Dexcom.Dtos.Family;
 
 namespace web.Managers.Glucose.Rules;
 
-/// <summary>Translation from the glucose API's answers to the app's readings, and the choice of member. Pure functions – unit-tested.</summary>
+/// <summary>Translation from the glucose API's answers to the app's members and readings. Pure functions – unit-tested.</summary>
 public static class DexcomMapping
 {
     /// <summary>The member status for a member whose Dexcom login is refused.</summary>
     public const string PassiveStatus = "Passive";
 
-    /// <summary>
-    /// The member the app shows: the one named in <c>Dexcom:MemberName</c> (case and spaces at the ends ignored), or the family's
-    /// only member when no name is set. Otherwise null and the reason.
-    /// </summary>
-    public static (GetAllFamilyResponseDto? Member, GlucoseProblem Problem) ChooseMember(
-        IReadOnlyList<GetAllFamilyResponseDto> members, string? configuredName)
+    private static readonly StringComparer NameOrder = StringComparer.Create(DanishFormatHelper.Culture, ignoreCase: true);
+
+    /// <summary>The family's members sorted by name (Danish order), so the tabs and the settings page keep the same order.</summary>
+    public static IReadOnlyList<GlucoseMember> ToMembers(IReadOnlyList<GetAllFamilyResponseDto> members) =>
+        [.. members.Where(m => m.Id != Guid.Empty).DistinctBy(m => m.Id).Select(ToMember).OrderBy(m => m.Name, NameOrder).ThenBy(m => m.Id)];
+
+    public static GlucoseMember ToMember(GetAllFamilyResponseDto member) => new()
     {
-        if (members.Count == 0)
-        {
-            return (null, GlucoseProblem.NoMembers);
-        }
-
-        var name = configuredName?.Trim();
-        if (!string.IsNullOrEmpty(name))
-        {
-            var match = members.FirstOrDefault(m => string.Equals(m.Name.Trim(), name, StringComparison.OrdinalIgnoreCase));
-            return match is null ? (null, GlucoseProblem.MemberNotFound) : (match, GlucoseProblem.None);
-        }
-
-        return members.Count == 1 ? (members[0], GlucoseProblem.None) : (null, GlucoseProblem.MemberNotChosen);
-    }
+        Id = member.Id,
+        Name = member.Name.Trim(),
+        LoginRejected = IsPassive(member),
+    };
 
     /// <summary>Dexcom refuses the member's login, so no new readings arrive until the login is updated.</summary>
     public static bool IsPassive(GetAllFamilyResponseDto member) =>

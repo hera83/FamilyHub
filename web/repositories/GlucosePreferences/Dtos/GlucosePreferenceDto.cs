@@ -8,4 +8,7 @@ public sealed record GlucosePreferenceDto
     public decimal HighMmolL { get; init; }
 
     public int ChartHours { get; init; }
+
+    /// <summary>The glucose API's ids of the family members shown. Null = not chosen yet (every member); empty = none.</summary>
+    public IReadOnlyList<Guid>? ShownMemberIds { get; init; }
 }
