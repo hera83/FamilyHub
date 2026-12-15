@@ -4,6 +4,7 @@ using web.Managers.Glucose.Interfaces;
 using web.Managers.Glucose.Rules;
 using web.Repositories.GlucosePreferences.Interfaces;
 using web.Services.Dexcom;
+using web.Services.Dexcom.Dtos.Family;
 using web.Services.Dexcom.Interfaces;
 
 namespace web.Managers.Glucose;
@@ -24,6 +25,7 @@ public sealed class GlucoseManager(
     /// <summary>The last day is fetched again every half hour: Dexcom can fill gaps of several hours.</summary>
     internal static readonly TimeSpan DayWindow = TimeSpan.FromDays(1);
 
+    /// <summary>How often the last day is fetched again and the family's members are looked up again.</summary>
     internal static readonly TimeSpan DayRefreshInterval = TimeSpan.FromMinutes(30);
 
     /// <summary>The history is fetched in pieces, newest first, so the page fills before the old days arrive.</summary>
@@ -37,9 +39,17 @@ public sealed class GlucoseManager(
     private GlucoseReading[] readings = [];
     private DateTimeOffset? lastDayRefresh;
 
+    // The member whose readings are in memory, and when the members were last looked up (with which Dexcom:MemberName).
+    private Guid? memberId;
+    private bool memberPassive;
+    private DateTimeOffset? lastMemberLookup;
+    private string? lookedUpName;
+
     public event Action? Changed;
 
     public bool IsConfigured { get; private set; }
+
+    public string? MemberName { get; private set; }
 
     public GlucoseSettings Settings { get; private set; } = new();
 
@@ -81,33 +91,45 @@ public sealed class GlucoseManager(
 
             if (!configured)
             {
+                // A new key may belong to another family: the members are looked up again when it comes.
+                lastMemberLookup = null;
                 SetStatus(Status with { LastAttempt = now, Problem = GlucoseProblem.NotConfigured });
                 return;
             }
 
             try
             {
-                if (!Status.HistoryLoaded)
+                if (await GetMemberAsync(now, force: false, cancellationToken) is not { } id)
                 {
-                    await LoadHistoryAsync(now, cancellationToken);
-                }
-                else if (lastDayRefresh is not { } last || now - last >= DayRefreshInterval)
-                {
-                    await FetchAsync(now - DayWindow, now, now, cancellationToken);
-                    lastDayRefresh = now;
-                }
-                else
-                {
-                    await FetchAsync(now - RecentWindow, now, now, cancellationToken);
+                    return;
                 }
 
-                SetStatus(Status with { LastAttempt = now, LastSuccess = now, Problem = GlucoseProblem.None, HistoryLoaded = true });
+                try
+                {
+                    await FetchRoundAsync(id, now, cancellationToken);
+                }
+                catch (DexcomException ex) when (ex.Problem == DexcomProblem.NotFound)
+                {
+                    // The member is gone (deleted, or created again with a new id): look it up again at once.
+                    if (await GetMemberAsync(now, force: true, cancellationToken) is not { } newId)
+                    {
+                        return;
+                    }
+
+                    await FetchRoundAsync(newId, now, cancellationToken);
+                }
+
+                SetStatus(Status with { LastAttempt = now, LastSuccess = now, Problem = MemberProblem, HistoryLoaded = true });
             }
             catch (DexcomException ex)
             {
-                // Once per failed round. The exception never holds a reading; the API's own detail is English and only for the log.
-                logger.Log(ex.Problem == DexcomProblem.Offline ? LogLevel.Information : LogLevel.Warning, ex,
-                    "Could not fetch glucose readings ({Problem}, {StatusCode}): {Detail}", ex.Problem, (int?)ex.UpstreamStatusCode, ex.UpstreamDetail);
+                // Once per failed round. The exception never holds a reading; the API's own detail is only for the log.
+                if (ex.Problem != DexcomProblem.NotConfigured)
+                {
+                    logger.Log(ex.Problem == DexcomProblem.Offline ? LogLevel.Information : LogLevel.Warning, ex,
+                        "Could not fetch glucose readings ({Problem}, {StatusCode}): {Detail}", ex.Problem, (int?)ex.UpstreamStatusCode, ex.UpstreamDetail);
+                }
+
                 SetStatus(Status with { LastAttempt = now, Problem = ToProblem(ex.Problem) });
             }
         }
@@ -117,27 +139,121 @@ public sealed class GlucoseManager(
         }
     }
 
-    private async Task LoadHistoryAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    /// <summary>A passive member's stored readings are shown, but the family is told that no new ones arrive.</summary>
+    private GlucoseProblem MemberProblem => memberPassive ? GlucoseProblem.LoginRejected : GlucoseProblem.None;
+
+    /// <summary>
+    /// The member to fetch readings for. The members are looked up the first time, every half hour, when Dexcom:MemberName changes,
+    /// and while no member can be chosen. Null when none can be chosen (the reason is in <see cref="Status"/>).
+    /// </summary>
+    private async Task<Guid?> GetMemberAsync(DateTimeOffset now, bool force, CancellationToken cancellationToken)
+    {
+        var name = await dexcomService.GetConfiguredMemberNameAsync(cancellationToken);
+        var due = force
+            || memberId is null
+            || !string.Equals(name, lookedUpName, StringComparison.Ordinal)
+            || lastMemberLookup is not { } last
+            || now - last >= DayRefreshInterval;
+        if (!due)
+        {
+            return memberId;
+        }
+
+        var members = await dexcomService.GetAllFamilyAsync(cancellationToken);
+        var (member, problem) = DexcomMapping.ChooseMember(members, name);
+        lastMemberLookup = now;
+        lookedUpName = name;
+
+        if (member?.Id != memberId)
+        {
+            SwitchMember(member);
+        }
+
+        if (member is null)
+        {
+            if (problem != Status.Problem)
+            {
+                // No names: they are personal data. The number tells enough together with the manual.
+                logger.LogWarning("No glucose family member to show ({Problem}, {MemberCount} members)", problem, members.Count);
+            }
+
+            SetStatus(Status with { LastAttempt = now, Problem = problem });
+            return null;
+        }
+
+        var passive = DexcomMapping.IsPassive(member);
+        if (passive && !memberPassive)
+        {
+            logger.LogWarning("Dexcom refuses the glucose family member's login ({StatusReason}): no new readings arrive", member.StatusReason);
+        }
+
+        memberPassive = passive;
+        if (member.Name != MemberName)
+        {
+            MemberName = member.Name;
+            NotifyChanged();
+        }
+
+        return member.Id;
+    }
+
+    /// <summary>Another member (or none): the readings in memory belong to the previous one and are dropped.</summary>
+    private void SwitchMember(GetAllFamilyResponseDto? member)
+    {
+        var hadMember = memberId is not null;
+        memberId = member?.Id;
+        MemberName = member?.Name;
+        memberPassive = false;
+        lastDayRefresh = null;
+        if (hadMember)
+        {
+            readings = [];
+            Status = GlucoseSyncStatus.Never with { LastAttempt = Status.LastAttempt, Problem = Status.Problem };
+        }
+
+        NotifyChanged();
+    }
+
+    private async Task FetchRoundAsync(Guid id, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (!Status.HistoryLoaded)
+        {
+            await LoadHistoryAsync(id, now, cancellationToken);
+        }
+        else if (lastDayRefresh is not { } last || now - last >= DayRefreshInterval)
+        {
+            await FetchAsync(id, now - DayWindow, now, now, cancellationToken);
+            lastDayRefresh = now;
+        }
+        else
+        {
+            await FetchAsync(id, now - RecentWindow, now, now, cancellationToken);
+        }
+    }
+
+    private async Task LoadHistoryAsync(Guid id, DateTimeOffset now, CancellationToken cancellationToken)
     {
         // The last day first, so the page has something to show at once.
-        await FetchAsync(now - DayWindow, now, now, cancellationToken);
-        SetStatus(Status with { LastSuccess = now, Problem = GlucoseProblem.None });
+        await FetchAsync(id, now - DayWindow, now, now, cancellationToken);
+        SetStatus(Status with { LastSuccess = now, Problem = MemberProblem });
 
         var oldest = now - TimeSpan.FromDays(HistoryDays);
         for (var to = now - DayWindow; to > oldest; to -= HistoryChunk)
         {
             var from = to - HistoryChunk < oldest ? oldest : to - HistoryChunk;
-            await FetchAsync(from, to, now, cancellationToken);
+            await FetchAsync(id, from, to, now, cancellationToken);
         }
 
         lastDayRefresh = now;
     }
 
-    private async Task FetchAsync(DateTimeOffset from, DateTimeOffset to, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task FetchAsync(Guid id, DateTimeOffset from, DateTimeOffset to, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var until = to >= now ? now + AheadOfNow : to;
-        var fetched = DexcomMapping.ToReadings(await dexcomService.GetReadingsAsync(from, until, cancellationToken));
+        var request = new GetValuesFamilyRequestDto { FromUtc = from, ToUtc = until };
+        var fetched = DexcomMapping.ToReadings(await dexcomService.GetValuesFamilyAsync(id, request, cancellationToken));
 
+        // The API's period is from and including, up to but not including: Merge keeps the readings on the edges.
         var merged = GlucoseHistory.Merge(readings, from, until, fetched, now - TimeSpan.FromDays(HistoryDays));
         if (!merged.AsSpan().SequenceEqual(readings))
         {

@@ -1,141 +1,17 @@
 {
   "openapi": "3.1.1",
   "info": {
-    "title": "ApiTemplate",
+    "title": "Dexcom v2",
     "description": "![Production](https://img.shields.io/badge/env-Production-brightgreen)",
     "version": "1.0.0"
   },
   "paths": {
-    "/Dexcom/Latest": {
+    "/api/Family/GetAll": {
       "get": {
         "tags": [
-          "Dexcom"
+          "Family"
         ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/GlucoseReadingResponseDto"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GlucoseReadingResponseDto"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GlucoseReadingResponseDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/Dexcom/Readings": {
-      "get": {
-        "tags": [
-          "Dexcom"
-        ],
-        "parameters": [
-          {
-            "name": "From",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            }
-          },
-          {
-            "name": "To",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/GlucoseReadingSearchResponseDto"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GlucoseReadingSearchResponseDto"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GlucoseReadingSearchResponseDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/Health": {
-      "get": {
-        "tags": [
-          "Health"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthResponseDto"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthResponseDto"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthResponseDto"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service Unavailable",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthResponseDto"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthResponseDto"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthResponseDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/Keys/GetAll": {
-      "get": {
-        "tags": [
-          "Keys"
-        ],
+        "description": "Adgang: Kun udstedte nøgler (familiens nøgle), ikke master-nøglen.",
         "responses": {
           "200": {
             "description": "OK",
@@ -144,7 +20,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/ApiKeyResponseDto"
+                    "$ref": "#/components/schemas/GetAllFamilyResponseDto"
                   }
                 }
               },
@@ -152,7 +28,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/ApiKeyResponseDto"
+                    "$ref": "#/components/schemas/GetAllFamilyResponseDto"
                   }
                 }
               },
@@ -160,7 +36,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/ApiKeyResponseDto"
+                    "$ref": "#/components/schemas/GetAllFamilyResponseDto"
                   }
                 }
               }
@@ -169,20 +45,20 @@
         }
       }
     },
-    "/Keys/GetById/{id}": {
+    "/api/Family/GetById/{id}": {
       "get": {
         "tags": [
-          "Keys"
+          "Family"
         ],
+        "description": "Adgang: Kun udstedte nøgler (familiens nøgle), ikke master-nøglen.",
         "parameters": [
           {
             "name": "id",
             "in": "path",
             "required": true,
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": "integer",
-              "format": "int32"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -192,17 +68,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiKeyResponseDto"
+                  "$ref": "#/components/schemas/GetByIdFamilyResponseDto"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiKeyResponseDto"
+                  "$ref": "#/components/schemas/GetByIdFamilyResponseDto"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiKeyResponseDto"
+                  "$ref": "#/components/schemas/GetByIdFamilyResponseDto"
                 }
               }
             }
@@ -210,26 +86,27 @@
         }
       }
     },
-    "/Keys/Create": {
+    "/api/Family/Create": {
       "post": {
         "tags": [
-          "Keys"
+          "Family"
         ],
+        "description": "Adgang: Kun udstedte nøgler (familiens nøgle), ikke master-nøglen.",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateApiKeyRequestDto"
+                "$ref": "#/components/schemas/CreateFamilyRequestDto"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateApiKeyRequestDto"
+                "$ref": "#/components/schemas/CreateFamilyRequestDto"
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateApiKeyRequestDto"
+                "$ref": "#/components/schemas/CreateFamilyRequestDto"
               }
             }
           },
@@ -241,17 +118,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiKeyCreatedResponseDto"
+                  "$ref": "#/components/schemas/CreateFamilyResponseDto"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiKeyCreatedResponseDto"
+                  "$ref": "#/components/schemas/CreateFamilyResponseDto"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiKeyCreatedResponseDto"
+                  "$ref": "#/components/schemas/CreateFamilyResponseDto"
                 }
               }
             }
@@ -259,20 +136,20 @@
         }
       }
     },
-    "/Keys/Update/{id}": {
+    "/api/Family/Update/{id}": {
       "put": {
         "tags": [
-          "Keys"
+          "Family"
         ],
+        "description": "Adgang: Kun udstedte nøgler (familiens nøgle), ikke master-nøglen.",
         "parameters": [
           {
             "name": "id",
             "in": "path",
             "required": true,
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": "integer",
-              "format": "int32"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -280,17 +157,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateApiKeyRequestDto"
+                "$ref": "#/components/schemas/UpdateFamilyRequestDto"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateApiKeyRequestDto"
+                "$ref": "#/components/schemas/UpdateFamilyRequestDto"
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateApiKeyRequestDto"
+                "$ref": "#/components/schemas/UpdateFamilyRequestDto"
               }
             }
           },
@@ -302,17 +179,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiKeyResponseDto"
+                  "$ref": "#/components/schemas/UpdateFamilyResponseDto"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiKeyResponseDto"
+                  "$ref": "#/components/schemas/UpdateFamilyResponseDto"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiKeyResponseDto"
+                  "$ref": "#/components/schemas/UpdateFamilyResponseDto"
                 }
               }
             }
@@ -320,20 +197,81 @@
         }
       }
     },
-    "/Keys/Delete/{id}": {
-      "delete": {
+    "/api/Family/UpdateLogin/{id}": {
+      "put": {
         "tags": [
-          "Keys"
+          "Family"
         ],
+        "description": "Adgang: Kun udstedte nøgler (familiens nøgle), ikke master-nøglen.",
         "parameters": [
           {
             "name": "id",
             "in": "path",
             "required": true,
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": "integer",
-              "format": "int32"
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLoginFamilyRequestDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLoginFamilyRequestDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLoginFamilyRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateLoginFamilyResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateLoginFamilyResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateLoginFamilyResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Family/Delete/{id}": {
+      "delete": {
+        "tags": [
+          "Family"
+        ],
+        "description": "Adgang: Kun udstedte nøgler (familiens nøgle), ikke master-nøglen.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -344,20 +282,38 @@
         }
       }
     },
-    "/Keys/Rollover/{id}/rollover": {
-      "post": {
+    "/api/Family/GetValues/{id}": {
+      "get": {
         "tags": [
-          "Keys"
+          "Family"
         ],
+        "description": "Adgang: Kun udstedte nøgler (familiens nøgle), ikke master-nøglen.",
         "parameters": [
           {
             "name": "id",
             "in": "path",
             "required": true,
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": "integer",
-              "format": "int32"
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "FromUtc",
+            "in": "query",
+            "description": "Fra og med dette tidspunkt (UTC, ISO 8601). Standard: 24 timer før ToUtc.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "ToUtc",
+            "in": "query",
+            "description": "Til, men ikke med, dette tidspunkt (UTC, ISO 8601). Standard: nu.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
             }
           }
         ],
@@ -367,17 +323,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiKeyCreatedResponseDto"
+                  "$ref": "#/components/schemas/GetValuesFamilyResponseDto"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiKeyCreatedResponseDto"
+                  "$ref": "#/components/schemas/GetValuesFamilyResponseDto"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiKeyCreatedResponseDto"
+                  "$ref": "#/components/schemas/GetValuesFamilyResponseDto"
                 }
               }
             }
@@ -385,37 +341,561 @@
         }
       }
     },
-    "/Log": {
+    "/api/Family/GetStatistics/{id}": {
       "get": {
         "tags": [
-          "Log"
+          "Family"
         ],
+        "description": "Adgang: Kun udstedte nøgler (familiens nøgle), ikke master-nøglen.",
         "parameters": [
           {
-            "name": "Level",
-            "in": "query",
+            "name": "id",
+            "in": "path",
+            "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           },
           {
-            "name": "Search",
+            "name": "FromUtc",
             "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "From",
-            "in": "query",
+            "description": "Fra og med dette tidspunkt (UTC, ISO 8601). Standard: 14 dage før ToUtc.",
             "schema": {
               "type": "string",
               "format": "date-time"
             }
           },
           {
-            "name": "To",
+            "name": "ToUtc",
             "in": "query",
+            "description": "Til, men ikke med, dette tidspunkt (UTC, ISO 8601). Standard: nu.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "Low",
+            "in": "query",
+            "description": "Intervallets nedre grænse i mmol/L (fra og med), 2.0-25.0. Standard 3.9. Skal være mindre end High.",
+            "schema": {
+              "maximum": 25,
+              "minimum": 2,
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            }
+          },
+          {
+            "name": "High",
+            "in": "query",
+            "description": "Intervallets øvre grænse i mmol/L (til og med), 2.0-25.0. Standard 10.0.",
+            "schema": {
+              "maximum": 25,
+              "minimum": 2,
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetStatisticsFamilyResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetStatisticsFamilyResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetStatisticsFamilyResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Follow/GetFollowers/{familyMemberId}": {
+      "get": {
+        "tags": [
+          "Follow"
+        ],
+        "description": "Adgang: Kun udstedte nøgler (familiens nøgle), ikke master-nøglen.",
+        "parameters": [
+          {
+            "name": "familyMemberId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetFollowersFollowResponseDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetFollowersFollowResponseDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetFollowersFollowResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Follow/Invite/{familyMemberId}": {
+      "post": {
+        "tags": [
+          "Follow"
+        ],
+        "description": "Adgang: Kun udstedte nøgler (familiens nøgle), ikke master-nøglen.",
+        "parameters": [
+          {
+            "name": "familyMemberId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteFollowRequestDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteFollowRequestDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteFollowRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteFollowResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteFollowResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteFollowResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Follow/Delete/{familyMemberId}/{contactId}": {
+      "delete": {
+        "tags": [
+          "Follow"
+        ],
+        "description": "Adgang: Kun udstedte nøgler (familiens nøgle), ikke master-nøglen.",
+        "parameters": [
+          {
+            "name": "familyMemberId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "contactId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/Health/Get": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "description": "Adgang: Alle, også uden nøgle.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetHealthResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetHealthResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetHealthResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/GetAll": {
+      "get": {
+        "tags": [
+          "Keys"
+        ],
+        "description": "Adgang: Kun master-nøglen.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetAllKeysResponseDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetAllKeysResponseDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetAllKeysResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/GetById/{id}": {
+      "get": {
+        "tags": [
+          "Keys"
+        ],
+        "description": "Adgang: Kun master-nøglen.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdKeysResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdKeysResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdKeysResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/Create": {
+      "post": {
+        "tags": [
+          "Keys"
+        ],
+        "description": "Adgang: Kun master-nøglen.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKeysRequestDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKeysRequestDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKeysRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateKeysResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateKeysResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateKeysResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/Update/{id}": {
+      "put": {
+        "tags": [
+          "Keys"
+        ],
+        "description": "Adgang: Kun master-nøglen.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKeysRequestDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKeysRequestDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKeysRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateKeysResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateKeysResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateKeysResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/Delete/{id}": {
+      "delete": {
+        "tags": [
+          "Keys"
+        ],
+        "description": "Adgang: Kun master-nøglen.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/Keys/Rollover/{id}": {
+      "post": {
+        "tags": [
+          "Keys"
+        ],
+        "description": "Adgang: Kun master-nøglen.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolloverKeysResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolloverKeysResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolloverKeysResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Logs/Search": {
+      "get": {
+        "tags": [
+          "Logs"
+        ],
+        "description": "Adgang: Kun master-nøglen.",
+        "parameters": [
+          {
+            "name": "Level",
+            "in": "query",
+            "description": "Præcist Serilog-niveau, fx Information, Warning eller Error.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Text",
+            "in": "query",
+            "description": "Tekst, som den renderede besked skal indeholde. % og _ søges bogstaveligt.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "FromUtc",
+            "in": "query",
+            "description": "Fra og med dette tidspunkt (UTC).",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "ToUtc",
+            "in": "query",
+            "description": "Til, men ikke med, dette tidspunkt (UTC).",
             "schema": {
               "type": "string",
               "format": "date-time"
@@ -424,7 +904,10 @@
           {
             "name": "Page",
             "in": "query",
+            "description": "Sidenummer, mindst 1. Standard 1.",
             "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
               "pattern": "^-?(?:0|[1-9]\\d*)$",
               "type": [
                 "integer",
@@ -436,7 +919,10 @@
           {
             "name": "PageSize",
             "in": "query",
+            "description": "Linjer pr. side, 1-500. Standard 50.",
             "schema": {
+              "maximum": 500,
+              "minimum": 1,
               "pattern": "^-?(?:0|[1-9]\\d*)$",
               "type": [
                 "integer",
@@ -452,17 +938,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/LogSearchResponseDto"
+                  "$ref": "#/components/schemas/SearchLogsResponseDto"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LogSearchResponseDto"
+                  "$ref": "#/components/schemas/SearchLogsResponseDto"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LogSearchResponseDto"
+                  "$ref": "#/components/schemas/SearchLogsResponseDto"
                 }
               }
             }
@@ -473,114 +959,109 @@
   },
   "components": {
     "schemas": {
-      "ApiKeyCreatedResponseDto": {
+      "CreateFamilyRequestDto": {
+        "required": [
+          "name",
+          "accountName",
+          "password"
+        ],
         "type": "object",
         "properties": {
-          "key": {
-            "type": "string"
+          "name": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string",
+            "description": "Medlemmets navn i familien, fx Emma. Unikt i familien."
           },
+          "accountName": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string",
+            "description": "Sensorbærerens Dexcom-brugernavn, e-mail eller telefonnummer med + og landekode (fx +4512345678)."
+          },
+          "password": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string",
+            "description": "Dexcom-adgangskoden. Gemmes krypteret og vises aldrig igen."
+          }
+        },
+        "description": "Et nyt medlem med medlemmets eget Dexcom-login. Login tjekkes hos Dexcom, før medlemmet gemmes."
+      },
+      "CreateFamilyResponseDto": {
+        "type": "object",
+        "properties": {
           "id": {
+            "type": "string",
+            "description": "Medlemmets id (GUID). Bruges som id og familyMemberId i de andre kald.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Medlemmets navn i familien, fx Emma."
+          },
+          "accountName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Medlemmets Dexcom-brugernavn, e-mail eller telefonnummer, eller null, hvis det ikke kan læses (fx efter et nyt Family:EncryptionKey)."
+          },
+          "status": {
+            "type": "string",
+            "description": "Active (værdierne hentes fra Dexcom) eller Passive (Dexcom afviser login, og der hentes ingen nye værdier)."
+          },
+          "statusReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hvorfor medlemmet er passivt: InvalidCredentials (forkert login), AccountLocked (kontoen er låst) eller CredentialsUnreadable (det gemte login kan ikke læses). null for et aktivt medlem."
+          },
+          "statusChangedAtUtc": {
+            "type": "string",
+            "description": "Hvornår Status sidst skiftede (UTC).",
+            "format": "date-time"
+          },
+          "lastReadingAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tidspunktet for den nyeste gemte glukoseværdi (UTC), eller null, hvis der ingen værdier er.",
+            "format": "date-time"
+          },
+          "lastSyncAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Den sidste vellykkede hentning fra Dexcom (UTC), eller null.",
+            "format": "date-time"
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "description": "Hvornår medlemmet blev tilføjet (UTC).",
+            "format": "date-time"
+          },
+          "updatedAtUtc": {
+            "type": "string",
+            "description": "Hvornår medlemmet sidst blev ændret (UTC).",
+            "format": "date-time"
+          },
+          "importedReadings": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "integer",
               "string"
             ],
+            "description": "Antal værdier fra det seneste døgn, der blev hentet fra Dexcom og gemt. 0 kan betyde, at deling er slået fra hos Dexcom.",
             "format": "int32"
-          },
-          "name": {
-            "type": "string"
-          },
-          "keyPreview": {
-            "type": "string"
-          },
-          "isActive": {
-            "type": "boolean"
-          },
-          "contactName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "contactNote": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "expiresAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "rolledOverAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
           }
-        }
+        },
+        "description": "Det nye medlem og antallet af værdier, der blev hentet fra Dexcom."
       },
-      "ApiKeyResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "name": {
-            "type": "string"
-          },
-          "keyPreview": {
-            "type": "string"
-          },
-          "isActive": {
-            "type": "boolean"
-          },
-          "contactName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "contactNote": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "expiresAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "rolledOverAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          }
-        }
-      },
-      "CreateApiKeyRequestDto": {
+      "CreateKeysRequestDto": {
         "required": [
           "name"
         ],
@@ -589,7 +1070,8 @@
           "name": {
             "maxLength": 200,
             "minLength": 0,
-            "type": "string"
+            "type": "string",
+            "description": "Nøglens navn, fx familiens navn."
           },
           "contactName": {
             "maxLength": 200,
@@ -597,7 +1079,8 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "Kontaktperson for nøglen (valgfri)."
           },
           "contactNote": {
             "maxLength": 1000,
@@ -605,47 +1088,721 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "Note om nøglen (valgfri)."
           },
-          "expiresAt": {
+          "expiresAtUtc": {
             "type": [
               "null",
               "string"
             ],
+            "description": "Hvornår nøglen holder op med at virke (UTC, ISO 8601), eller null for aldrig. Et tidspunkt med offset (fx +01:00) omregnes til UTC, og et tidspunkt uden tidszone regnes som UTC.",
             "format": "date-time"
           }
-        }
+        },
+        "description": "En ny standard-nøgle. En standard-nøgle er en familie, og navnet er familiens navn."
       },
-      "GlucoseReadingResponseDto": {
+      "CreateKeysResponseDto": {
         "type": "object",
         "properties": {
-          "time": {
+          "id": {
             "type": "string",
+            "description": "Nøglens id (GUID).",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Nøglens navn. For en standard-nøgle er det familiens navn."
+          },
+          "key": {
+            "type": "string",
+            "description": "Den rå nøgle. På /api sendes den i headeren x-api-key, og på /mcp som Authorization: Bearer <nøgle>. Vises kun i dette svar og gemmes aldrig."
+          },
+          "keyPreview": {
+            "type": "string",
+            "description": "Nøglens første 12 tegn, så den kan genkendes."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Om nøglen virker. false slår den fra uden at slette den."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Kontaktperson for nøglen, eller null."
+          },
+          "contactNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Note om nøglen, eller null."
+          },
+          "expiresAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hvornår nøglen holder op med at virke (UTC), eller null for aldrig.",
             "format": "date-time"
           },
-          "valueMmolL": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+          "createdAtUtc": {
+            "type": "string",
+            "description": "Hvornår nøglen blev oprettet (UTC).",
+            "format": "date-time"
+          },
+          "updatedAtUtc": {
+            "type": "string",
+            "description": "Hvornår nøglen sidst blev ændret (UTC).",
+            "format": "date-time"
+          },
+          "rolledOverAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hvornår nøglen sidst fik en ny værdi med Keys/Rollover (UTC), eller null.",
+            "format": "date-time"
+          }
+        },
+        "description": "Den nye nøgle med den rå værdi, som kun vises her."
+      },
+      "FollowAlertDto": {
+        "type": "object",
+        "properties": {
+          "isEnabled": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Om alarmen er slået til."
+          },
+          "threshold": {
+            "maximum": 22.2,
+            "minimum": 2.2,
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Grænsen i mmol/L (2.2-22.2): høj-alarmen udløses over grænsen og lav-alarmen under. Kan ikke sættes for akut lav (fast 3.1) og ingen data. I et svar står akut lavs faste grænse, og ingen data har null.",
+            "format": "double"
+          },
+          "delayMinutes": {
+            "maximum": 1440,
+            "minimum": 0,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Minutter, tilstanden skal vare, før alarmen udløses (0-1440). For ingen data er det minutter uden data.",
+            "format": "int32"
+          },
+          "repeatMinutes": {
+            "maximum": 1440,
+            "minimum": 0,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Minutter, før alarmen gentages (0-1440). 0 betyder, at den ikke gentages.",
+            "format": "int32"
+          }
+        },
+        "description": "Én af følgerens alarmer. I et kald får udeladte felter standardværdien. I et svar er alle felter sat."
+      },
+      "FollowAlertsDto": {
+        "type": "object",
+        "properties": {
+          "high": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Høj. Standard: fra, over 11.1, efter 60 minutter, gentages efter 120 minutter.",
+                "$ref": "#/components/schemas/FollowAlertDto"
+              }
+            ]
+          },
+          "low": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Lav. Standard: fra, under 3.9, efter 30 minutter, gentages efter 120 minutter.",
+                "$ref": "#/components/schemas/FollowAlertDto"
+              }
+            ]
+          },
+          "urgentLow": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Akut lav med den faste grænse 3.1. Standard: til, med det samme, gentages efter 30 minutter.",
+                "$ref": "#/components/schemas/FollowAlertDto"
+              }
+            ]
+          },
+          "noData": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Ingen data. Standard: fra, efter 60 minutter uden data, gentages ikke (0).",
+                "$ref": "#/components/schemas/FollowAlertDto"
+              }
+            ]
+          }
+        },
+        "description": "Følgerens fire alarmer. Standarden er den, Dexcoms egen app sender: høj over 11.1 (fra), lav under 3.9 (fra), akut lav under 3.1 (til) og ingen data i 60 minutter (fra). Følgeren kan selv ændre dem i Dexcom Follow bagefter."
+      },
+      "GetAllFamilyResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Medlemmets id (GUID). Bruges som id og familyMemberId i de andre kald.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Medlemmets navn i familien, fx Emma."
+          },
+          "accountName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Medlemmets Dexcom-brugernavn, e-mail eller telefonnummer, eller null, hvis det ikke kan læses (fx efter et nyt Family:EncryptionKey)."
+          },
+          "status": {
+            "type": "string",
+            "description": "Active (værdierne hentes fra Dexcom) eller Passive (Dexcom afviser login, og der hentes ingen nye værdier)."
+          },
+          "statusReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hvorfor medlemmet er passivt: InvalidCredentials (forkert login), AccountLocked (kontoen er låst) eller CredentialsUnreadable (det gemte login kan ikke læses). null for et aktivt medlem."
+          },
+          "statusChangedAtUtc": {
+            "type": "string",
+            "description": "Hvornår Status sidst skiftede (UTC).",
+            "format": "date-time"
+          },
+          "lastReadingAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tidspunktet for den nyeste gemte glukoseværdi (UTC), eller null, hvis der ingen værdier er.",
+            "format": "date-time"
+          },
+          "lastSyncAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Den sidste vellykkede hentning fra Dexcom (UTC), eller null.",
+            "format": "date-time"
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "description": "Hvornår medlemmet blev tilføjet (UTC).",
+            "format": "date-time"
+          },
+          "updatedAtUtc": {
+            "type": "string",
+            "description": "Hvornår medlemmet sidst blev ændret (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "Ét medlem af familien."
+      },
+      "GetAllKeysResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Nøglens id (GUID).",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Nøglens navn. For en standard-nøgle er det familiens navn."
+          },
+          "keyPreview": {
+            "type": "string",
+            "description": "Nøglens første 12 tegn, så den kan genkendes."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Om nøglen virker. false slår den fra uden at slette den."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Kontaktperson for nøglen, eller null."
+          },
+          "contactNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Note om nøglen, eller null."
+          },
+          "expiresAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hvornår nøglen holder op med at virke (UTC), eller null for aldrig.",
+            "format": "date-time"
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "description": "Hvornår nøglen blev oprettet (UTC).",
+            "format": "date-time"
+          },
+          "updatedAtUtc": {
+            "type": "string",
+            "description": "Hvornår nøglen sidst blev ændret (UTC).",
+            "format": "date-time"
+          },
+          "rolledOverAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hvornår nøglen sidst fik en ny værdi med Keys/Rollover (UTC), eller null.",
+            "format": "date-time"
+          }
+        },
+        "description": "Én API-nøgle. Den rå værdi vises aldrig."
+      },
+      "GetByIdFamilyResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Medlemmets id (GUID). Bruges som id og familyMemberId i de andre kald.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Medlemmets navn i familien, fx Emma."
+          },
+          "accountName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Medlemmets Dexcom-brugernavn, e-mail eller telefonnummer, eller null, hvis det ikke kan læses (fx efter et nyt Family:EncryptionKey)."
+          },
+          "status": {
+            "type": "string",
+            "description": "Active (værdierne hentes fra Dexcom) eller Passive (Dexcom afviser login, og der hentes ingen nye værdier)."
+          },
+          "statusReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hvorfor medlemmet er passivt: InvalidCredentials (forkert login), AccountLocked (kontoen er låst) eller CredentialsUnreadable (det gemte login kan ikke læses). null for et aktivt medlem."
+          },
+          "statusChangedAtUtc": {
+            "type": "string",
+            "description": "Hvornår Status sidst skiftede (UTC).",
+            "format": "date-time"
+          },
+          "lastReadingAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tidspunktet for den nyeste gemte glukoseværdi (UTC), eller null, hvis der ingen værdier er.",
+            "format": "date-time"
+          },
+          "lastSyncAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Den sidste vellykkede hentning fra Dexcom (UTC), eller null.",
+            "format": "date-time"
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "description": "Hvornår medlemmet blev tilføjet (UTC).",
+            "format": "date-time"
+          },
+          "updatedAtUtc": {
+            "type": "string",
+            "description": "Hvornår medlemmet sidst blev ændret (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "Ét medlem af familien med status og tidspunkter."
+      },
+      "GetByIdKeysResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Nøglens id (GUID).",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Nøglens navn. For en standard-nøgle er det familiens navn."
+          },
+          "keyPreview": {
+            "type": "string",
+            "description": "Nøglens første 12 tegn, så den kan genkendes."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Om nøglen virker. false slår den fra uden at slette den."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Kontaktperson for nøglen, eller null."
+          },
+          "contactNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Note om nøglen, eller null."
+          },
+          "expiresAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hvornår nøglen holder op med at virke (UTC), eller null for aldrig.",
+            "format": "date-time"
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "description": "Hvornår nøglen blev oprettet (UTC).",
+            "format": "date-time"
+          },
+          "updatedAtUtc": {
+            "type": "string",
+            "description": "Hvornår nøglen sidst blev ændret (UTC).",
+            "format": "date-time"
+          },
+          "rolledOverAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hvornår nøglen sidst fik en ny værdi med Keys/Rollover (UTC), eller null.",
+            "format": "date-time"
+          }
+        },
+        "description": "Én API-nøgle. Den rå værdi vises aldrig."
+      },
+      "GetFollowersFollowResponseDto": {
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "type": "string",
+            "description": "Kontaktens id hos Dexcom. Bruges som contactId, når følgeren skal slettes (Follow/Delete).",
+            "format": "uuid"
+          },
+          "contactName": {
+            "type": "string",
+            "description": "Følgerens navn i medlemmets følgerliste, fx Mormor."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "Det navn, følgeren ser medlemmet under."
+          },
+          "isEnabled": {
+            "type": "boolean",
+            "description": "Om følgeren får data. false for en invitation, der ikke er accepteret, og for en følger, der er slået fra i Dexcom-appen."
+          },
+          "state": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Tilstanden som Dexcoms tal. Betydningen kendes ikke sikkert. Set indtil nu: 2 for en invitation, der ikke er accepteret, 6 for en følger, der er slået til, og 7 for en følger, der er slået fra.",
+            "format": "int32"
+          },
+          "isMonitoringSessionActive": {
+            "type": "boolean",
+            "description": "Dexcoms felt IsMonitoringSessionActive for følgeren."
+          },
+          "permissions": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Følgerens rettigheder som Dexcoms tal. 1 betyder, at følgeren kan se grafen.",
+            "format": "int32"
+          },
+          "subscriptionId": {
+            "type": "string",
+            "description": "Abonnementets eller invitationens id hos Dexcom.",
+            "format": "uuid"
+          },
+          "createdAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hvornår følgeren blev inviteret (UTC).",
+            "format": "date-time"
+          },
+          "modifiedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hvornår følgeren sidst blev ændret hos Dexcom (UTC).",
+            "format": "date-time"
+          },
+          "inviteExpiresAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hvornår invitationen udløber (UTC), ca. 7 dage efter den blev sendt. Har kun betydning, mens den ikke er accepteret.",
+            "format": "date-time"
+          }
+        },
+        "description": "Én følger eller invitation på medlemmets Dexcom-konto. Navne og e-mailadresser er persondata."
+      },
+      "GetHealthResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Healthy, når API'et kører."
+          },
+          "timestampUtc": {
+            "type": "string",
+            "description": "Serverens tid (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "Om API'et kører."
+      },
+      "GetStatisticsFamilyResponseDto": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "description": "Medlemmets id.",
+            "format": "uuid"
+          },
+          "fromUtc": {
+            "type": "string",
+            "description": "Periodens start (UTC), fra og med.",
+            "format": "date-time"
+          },
+          "toUtc": {
+            "type": "string",
+            "description": "Periodens slut (UTC), til men ikke med.",
+            "format": "date-time"
+          },
+          "unit": {
+            "type": "string",
+            "description": "Enheden for Low, High, Average, StandardDeviation, Minimum og Maximum: mmol/L."
+          },
+          "low": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "number",
               "string"
             ],
+            "description": "Intervallets nedre grænse i mmol/L (fra og med).",
             "format": "double"
           },
-          "trend": {
-            "type": "string"
+          "high": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Intervallets øvre grænse i mmol/L (til og med).",
+            "format": "double"
+          },
+          "readingCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Antal værdier i perioden.",
+            "format": "int32"
+          },
+          "expectedReadingCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Antal mulige værdier (én pr. 5 minutter) i perioden frem til nu.",
+            "format": "int32"
+          },
+          "coveragePercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Dækningen: ReadingCount i procent af ExpectedReadingCount (højst 100). Er den lav, bygger procenterne på få målinger.",
+            "format": "double"
+          },
+          "inRangePercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Time in Range: andelen af tiden i procent fra og med Low til og med High.",
+            "format": "double"
+          },
+          "belowRangePercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Andelen af tiden i procent under Low.",
+            "format": "double"
+          },
+          "aboveRangePercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Andelen af tiden i procent over High.",
+            "format": "double"
+          },
+          "average": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Gennemsnittet i mmol/L.",
+            "format": "double"
+          },
+          "standardDeviation": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Standardafvigelsen i mmol/L.",
+            "format": "double"
+          },
+          "minimum": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Den laveste værdi i mmol/L.",
+            "format": "double"
+          },
+          "maximum": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Den højeste værdi i mmol/L.",
+            "format": "double"
+          },
+          "coefficientOfVariationPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Variationskoefficienten: standardafvigelsen i procent af gennemsnittet. Under 36 % regnes som stabilt.",
+            "format": "double"
+          },
+          "gmiPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Estimeret HbA1c (Glucose Management Indicator) i %. Et estimat, ikke en blodprøve.",
+            "format": "double"
+          },
+          "gmiMmolPerMol": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Estimeret HbA1c (GMI) i mmol/mol, som er den danske enhed. Et estimat, ikke en blodprøve.",
+            "format": "double"
           }
-        }
+        },
+        "description": "Statistik for et medlems gemte værdier i perioden. Uden værdier i perioden er ReadingCount 0, og tallene er null. Alle tal har én decimal."
       },
-      "GlucoseReadingSearchResponseDto": {
+      "GetValuesFamilyResponseDto": {
         "type": "object",
         "properties": {
-          "from": {
+          "memberId": {
             "type": "string",
+            "description": "Medlemmets id.",
+            "format": "uuid"
+          },
+          "fromUtc": {
+            "type": "string",
+            "description": "Periodens start (UTC), fra og med.",
             "format": "date-time"
           },
-          "to": {
+          "toUtc": {
             "type": "string",
+            "description": "Periodens slut (UTC), til men ikke med.",
             "format": "date-time"
+          },
+          "unit": {
+            "type": "string",
+            "description": "Enheden for Value: mmol/L."
           },
           "count": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -653,51 +1810,118 @@
               "integer",
               "string"
             ],
+            "description": "Antal værdier i Items.",
             "format": "int32"
           },
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/GlucoseReadingResponseDto"
-            }
+              "$ref": "#/components/schemas/GlucoseValueDto"
+            },
+            "description": "Værdierne i perioden, ældste først."
           }
-        }
+        },
+        "description": "Et medlems gemte glukoseværdier i perioden, ældste først."
       },
-      "HealthResponseDto": {
+      "GlucoseValueDto": {
         "type": "object",
         "properties": {
-          "status": {
-            "type": "string"
-          },
           "timestampUtc": {
             "type": "string",
+            "description": "Målingens tidspunkt (UTC).",
             "format": "date-time"
           },
-          "latestReadingUtc": {
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Værdien i mmol/L med én decimal.",
+            "format": "double"
+          },
+          "trend": {
+            "type": "string",
+            "description": "Dexcoms trendpil: DoubleUp (stiger hurtigt), SingleUp, FortyFiveUp, Flat (stabil), FortyFiveDown, SingleDown, DoubleDown (falder hurtigt), NotComputable, RateOutOfRange, None eller Unknown."
+          }
+        },
+        "description": "Én glukoseværdi i mmol/L. Sensoren måler én gang pr. 5 minutter."
+      },
+      "InviteFollowRequestDto": {
+        "required": [
+          "contactName",
+          "emailAddress"
+        ],
+        "type": "object",
+        "properties": {
+          "contactName": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string",
+            "description": "Følgerens navn i medlemmets følgerliste, fx Mormor. Skal være unikt på medlemmets Dexcom-konto (store og små bogstaver tæller ikke)."
+          },
+          "emailAddress": {
+            "maxLength": 254,
+            "minLength": 0,
+            "type": "string",
+            "description": "Følgerens e-mailadresse. Dexcom sender invitationen hertil med det samme."
+          },
+          "displayName": {
+            "maxLength": 200,
+            "minLength": 0,
             "type": [
               "null",
               "string"
             ],
-            "format": "date-time"
+            "description": "Det navn, følgeren ser medlemmet under, og som står i invitationens e-mail. Standard: medlemmets navn i familien."
           },
-          "latestReadingAgeSeconds": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "reason": {
-            "type": [
-              "null",
-              "string"
+          "alerts": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Følgerens alarmer. Udeladte alarmer og felter får standardværdierne fra Dexcoms egen app.",
+                "$ref": "#/components/schemas/FollowAlertsDto"
+              }
             ]
           }
-        }
+        },
+        "description": "En ny følger til medlemmets Dexcom-konto. Dexcom sender invitationen som e-mail med det samme."
       },
-      "LogEntryDto": {
+      "InviteFollowResponseDto": {
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "type": "string",
+            "description": "Den nye kontakts id hos Dexcom. Bruges som contactId, hvis følgeren skal slettes igen (Follow/Delete).",
+            "format": "uuid"
+          },
+          "subscriptionId": {
+            "type": "string",
+            "description": "Invitationens id (SubscriptionId i følgerlisten).",
+            "format": "uuid"
+          },
+          "contactName": {
+            "type": "string",
+            "description": "Følgerens navn i følgerlisten, som det blev sendt til Dexcom."
+          },
+          "emailAddress": {
+            "type": "string",
+            "description": "Adressen, Dexcom har sendt invitationen til."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "Det navn, følgeren ser medlemmet under."
+          },
+          "alerts": {
+            "description": "De alarmer, invitationen blev sendt med, i mmol/L.",
+            "$ref": "#/components/schemas/FollowAlertsDto"
+          }
+        },
+        "description": "Den sendte invitation. Følgeren står i følgerlisten med IsEnabled false, indtil invitationen er accepteret."
+      },
+      "LogItemDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -706,40 +1930,115 @@
               "integer",
               "string"
             ],
+            "description": "Linjens nummer i log.db.",
             "format": "int64"
           },
-          "timestamp": {
+          "timestampUtc": {
             "type": "string",
+            "description": "Hvornår linjen blev skrevet (UTC).",
             "format": "date-time"
           },
           "level": {
-            "type": "string"
+            "type": "string",
+            "description": "Serilog-niveau, fx Information, Warning eller Error."
           },
           "message": {
-            "type": "string"
+            "type": "string",
+            "description": "Den renderede besked."
           },
           "exception": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "Exception med stack trace, eller null."
           },
           "properties": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "Linjens egenskaber som JSON, eller null."
           }
-        }
+        },
+        "description": "Én linje i API'ets log."
       },
-      "LogSearchResponseDto": {
+      "RolloverKeysResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Nøglens id (GUID).",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Nøglens navn. For en standard-nøgle er det familiens navn."
+          },
+          "key": {
+            "type": "string",
+            "description": "Den rå nøgle. På /api sendes den i headeren x-api-key, og på /mcp som Authorization: Bearer <nøgle>. Vises kun i dette svar og gemmes aldrig."
+          },
+          "keyPreview": {
+            "type": "string",
+            "description": "Nøglens første 12 tegn, så den kan genkendes."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Om nøglen virker. false slår den fra uden at slette den."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Kontaktperson for nøglen, eller null."
+          },
+          "contactNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Note om nøglen, eller null."
+          },
+          "expiresAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hvornår nøglen holder op med at virke (UTC), eller null for aldrig.",
+            "format": "date-time"
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "description": "Hvornår nøglen blev oprettet (UTC).",
+            "format": "date-time"
+          },
+          "updatedAtUtc": {
+            "type": "string",
+            "description": "Hvornår nøglen sidst blev ændret (UTC).",
+            "format": "date-time"
+          },
+          "rolledOverAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hvornår nøglen sidst fik en ny værdi med Keys/Rollover (UTC), eller null.",
+            "format": "date-time"
+          }
+        },
+        "description": "Nøglen med sin nye rå værdi, som kun vises her. Den gamle værdi virker ikke mere."
+      },
+      "SearchLogsResponseDto": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/LogEntryDto"
-            }
+              "$ref": "#/components/schemas/LogItemDto"
+            },
+            "description": "Linjerne på siden, nyeste først."
           },
           "totalCount": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -747,7 +2046,8 @@
               "integer",
               "string"
             ],
-            "format": "int64"
+            "description": "Antal linjer, der matcher søgningen i alt.",
+            "format": "int32"
           },
           "page": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -755,6 +2055,7 @@
               "integer",
               "string"
             ],
+            "description": "Sidenummeret.",
             "format": "int32"
           },
           "pageSize": {
@@ -763,11 +2064,13 @@
               "integer",
               "string"
             ],
+            "description": "Linjer pr. side.",
             "format": "int32"
           }
-        }
+        },
+        "description": "En side med log-linjer, nyeste først."
       },
-      "UpdateApiKeyRequestDto": {
+      "UpdateFamilyRequestDto": {
         "required": [
           "name"
         ],
@@ -776,7 +2079,87 @@
           "name": {
             "maxLength": 200,
             "minLength": 0,
-            "type": "string"
+            "type": "string",
+            "description": "Medlemmets nye navn i familien. Unikt i familien (store og små bogstaver tæller ikke)."
+          }
+        },
+        "description": "Det, der kan rettes på et medlem uden Dexcom-login (i dag navnet). Et nyt login gives med Family/UpdateLogin."
+      },
+      "UpdateFamilyResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Medlemmets id (GUID). Bruges som id og familyMemberId i de andre kald.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Medlemmets navn i familien, fx Emma."
+          },
+          "accountName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Medlemmets Dexcom-brugernavn, e-mail eller telefonnummer, eller null, hvis det ikke kan læses (fx efter et nyt Family:EncryptionKey)."
+          },
+          "status": {
+            "type": "string",
+            "description": "Active (værdierne hentes fra Dexcom) eller Passive (Dexcom afviser login, og der hentes ingen nye værdier)."
+          },
+          "statusReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hvorfor medlemmet er passivt: InvalidCredentials (forkert login), AccountLocked (kontoen er låst) eller CredentialsUnreadable (det gemte login kan ikke læses). null for et aktivt medlem."
+          },
+          "statusChangedAtUtc": {
+            "type": "string",
+            "description": "Hvornår Status sidst skiftede (UTC).",
+            "format": "date-time"
+          },
+          "lastReadingAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tidspunktet for den nyeste gemte glukoseværdi (UTC), eller null, hvis der ingen værdier er.",
+            "format": "date-time"
+          },
+          "lastSyncAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Den sidste vellykkede hentning fra Dexcom (UTC), eller null.",
+            "format": "date-time"
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "description": "Hvornår medlemmet blev tilføjet (UTC).",
+            "format": "date-time"
+          },
+          "updatedAtUtc": {
+            "type": "string",
+            "description": "Hvornår medlemmet sidst blev ændret (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "Medlemmet efter rettelsen."
+      },
+      "UpdateKeysRequestDto": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string",
+            "description": "Nøglens navn, fx familiens navn."
           },
           "contactName": {
             "maxLength": 200,
@@ -784,7 +2167,8 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "Kontaktperson for nøglen (valgfri)."
           },
           "contactNote": {
             "maxLength": 1000,
@@ -792,25 +2176,189 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "Note om nøglen (valgfri)."
           },
-          "expiresAt": {
+          "expiresAtUtc": {
             "type": [
               "null",
               "string"
             ],
+            "description": "Hvornår nøglen holder op med at virke (UTC, ISO 8601), eller null for aldrig. Et tidspunkt med offset (fx +01:00) omregnes til UTC, og et tidspunkt uden tidszone regnes som UTC.",
             "format": "date-time"
           },
           "isActive": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Om nøglen virker. false slår den fra uden at slette den."
           }
-        }
+        },
+        "description": "Nøglens nye oplysninger. Alle felter overskrives."
+      },
+      "UpdateKeysResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Nøglens id (GUID).",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Nøglens navn. For en standard-nøgle er det familiens navn."
+          },
+          "keyPreview": {
+            "type": "string",
+            "description": "Nøglens første 12 tegn, så den kan genkendes."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Om nøglen virker. false slår den fra uden at slette den."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Kontaktperson for nøglen, eller null."
+          },
+          "contactNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Note om nøglen, eller null."
+          },
+          "expiresAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hvornår nøglen holder op med at virke (UTC), eller null for aldrig.",
+            "format": "date-time"
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "description": "Hvornår nøglen blev oprettet (UTC).",
+            "format": "date-time"
+          },
+          "updatedAtUtc": {
+            "type": "string",
+            "description": "Hvornår nøglen sidst blev ændret (UTC).",
+            "format": "date-time"
+          },
+          "rolledOverAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hvornår nøglen sidst fik en ny værdi med Keys/Rollover (UTC), eller null.",
+            "format": "date-time"
+          }
+        },
+        "description": "Nøglen efter rettelsen."
+      },
+      "UpdateLoginFamilyRequestDto": {
+        "required": [
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "accountName": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nyt Dexcom-brugernavn, e-mail eller telefonnummer med + og landekode, eller tom for uændret. Det skal høre til den samme Dexcom-konto som medlemmets."
+          },
+          "password": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string",
+            "description": "Dexcom-adgangskoden (ny eller den samme). Gemmes krypteret og vises aldrig igen."
+          }
+        },
+        "description": "Et nyt Dexcom-login til medlemmet. Login tjekkes hos Dexcom, og et passivt medlem bliver aktivt igen. Navnet ændres ikke."
+      },
+      "UpdateLoginFamilyResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Medlemmets id (GUID). Bruges som id og familyMemberId i de andre kald.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Medlemmets navn i familien, fx Emma."
+          },
+          "accountName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Medlemmets Dexcom-brugernavn, e-mail eller telefonnummer, eller null, hvis det ikke kan læses (fx efter et nyt Family:EncryptionKey)."
+          },
+          "status": {
+            "type": "string",
+            "description": "Active (værdierne hentes fra Dexcom) eller Passive (Dexcom afviser login, og der hentes ingen nye værdier)."
+          },
+          "statusReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hvorfor medlemmet er passivt: InvalidCredentials (forkert login), AccountLocked (kontoen er låst) eller CredentialsUnreadable (det gemte login kan ikke læses). null for et aktivt medlem."
+          },
+          "statusChangedAtUtc": {
+            "type": "string",
+            "description": "Hvornår Status sidst skiftede (UTC).",
+            "format": "date-time"
+          },
+          "lastReadingAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tidspunktet for den nyeste gemte glukoseværdi (UTC), eller null, hvis der ingen værdier er.",
+            "format": "date-time"
+          },
+          "lastSyncAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Den sidste vellykkede hentning fra Dexcom (UTC), eller null.",
+            "format": "date-time"
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "description": "Hvornår medlemmet blev tilføjet (UTC).",
+            "format": "date-time"
+          },
+          "updatedAtUtc": {
+            "type": "string",
+            "description": "Hvornår medlemmet sidst blev ændret (UTC).",
+            "format": "date-time"
+          },
+          "importedReadings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Antal manglende værdier fra det seneste døgn, der blev hentet fra Dexcom og gemt efter login. 0 kan betyde, at intet manglede, eller at deling er slået fra hos Dexcom.",
+            "format": "int32"
+          }
+        },
+        "description": "Medlemmet efter det nye login og antallet af værdier, der blev hentet fra Dexcom."
       }
     },
     "securitySchemes": {
       "ApiKey": {
         "type": "apiKey",
-        "description": "API key required for every request. Use the master key from configuration, or a standard key issued via POST /keys.",
+        "description": "API key required for every request. Use the master key from configuration, or a standard key issued via Keys/Create.",
         "name": "x-api-key",
         "in": "header"
       }
@@ -823,7 +2371,10 @@
   ],
   "tags": [
     {
-      "name": "Dexcom"
+      "name": "Family"
+    },
+    {
+      "name": "Follow"
     },
     {
       "name": "Health"
@@ -832,7 +2383,7 @@
       "name": "Keys"
     },
     {
-      "name": "Log"
+      "name": "Logs"
     }
   ]
 }

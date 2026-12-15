@@ -132,7 +132,9 @@ builder.Services.AddDataProtection()
 // HTTP clients for the external systems.
 builder.Services.AddHttpClient();
 builder.Services.AddHttpClient(PrintHttpClientFactory.HttpClientName);
-builder.Services.AddHttpClient(DexcomHttpClientFactory.HttpClientName);
+// The glucose API never redirects: a redirect is an error, so the key never goes to another address.
+builder.Services.AddHttpClient(DexcomHttpClientFactory.HttpClientName)
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
 builder.Services.AddHttpClient(MambenoHttpClientFactory.HttpClientName);
 builder.Services.AddHttpClient(RecipeBookHttpClientFactory.HttpClientName);
 // A recipe photo for the printout: no key, at most RecipeImages.MaxBytes (RecipeBookHttpClientFactory.CreateForImages).
@@ -253,7 +255,7 @@ if (!PrintSettings.TryParsePrinterId(app.Configuration[$"{PrintConfigurationProv
 var dexcomBaseUrl = app.Configuration[$"{DexcomConfigurationProvider.Section}:BaseUrl"];
 if (!string.IsNullOrWhiteSpace(dexcomBaseUrl) && !DexcomSettings.TryGetBaseUri(dexcomBaseUrl, out _))
 {
-    throw new InvalidOperationException($"{DexcomConfigurationProvider.Section}:BaseUrl skal være tom eller en http(s)-adresse, fx https://dexcom.appcore.cc.");
+    throw new InvalidOperationException($"{DexcomConfigurationProvider.Section}:BaseUrl skal være tom eller en http(s)-adresse, fx https://dexcom-v2.appcore.cc.");
 }
 
 // app.db: migrations, start data, the old data and the household, before anything uses the database or DataProtection.

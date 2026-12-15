@@ -1,64 +1,55 @@
 using System.Globalization;
 using System.Net;
+using System.Text;
 using System.Text.Json;
-using web.Services.Dexcom.Dtos.Dexcom;
 using web.Services.Dexcom.Dtos.Errors;
-using web.Services.Dexcom.Dtos.Health;
 using web.Services.Dexcom.Interfaces;
 
 namespace web.Services.Dexcom;
 
 /// <summary>
-/// The family's own API in front of Dexcom (glucose readings every 5 minutes). Only GET calls. Plain HTTP and JSON. Every failure
-/// becomes a <see cref="DexcomException"/>. The service does not log: the manager does, and never a reading (health data).
+/// The family's own API in front of Dexcom (Dexcom v2): family members and their readings (<c>DexcomService.Family.cs</c>),
+/// followers (<c>.Follow.cs</c>), the health check (<c>.Health.cs</c>) and the administration with the master key (<c>.Keys.cs</c>,
+/// <c>.Logs.cs</c>). Plain HTTP and JSON. Every failure becomes a <see cref="DexcomException"/>. The service does not log: the
+/// manager does, and never a reading, a password or a key.
 /// </summary>
-public class DexcomService(
+public partial class DexcomService(
     IDexcomConfigurationProvider configurationProvider,
     DexcomHttpClientFactory httpClientFactory) : IDexcomService
 {
+    // camelCase, numbers may come as strings, and nulls are sent (UpdateLogin: null AccountName = unchanged).
     internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private const string OfflineMessage = "Blodsukkermåleren kan ikke nås lige nu.";
     private const string UnreadableMessage = "Blodsukkermåleren svarede med noget uventet.";
-    private const string NoDataMessage = "Der er ingen målinger endnu.";
 
     public async Task<bool> IsConfiguredAsync(CancellationToken cancellationToken = default) =>
         (await configurationProvider.GetActiveConfigurationAsync(cancellationToken)).IsConfigured;
 
-    public async Task<GlucoseReadingResponseDto> GetLatestAsync(CancellationToken cancellationToken = default)
+    public async Task<string?> GetConfiguredMemberNameAsync(CancellationToken cancellationToken = default) =>
+        (await configurationProvider.GetActiveConfigurationAsync(cancellationToken)).MemberName is { Length: > 0 } name ? name : null;
+
+    /// <summary>UTC with milliseconds and "Z", so the "+" of an offset never needs escaping in the query string.</summary>
+    internal static string ToQueryTime(DateTimeOffset time) =>
+        time.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
+
+    /// <summary>The query string with the values that are set, or "" when none is.</summary>
+    internal static string ToQueryString(params (string Name, string? Value)[] parameters)
     {
-        const string endpoint = "Dexcom/Latest";
-        var reading = await GetAsync<GlucoseReadingResponseDto>(endpoint, Call.Readings, cancellationToken);
-
-        // A reading without time or value cannot be shown: the same as an answer that cannot be read.
-        if (reading.Time is null || reading.ValueMmolL is not { } value || !double.IsFinite(value))
-        {
-            var inner = new JsonException($"Uventet svar fra blodsukker-API'et på {endpoint}: målingen mangler tid eller værdi.");
-            throw new DexcomException(HttpStatusCode.BadGateway, DexcomProblem.Failed, UnreadableMessage, HttpStatusCode.OK, innerException: inner);
-        }
-
-        return reading;
+        var set = parameters.Where(p => p.Value is not null).Select(p => p.Name + "=" + Uri.EscapeDataString(p.Value!)).ToList();
+        return set.Count == 0 ? string.Empty : "?" + string.Join("&", set);
     }
 
-    public async Task<GlucoseReadingSearchResponseDto> GetReadingsAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default)
+    /// <summary>A period that ends before it begins is never sent.</summary>
+    internal static void EnsurePeriod(DateTimeOffset? from, DateTimeOffset? to)
     {
-        if (to < from)
+        if (from is { } start && to is { } end && end < start)
         {
             throw new DexcomException(HttpStatusCode.BadRequest, DexcomProblem.Invalid, "Perioden slutter, før den begynder.");
         }
-
-        return await GetAsync<GlucoseReadingSearchResponseDto>("Dexcom/Readings" + ToQueryString(from, to), Call.Readings, cancellationToken);
     }
 
-    public Task<HealthResponseDto> GetHealthAsync(CancellationToken cancellationToken = default) =>
-        GetAsync<HealthResponseDto>("Health", Call.Health, cancellationToken);
-
-    /// <summary>UTC with "Z", so the "+" of an offset never needs escaping in the query string.</summary>
-    internal static string ToQueryString(DateTimeOffset from, DateTimeOffset to) =>
-        "?From=" + Uri.EscapeDataString(from.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)) +
-        "&To=" + Uri.EscapeDataString(to.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture));
-
-    /// <summary>A failed answer as an exception with a short Danish message. The API's own detail is English, so it only goes to the log.</summary>
+    /// <summary>A failed answer as an exception with a short Danish message. The API's own detail only goes to the log.</summary>
     internal static DexcomException ToException(HttpStatusCode status, ErrorResponseDto? error)
     {
         var detail = error?.Detail?.Trim();
@@ -68,31 +59,43 @@ public class DexcomService(
 
         return status switch
         {
-            // 401 is about the app's own key (Dexcom:ApiKey), so it is not passed on as 401.
+            // 401 is about the app's own key (Dexcom:ApiKey or Dexcom:MasterKey), so it is not passed on as 401.
             HttpStatusCode.Unauthorized => Fail(HttpStatusCode.BadGateway, DexcomProblem.Unauthorized, "Blodsukkermåleren afviste nøglen."),
             HttpStatusCode.Forbidden => Fail(HttpStatusCode.Forbidden, DexcomProblem.Unauthorized, "Blodsukkermåleren afviste nøglen."),
-            HttpStatusCode.NotFound => Fail(status, DexcomProblem.NoData, NoDataMessage),
-            HttpStatusCode.BadRequest => Fail(status, DexcomProblem.Invalid, "Blodsukkermåleren kunne ikke bruge perioden."),
+            HttpStatusCode.NotFound => Fail(status, DexcomProblem.NotFound, "Blodsukkermåleren kender ikke det, der blev spurgt efter."),
+            HttpStatusCode.BadRequest => Fail(status, DexcomProblem.Invalid, "Blodsukkermåleren kunne ikke bruge oplysningerne."),
+            HttpStatusCode.Conflict => Fail(status, DexcomProblem.Conflict, "Navnet er allerede i brug hos blodsukkermåleren."),
             _ => Fail(status, DexcomProblem.Failed, "Blodsukkermåleren svarede med en fejl."),
         };
     }
 
-    private async Task<T> GetAsync<T>(string endpoint, Call call, CancellationToken cancellationToken)
+    /// <summary>A call that answers with JSON.</summary>
+    private async Task<T> SendAsync<T>(HttpMethod method, string endpoint, object? body, DexcomKey key, CancellationToken cancellationToken)
         where T : class
     {
         var settings = await configurationProvider.GetActiveConfigurationAsync(cancellationToken);
-        using var client = httpClientFactory.Create(settings);
-        using var message = new HttpRequestMessage(HttpMethod.Get, endpoint);
+        using var client = httpClientFactory.Create(settings, key);
+        using var message = CreateMessage(method, endpoint, body);
         using var response = await SendAsync(client, message, cancellationToken);
-
-        // The health check answers 503 with the same body when readings have stopped coming.
-        if (!(call == Call.Health && response.StatusCode == HttpStatusCode.ServiceUnavailable))
-        {
-            await EnsureSuccessAsync(response, cancellationToken);
-        }
-
+        await EnsureSuccessAsync(response, cancellationToken);
         return await ReadJsonAsync<T>(response, endpoint, cancellationToken);
     }
+
+    /// <summary>A call that answers 200 without a body (the deletes).</summary>
+    private async Task SendWithoutAnswerAsync(HttpMethod method, string endpoint, DexcomKey key, CancellationToken cancellationToken)
+    {
+        var settings = await configurationProvider.GetActiveConfigurationAsync(cancellationToken);
+        using var client = httpClientFactory.Create(settings, key);
+        using var message = CreateMessage(method, endpoint, null);
+        using var response = await SendAsync(client, message, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    private static HttpRequestMessage CreateMessage(HttpMethod method, string endpoint, object? body) =>
+        new(method, endpoint)
+        {
+            Content = body is null ? null : new StringContent(JsonSerializer.Serialize(body, body.GetType(), JsonOptions), Encoding.UTF8, "application/json"),
+        };
 
     // Every call goes through here, so network errors and timeouts become 502/504 (services.md rule 15).
     private static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpRequestMessage message, CancellationToken cancellationToken)
@@ -112,7 +115,8 @@ public class DexcomService(
         }
     }
 
-    // The API's errors are ProblemDetails. The status code decides the message.
+    // Only 200 is documented as success. The API's errors are ProblemDetails; the status code decides the message.
+    // A redirect is never followed (the key must not go to another host), so it ends here as an error too.
     private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         if (response.IsSuccessStatusCode)
@@ -141,13 +145,7 @@ public class DexcomService(
         where T : class
     {
         var payload = await response.Content.ReadAsStringAsync(cancellationToken);
-
-        // An empty answer (e.g. 204) means that there is nothing to show yet.
-        if (string.IsNullOrWhiteSpace(payload))
-        {
-            throw new DexcomException(HttpStatusCode.NotFound, DexcomProblem.NoData, NoDataMessage, response.StatusCode);
-        }
-
+        var path = endpoint.Split('?')[0];
         try
         {
             return JsonSerializer.Deserialize<T>(payload, JsonOptions) ?? throw new JsonException("Svaret var null.");
@@ -155,15 +153,14 @@ public class DexcomService(
         catch (JsonException ex)
         {
             // The family sees the message. The endpoint and the type are in the inner exception, which the manager logs.
-            var inner = new JsonException($"Uventet svar fra blodsukker-API'et på {endpoint.Split('?')[0]}: kunne ikke læses som {typeof(T).Name}. {ex.Message}", ex);
+            // JsonException's own text names a path and a position, never a value, so no reading ends up there.
+            var inner = new JsonException($"Uventet svar fra blodsukker-API'et på {path}: kunne ikke læses som {TypeName(typeof(T))}. {ex.Message}", ex);
             throw new DexcomException(HttpStatusCode.BadGateway, DexcomProblem.Failed, UnreadableMessage, response.StatusCode, innerException: inner);
         }
     }
 
-    /// <summary>Which call it is: only the health check treats 503 as an answer.</summary>
-    private enum Call
-    {
-        Readings,
-        Health,
-    }
+    /// <summary>"List&lt;GetAllFamilyResponseDto&gt;" rather than "List`1".</summary>
+    private static string TypeName(Type type) => type.IsGenericType
+        ? $"{type.Name[..type.Name.IndexOf('`')]}<{string.Join(", ", type.GetGenericArguments().Select(TypeName))}>"
+        : type.Name;
 }

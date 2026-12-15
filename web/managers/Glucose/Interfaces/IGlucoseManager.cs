@@ -15,6 +15,12 @@ public interface IGlucoseManager
     /// <summary>The glucose API's key and address are in place. Checked at start-up and at every refresh.</summary>
     bool IsConfigured { get; }
 
+    /// <summary>
+    /// The family member whose readings are shown (the only member, or the one in <c>Dexcom:MemberName</c>), or null until one is
+    /// found. Shown on the settings page. Changing member drops the readings in memory.
+    /// </summary>
+    string? MemberName { get; }
+
     GlucoseSettings Settings { get; }
 
     GlucoseSyncStatus Status { get; }
@@ -35,7 +41,8 @@ public interface IGlucoseManager
     Task SaveSettingsAsync(GlucoseSettings settings, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// One round: the whole history the first time (and until it succeeds), otherwise the last 3 hours, or the last day every half hour.
+    /// One round: the family's members are looked up the first time and every half hour, then the whole history the first time
+    /// (and until it succeeds), otherwise the last 3 hours, or the last day every half hour.
     /// Failures are kept in <see cref="Status"/> and logged once, not thrown.
     /// </summary>
     Task RefreshAsync(CancellationToken cancellationToken = default);

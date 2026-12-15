@@ -38,7 +38,7 @@ Imaget bygges på serveren ud fra kildekoden. Åbn derefter `http://<server>:808
 | `Google__ClientId`, `Google__ClientSecret` | OAuth-klient af typen *Webapplikation* fra et Google Cloud-projekt med Google Calendar API slået til. Uden dem virker kalenderen ikke. |
 | `RecipeBook__ApiKey` (og evt. `RecipeBook__BaseUrl`) | Opskriftsbogen til madplanen. Adressen skal slutte med `/api/v1`. |
 | `Print__BaseUrl`, `Print__ApiKey`, `Print__PrinterId` | Printserveren. Tom adresse eller nøgle = ingen printknapper. `Print__PrinterId` må være tom, når printserveren kun har én printer. |
-| `Dexcom__ApiKey` (og evt. `Dexcom__BaseUrl`) | API'et med blodsukkermålinger. |
+| `Dexcom__ApiKey` (og evt. `Dexcom__MemberName` og `Dexcom__BaseUrl`) | API'et med blodsukkermålinger (Dexcom v2). `Dexcom__MemberName` vælger familiemedlemmet, når der er flere. |
 | `Mambeno__ApiKey` (og evt. `Mambeno__BaseUrl`) | Inspiration til madplanen. |
 | `FamilyHub__TimeZone` | Tidszone for ur, hilsner og nattilstand (standard `Europe/Copenhagen`). |
 | `FAMILYHUB_DATA` | Kun ved opdatering fra en version før `app.db`: den gamle data-volume eller mappe (standard volumen `familyhub-data`). |

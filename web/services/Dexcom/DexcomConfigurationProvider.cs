@@ -15,6 +15,8 @@ public class DexcomConfigurationProvider(IConfiguration configuration) : IDexcom
         {
             BaseUrl = section["BaseUrl"]?.Trim() ?? string.Empty,
             ApiKey = section["ApiKey"]?.Trim() ?? string.Empty,
+            MasterKey = section["MasterKey"]?.Trim() ?? string.Empty,
+            MemberName = section["MemberName"]?.Trim() ?? string.Empty,
             RequestTimeoutSeconds = int.TryParse(section["RequestTimeoutSeconds"], out var timeout) && timeout > 0 ? timeout : DefaultRequestTimeoutSeconds,
         };
 

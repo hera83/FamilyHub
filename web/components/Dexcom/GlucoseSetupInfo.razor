@@ -1,0 +1,42 @@
+@* The problems the family (or whoever runs the server) must fix by hand: the key, the choice of member and the member's Dexcom login.
+   Shown on both Dexcom pages. Offline and Failed are not here: each page shows them its own way. *@
+@switch (Problem)
+{
+    case GlucoseProblem.Unauthorized:
+        <InfoBox Tone="HubTone.Danger" Title="Blodsukker-API'et afviste nøglen">
+            Målingerne bliver ikke opdateret. Tjek Dexcom__ApiKey i .env på serveren. Det skal være familiens nøgle og ikke API'ets master-nøgle.
+        </InfoBox>
+        break;
+    case GlucoseProblem.NoMembers:
+        <InfoBox Tone="HubTone.Neutral" Title="Ingen i familien er sat op endnu">
+            Opret familiemedlemmet med sit Dexcom-login i blodsukker-API'et. Family Hub viser målingerne, når medlemmet findes.
+        </InfoBox>
+        break;
+    case GlucoseProblem.MemberNotChosen:
+        <InfoBox Tone="HubTone.Neutral" Title="Vælg hvem der skal vises">
+            Der er flere familiemedlemmer i blodsukker-API'et. Skriv navnet på den, der skal vises, i Dexcom__MemberName i .env på serveren, og genstart Family Hub.
+        </InfoBox>
+        break;
+    case GlucoseProblem.MemberNotFound:
+        <InfoBox Tone="HubTone.Warning" Title="Familiemedlemmet findes ikke">
+            Ingen i blodsukker-API'et hedder det navn, der står i Dexcom__MemberName i .env på serveren. Ret navnet, og genstart Family Hub.
+        </InfoBox>
+        break;
+    case GlucoseProblem.LoginRejected:
+        <InfoBox Tone="HubTone.Warning" Title="Dexcom afviser login">
+            @(MemberName is { Length: > 0 } name ? $"Der kommer ingen nye målinger for {name}" : "Der kommer ingen nye målinger"), før Dexcom-login er rettet i blodsukker-API'et.
+        </InfoBox>
+        break;
+}
+
+@code {
+    [Parameter]
+    public GlucoseProblem Problem { get; set; }
+
+    [Parameter]
+    public string? MemberName { get; set; }
+
+    /// <summary>The problems this box shows. While one of them is there, a page without readings shows no skeleton.</summary>
+    public static bool Shows(GlucoseProblem problem) => problem is GlucoseProblem.Unauthorized or GlucoseProblem.NoMembers
+        or GlucoseProblem.MemberNotChosen or GlucoseProblem.MemberNotFound or GlucoseProblem.LoginRejected;
+}

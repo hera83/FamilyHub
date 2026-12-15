@@ -4,7 +4,7 @@ namespace web.Services.Dexcom;
 
 /// <summary>
 /// A failed call to the glucose API. <see cref="Problem"/> tells the manager what kind of problem it is; the message is short and
-/// Danish, because the family sees it. It never contains the key or a reading.
+/// Danish, because the family sees it. It never contains a key, a password or a reading.
 /// </summary>
 public class DexcomException(
     HttpStatusCode statusCode,
@@ -22,6 +22,6 @@ public class DexcomException(
     /// <summary>The API's own status code, or null if it could not be reached.</summary>
     public HttpStatusCode? UpstreamStatusCode { get; } = upstreamStatusCode;
 
-    /// <summary>The API's own explanation (English, from ProblemDetails), for the log only.</summary>
+    /// <summary>The API's own explanation (from ProblemDetails), for the log only.</summary>
     public string? UpstreamDetail { get; } = upstreamDetail;
 }
