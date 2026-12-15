@@ -11,7 +11,7 @@ public class LegacyDataFolder
     public LegacyDataFolder(IConfiguration configuration)
     {
         // Empty = where the old app kept its data by default: %LOCALAPPDATA%\FamilyHub (~/.local/share/FamilyHub on Linux).
-        // In Docker the image sets it to /data.
+        // In Docker docker-compose.yml sets it to /legacy (the old volume, mounted read-only).
         var configured = configuration[ConfigurationKey];
         Root = string.IsNullOrWhiteSpace(configured)
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "FamilyHub")

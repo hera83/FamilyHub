@@ -10,7 +10,7 @@
     1. Åbner tunnelen og kalenderens indstillinger i browseren.
     2. Du trykker »Forbind Google-konto« og logger ind. Tryk Enter i terminalen, når du er færdig.
 
-    Google-nøglerne (GOOGLE_CLIENT_ID og GOOGLE_CLIENT_SECRET) skal stå i .env på serveren først.
+    Google-nøglerne (Google__ClientId og Google__ClientSecret) skal stå i .env på serveren først.
     Se afsnittet "Forbind Google-kontoen" i README.md.
 
 .EXAMPLE

@@ -1,42 +1,25 @@
-# Kun det, imaget skal bruge, sendes til Docker. Hemmeligheder og data kommer aldrig med.
+# Kun det, imaget skal bruge, sendes til Docker. Secrets og data kommer aldrig med.
 
-# Kompileret output og værktøjer
-**/bin/
-**/obj/
-**/node_modules/
-artifacts/
-publish/
-**/TestResults/
-
-# Git, editorer, Claude
-.git/
-.vs/
-.vscode/
-.idea/
-.claude/
-**/.claude/
+# Alt, der starter med punktum, i alle dybder: .git, .claude, .project, .manuals, .tests, .secrets, .vs, .vscode, .env …
+**/.*
 **/CLAUDE.md
+# Sikkerhedsnet: testprojekter og testfiler uden for .tests/
+**/*.[Tt]ests
+**/*.http
+**/[Tt]est[Rr]esults
+# Build-output og lokale filer
+**/bin
+**/obj
+**/node_modules
 **/*.user
-
-# Hemmeligheder og lokale data
-.env
-.env.*
-!.env.example
-secrets/
+# Secrets og data
 **/appsettings.Development.json
-data/
 **/client_secret*.json
 **/google-client.json
+**/app_dbs
+**/app_files
 **/*.db
 **/*.db-shm
 **/*.db-wal
-**/*.sqlite
-**/app_dbs/
-**/app_files/
-
-# Ikke nødvendigt for at bygge serveren
-.tests/
-.project/
-.manuals/
-.secrets/
-deploy/
+# Ikke nødvendigt for at bygge imaget
+deploy

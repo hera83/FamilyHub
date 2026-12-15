@@ -11,7 +11,7 @@
         @if (!Glucose.IsConfigured)
         {
             <EmptyState Icon="IconName.Droplet" Title="Blodsukker er ikke sat op endnu">
-                <ChildContent>Skriv nøglen til blodsukker-API'et i .env på serveren (DEXCOM_API_KEY), og genstart Family Hub.</ChildContent>
+                <ChildContent>Skriv nøglen til blodsukker-API'et i .env på serveren (Dexcom__ApiKey), og genstart Family Hub.</ChildContent>
                 <Actions>
                     <HubButton Href="@DexcomRoutes.SettingsPath.TrimStart('/')">Se indstillinger</HubButton>
                 </Actions>
@@ -22,7 +22,7 @@
             @if (Glucose.Status.Problem is GlucoseProblem.Unauthorized)
             {
                 <InfoBox Tone="HubTone.Danger" Title="Blodsukker-API'et afviste nøglen">
-                    Målingerne bliver ikke opdateret. Tjek DEXCOM_API_KEY i .env på serveren.
+                    Målingerne bliver ikke opdateret. Tjek Dexcom__ApiKey i .env på serveren.
                 </InfoBox>
             }
             else if (IsStale)

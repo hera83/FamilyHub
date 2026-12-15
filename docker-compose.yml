@@ -1,48 +1,36 @@
-# Family Hub – serveren i homelab'en.
+# Family Hub: serveren i homelab'en.
 #
-#   1. cp .env.example .env    og udfyld .env (port, data, Google-nøgler)
+#   1. cp .env.example .env    og udfyld .env (nøglerne)
 #   2. docker compose up -d --build
 #
 # Køkkenskærmen (Raspberry Pi i kiosktilstand) åbner derefter http://<server>:8080.
-# Værdierne ${…} kommer fra .env i samme mappe. Se README.md.
+# Indstillingerne kommer fra .env i samme mappe (Sektion__Nøgle, fx Dexcom__ApiKey). Se .env.example.
 
 name: familyhub
 
 services:
-  familyhub:
-    build: .
-    image: familyhub:latest
-    container_name: familyhub
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
     restart: unless-stopped
 
-    # Fast: containerens port 8080 udstilles som 8080 på alle serverens netkort. Ikke til at ændre i .env.
+    # Fast: containerens port 8080 udstilles som 8080 på alle serverens netkort.
     ports:
       - "8080:8080"
 
-    # Til venstre appens indstillinger (sektion__nøgle), til højre navnene i .env.
+    env_file: .env
     environment:
-      TZ: ${FAMILYHUB_TIMEZONE:-Europe/Copenhagen}
-      FamilyHub__TimeZone: ${FAMILYHUB_TIMEZONE:-Europe/Copenhagen}
-      # Tom = ikke sat op endnu. Kalenderen viser så, hvad der mangler.
-      Google__ClientId: ${GOOGLE_CLIENT_ID:-}
-      Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
-      # Madplanens opskrifter. Tom nøgle = ikke sat op endnu.
-      RecipeBook__BaseUrl: ${RECIPES_API_URL:-https://opskriftsbog.ramskov.pro/api/v1}
-      RecipeBook__ApiKey: ${RECIPES_API_KEY:-}
-      # Printserveren (Print API). Tom adresse eller nøgle = ikke sat op.
-      Print__BaseUrl: ${PRINT_API_URL:-}
-      Print__ApiKey: ${PRINT_API_KEY:-}
-      Print__PrinterId: ${PRINT_PRINTER_ID:-}
-      # Blodsukker (familiens API foran Dexcom). Tom nøgle = ikke sat op.
-      Dexcom__BaseUrl: ${DEXCOM_API_URL:-https://dexcom.appcore.cc}
-      Dexcom__ApiKey: ${DEXCOM_API_KEY:-}
-      # Opskrifter fra Mambeno (familiens API foran Mambeno). Tom nøgle = ikke sat op.
-      Mambeno__BaseUrl: ${MAMBENO_API_URL:-https://mambeno.appcore.cc}
-      Mambeno__ApiKey: ${MAMBENO_API_KEY:-}
+      - ASPNETCORE_ENVIRONMENT=Production
+      # Den gamle datamappe fra før app.db. Læses kun af importen ved første start.
+      - LegacyImport__DataDirectory=/legacy
 
     volumes:
-      # Et navn = Docker-volumen. En sti (./data, /mnt/ssd/familyhub) = mappe på serveren.
-      - ${FAMILYHUB_DATA:-familyhub-data}:/data
+      # Databaserne (app.db og log.db) og appens filer. Tag backup af begge.
+      - web_app_dbs:/app/app_dbs
+      - web_app_files:/app/app_files
+      # Den gamle data-volume (eller mappe) fra før app.db, skrivebeskyttet. Bliver liggende som backup.
+      - ${FAMILYHUB_DATA:-familyhub-data}:/legacy:ro
 
     security_opt:
       - no-new-privileges:true
@@ -55,4 +43,6 @@ services:
         max-file: "3"
 
 volumes:
+  web_app_dbs:
+  web_app_files:
   familyhub-data:

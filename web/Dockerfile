@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1
 #
-# Family Hub – serveren som container.
+# Family Hub: serveren som container. Bygges med løsningens rod som context:
 #
 #   docker compose up -d --build        (se docker-compose.yml og .env.example)
 #
 # Bygger til den maskine, der bygger (x64 eller arm64). Krydsbygning, fx fra en x64-pc til en arm64-server:
-#   docker buildx build --platform linux/arm64 -t familyhub:latest .
+#   docker buildx build --platform linux/arm64 -f web/Dockerfile -t familyhub-web .
 
 ARG DOTNET_VERSION=10.0
 
@@ -14,21 +14,22 @@ FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS
 ARG TARGETARCH
 WORKDIR /src
 
+# Først kun projektfilen, så restore kun køres igen, når pakkerne ændres.
 COPY global.json ./
-COPY web/ web/
-
+COPY web/web.csproj web/
 # NuGet-pakkerne gemmes mellem builds (cache-mount), så en opdatering kun henter det nye.
 RUN --mount=type=cache,id=familyhub-nuget,target=/root/.nuget/packages \
     dotnet restore web/web.csproj -a "$TARGETARCH"
 
+COPY . .
 RUN --mount=type=cache,id=familyhub-nuget,target=/root/.nuget/packages \
     dotnet publish web/web.csproj \
         -c Release -a "$TARGETARCH" --self-contained false --no-restore \
-        -o /app -p:DebugType=none --nologo
+        -o /app/publish -p:DebugType=none -p:UseAppHost=false --nologo
 
 # ---------- Kør ----------
-# Det almindelige (Ubuntu-baserede) aspnet-image: har ICU (dansk dato/tal-format) og tzdata.
-# Ikke chiseled/Alpine – de mangler ICU.
+# Det almindelige (Ubuntu-baserede) aspnet-image: har ICU (dansk dato- og talformat) og tzdata.
+# Ikke chiseled eller Alpine, de mangler ICU.
 FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION} AS final
 
 # curl bruges kun af healthchecken.
@@ -37,21 +38,22 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY --from=build /app .
+COPY --from=build /app/publish .
 
-# Den gamle datamappe /data (kun læst af importen til app.db) monteres som volumen af docker-compose.yml.
-# app_dbs/ (log.db) og app_files/ skal kunne skrives af brugeren "app".
-RUN mkdir -p /data /app/app_dbs /app/app_files && chown "$APP_UID:$APP_UID" /data /app/app_dbs /app/app_files
-
-ENV LegacyImport__DataDirectory=/data \
-    ASPNETCORE_HTTP_PORTS=8080 \
-    DOTNET_NOLOGO=1 \
-    TZ=Europe/Copenhagen
+# app_dbs/ (app.db og log.db) og app_files/ er volumes (docker-compose.yml). Nye volumes arver ejer og rettigheder herfra:
+# kun appens bruger kan skrive i dem, og kun den kan læse databaserne.
+RUN mkdir -p /app/app_dbs /app/app_files \
+    && chown -R "$APP_UID:$APP_UID" /app/app_dbs /app/app_files \
+    && chmod 700 /app/app_dbs
 
 # Kør som den indbyggede, upriviligerede bruger "app" (UID 1654).
 USER $APP_UID
+ENV ASPNETCORE_HTTP_PORTS=8080 \
+    DOTNET_NOLOGO=1 \
+    TZ=Europe/Copenhagen
 EXPOSE 8080
 
+# deploy/server/update.sh og køkkenskærmen venter på /health.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=3 \
     CMD curl -fsS http://localhost:8080/health || exit 1
 

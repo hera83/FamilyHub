@@ -43,7 +43,7 @@
             @if (!Glucose.IsConfigured)
             {
                 <InfoBox Tone="HubTone.Neutral" Title="Blodsukker er ikke sat op endnu">
-                    Udfyld DEXCOM_API_KEY i .env på serveren, og genstart med docker compose up -d.
+                    Udfyld Dexcom__ApiKey i .env på serveren, og genstart med docker compose up -d.
                     Under udvikling: dotnet user-secrets. Vejledningen står i manualen.
                 </InfoBox>
             }
@@ -52,7 +52,7 @@
                 @switch (Glucose.Status.Problem)
                 {
                     case GlucoseProblem.Unauthorized:
-                        <InfoBox Tone="HubTone.Danger" Title="API'et afviste nøglen">Tjek DEXCOM_API_KEY i .env på serveren.</InfoBox>
+                        <InfoBox Tone="HubTone.Danger" Title="API'et afviste nøglen">Tjek Dexcom__ApiKey i .env på serveren.</InfoBox>
                         break;
                     case GlucoseProblem.Offline:
                         <InfoBox Tone="HubTone.Warning" Icon="IconName.WifiOff" Title="Blodsukker-API'et kunne ikke nås">Family Hub prøver igen hvert minut.</InfoBox>

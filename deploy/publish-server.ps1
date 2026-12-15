@@ -6,7 +6,8 @@
     1. Kører alle tests (intet sendes, hvis en test fejler).
     2. Pakker kildekoden – kun det, Docker skal bruge. Aldrig .env, secrets, data eller bin/obj.
     3. Kopierer pakken til serveren og pakker den ud i -RemoteDir. .env og data på serveren røres ikke.
-    4. Kører deploy/server/update.sh på serveren: docker compose up -d --build og venter på svar.
+    4. Kører deploy/server/update.sh på serveren: tilføjer appens navne i .env ud fra de gamle, bygger imaget,
+       starter Family Hub og venter på svar.
 
     Første gang oprettes .env på serveren ud fra .env.example. Udfyld den bagefter og kør scriptet igen
     (se README.md). Serveren skal have Docker med compose-plugin; imaget bygges på serveren.
@@ -51,8 +52,7 @@ if (-not $SkipTests) {
 Write-Host "==> Pakker kildekoden" -ForegroundColor Cyan
 New-Item -ItemType Directory -Force (Split-Path $archive) | Out-Null
 $include = @(
-    "web", "deploy/server", "Dockerfile", "docker-compose.yml", ".dockerignore", ".env.example",
-    "global.json"
+    "web", "deploy/server", "docker-compose.yml", ".dockerignore", ".env.example", "global.json"
 )
 # --no-fflags/--no-xattrs: Windows-filattributter giver ellers advarsler fra tar på Linux.
 tar -czf $archive -C $root --no-fflags --no-xattrs --exclude bin --exclude obj --exclude node_modules --exclude "*.user" --exclude ".claude" --exclude "CLAUDE.md" --exclude "appsettings.Development.json" --exclude app_dbs --exclude app_files @include
@@ -70,8 +70,8 @@ if ($LASTEXITCODE -ne 0) { throw "scp fejlede - kan du logge ind med 'ssh $targe
 
 Write-Host "==> Bygger og starter på serveren (første gang tager det et par minutter)" -ForegroundColor Cyan
 # Koden slettes først, så filer, der er fjernet lokalt, også forsvinder på serveren. .env og data bliver.
-# src og Directory.*.props er den gamle opbygning fra før projektet blev samlet i web.
-ssh -t $target "set -e; mkdir -p $dir; rm -rf $dir/src $dir/web $dir/Directory.Build.props $dir/Directory.Packages.props; tar -xzf /tmp/familyhub-src.tar.gz -C $dir; rm -f /tmp/familyhub-src.tar.gz; bash $dir/deploy/server/update.sh"
+# src, Directory.*.props og Dockerfile i roden er den gamle opbygning fra før projektet blev samlet i web.
+ssh -t $target "set -e; mkdir -p $dir; rm -rf $dir/src $dir/web $dir/Dockerfile $dir/Directory.Build.props $dir/Directory.Packages.props; tar -xzf /tmp/familyhub-src.tar.gz -C $dir; rm -f /tmp/familyhub-src.tar.gz; bash $dir/deploy/server/update.sh"
 if ($LASTEXITCODE -ne 0) { throw "Opdateringen på serveren fejlede - se beskeden ovenfor." }
 
 Write-Host "==> Færdig" -ForegroundColor Green

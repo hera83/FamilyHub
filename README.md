@@ -12,11 +12,11 @@ opsætning til Docker og Raspberry Pi. *Kalender* viser familiens Google-kalende
 ```
 Homelab-server (Docker)                          Raspberry Pi 5 + touchskærm
 ┌──────────────────────────────┐                 ┌──────────────────────────────┐
-│ container "familyhub"        │  http :8080     │ Chromium i kiosktilstand     │
+│ service "web"                │  http :8080     │ Chromium i kiosktilstand     │
 │  Blazor Server (.NET 10)     │ ◄────────────── │  (kun visning og touch)      │
-│  volumen: /data              │   hjemmenettet  │                              │
+│  volumes: app_dbs, app_files │   hjemmenettet  │                              │
 └──────────────────────────────┘                 └──────────────────────────────┘
-        ▲ .env: tidszone, Google- og opskriftsnøgler
+        ▲ .env: nøgler (fx Google__ClientId, Dexcom__ApiKey)
 ```
 
 ## Installation
@@ -63,14 +63,20 @@ ssh <bruger>@homelab.local
 nano ~/familyhub/.env
 ```
 
+Navnene er appens indstillinger med to understregninger (`Dexcom__ApiKey` er `Dexcom:ApiKey` i `web/appsettings.json`).
+Indstillinger med en standardværdi står som kommentarer i `.env.example`. Fjern `#` for at ændre dem.
+
 | Variabel | Standard | Betydning |
 |---|---|---|
-| `FAMILYHUB_TIMEZONE` | `Europe/Copenhagen` | Tidszone for ur, hilsner og nattilstand. |
-| `FAMILYHUB_DATA` | `familyhub-data` | Docker-volumen eller en sti på serveren (se [Data og backup](#data-og-backup)). |
-| `GOOGLE_CLIENT_ID` | – | `client_id` fra Googles nøglefil. |
-| `GOOGLE_CLIENT_SECRET` | – | `client_secret` fra Googles nøglefil. |
-| `RECIPES_API_KEY` | – | Nøglen til familiens opskriftsbog (madplanen). |
-| `RECIPES_API_URL` | `https://opskriftsbog.ramskov.pro/api/v1` | Opskriftsbogens adresse – skal kun ændres, hvis den flytter. |
+| `Google__ClientId`, `Google__ClientSecret` | – | `client_id` og `client_secret` fra Googles nøglefil. |
+| `RecipeBook__ApiKey` | – | Nøglen til familiens opskriftsbog (madplanen). |
+| `RecipeBook__BaseUrl` | `https://opskriftsbog.ramskov.pro/api/v1` | Opskriftsbogens adresse. Skal kun sættes, hvis den flytter. |
+| `Print__BaseUrl`, `Print__ApiKey`, `Print__PrinterId` | – | Familiens printserver. Tom = ingen printknapper. |
+| `Dexcom__ApiKey`, `Mambeno__ApiKey` | – | Nøglerne til blodsukker og Mambeno. Tom = ikke sat op. |
+| `FamilyHub__TimeZone` | `Europe/Copenhagen` | Tidszone for ur, hilsner og nattilstand. |
+
+Har serveren en `.env` fra en ældre version (fx `DEXCOM_API_KEY`), tilføjer `deploy/server/update.sh` selv de nye navne
+ud fra de gamle og laver en kopi af filen først. De gamle linjer bliver stående.
 
 Porten kan ikke ændres: Family Hub svarer altid på **port 8080** på alle serverens netkort.
 
@@ -131,31 +137,23 @@ Køkkenskærmen viser kort "Et øjeblik …" og genindlæser af sig selv, når d
 
 ## Data og backup
 
-Family Hub gemmer sine data to steder i containeren:
+Family Hub gemmer sine data i to Docker-volumes:
 
-- **`/app/app_dbs`**: databasen `app.db` og loggen `log.db`. `app.db` indeholder husstanden og nøglerne, der
-  krypterer den gemte Google-adgang. Mistes nøglerne, skal Google-kontiene forbindes igen.
-- **`/data`**: de gamle data fra før `app.db`. De læses kun af importen og bruges ellers ikke.
+- **`familyhub_web_app_dbs`** (`/app/app_dbs`): databasen `app.db` med alle familiens data og nøglerne, der krypterer
+  den gemte Google-adgang, og loggen `log.db`. Mistes nøglerne, skal Google-kontiene forbindes igen.
+- **`familyhub_web_app_files`** (`/app/app_files`): filer, appen gemmer (endnu ingen).
 
-Første gang en version med `app.db` starter, flytter den de gamle data fra `/data` ind i `app.db` af sig selv.
-Nøglerne (`/data/keys`) flyttes først, derefter husstanden (`/data/household.json`). `/data` læses kun og ændres aldrig af importen, og hvert område flyttes kun én
-gang (tabellen `LegacyImports` i `app.db` holder styr på det). Indstillingen `LegacyImport:DataDirectory` peger på
-den gamle mappe (`/data` i Docker).
+Backup (stop først, så databasen er i ro):
 
-`/app/app_dbs` har endnu ingen volumen, så `app.db` starter forfra, når containeren genskabes. Nøglerne og
-husstanden flyttes så igen fra `/data`, og ændringer i husstanden siden sidste flytning mistes. `/data` ligger i en Docker-volumen eller i en mappe på serveren:
+```bash
+cd ~/familyhub && docker compose stop
+docker run --rm -v familyhub_web_app_dbs:/data -v "$PWD":/backup alpine tar -czf /backup/familyhub-app_dbs.tar.gz -C /data .
+docker compose start
+```
 
-- **Docker-volumen** (standard): ligger under `/var/lib/docker/volumes/familyhub_familyhub-data/_data`. Backup:
-
-  ```bash
-  docker run --rm -v familyhub_familyhub-data:/data -v "$PWD":/backup alpine tar -czf /backup/familyhub-data.tar.gz -C /data .
-  ```
-
-- **Mappe på serveren:** sæt fx `FAMILYHUB_DATA=/srv/familyhub` i `.env`, og giv containerens bruger adgang:
-  `sudo mkdir -p /srv/familyhub && sudo chown -R 1654:1654 /srv/familyhub`. Brug en lokal disk, ikke en NFS/SMB-share.
-
-**Flyt data fra den gamle Pi-installation:** kopiér `/var/lib/familyhub` fra Pi'en til datamappen på serveren
-(inkl. `keys`), sæt ejer til `1654:1654`, og kør `docker compose up -d`.
+**Gamle data:** versioner fra før `app.db` gemte data i volumen `familyhub_familyhub-data` (eller mappen i `FAMILYHUB_DATA`).
+Den monteres skrivebeskyttet på `/legacy`, og første start flytter dataene ind i `app.db` af sig selv. Hvert område flyttes
+kun én gang (tabellen `LegacyImports` i `app.db`), og den gamle volumen ændres aldrig og bliver liggende som backup.
 
 ## Nyttige kommandoer på serveren
 
@@ -198,7 +196,7 @@ web/                     Appen (ét projekt, Blazor Server)
   app_files/             Filer, appen gemmer (endnu ingen). Kommer ikke i git
   extensions/            Små hjælpefunktioner
   wwwroot/               Css, skrifttype, scripts
-Dockerfile               Imaget (byg + kør)
+web/Dockerfile           Imaget (byg + kør)
 docker-compose.yml       Serveren; indstillinger fra .env (skabelon: .env.example)
 deploy/
   publish-server.ps1     Test, send og start på serveren

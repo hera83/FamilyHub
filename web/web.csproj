@@ -41,6 +41,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- De eksterne systemers specifikationer (services/*/Documents/) er dokumentation og skal ikke med i appen eller imaget. -->
+    <Content Update="services\**\Documents\**" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="web.tests" />
   </ItemGroup>
 
