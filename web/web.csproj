@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
-  <!-- Family Hub: familiens køkkenskærm (Blazor Server). Ét projekt, se .claude/CLAUDE.md. -->
+  <!-- Family Hub: familiens køkkenskærm (Blazor Server). Ét projekt, se README.md. -->
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>

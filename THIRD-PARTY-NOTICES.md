@@ -31,3 +31,14 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## NuGet-pakker
+
+Pakkerne hentes af `dotnet restore` og ligger ikke i repositoriet. Deres licenser:
+
+| Pakke | Licens |
+|---|---|
+| Microsoft.EntityFrameworkCore.Sqlite, Microsoft.EntityFrameworkCore.Design, Microsoft.AspNetCore.DataProtection.EntityFrameworkCore | MIT |
+| Serilog.AspNetCore | Apache-2.0 |
+| Serilog.Sinks.SQLite | Apache-2.0 |
+| QuestPDF (opskrifter og indkøbslister som PDF) | QuestPDF Community License. Gratis for privatpersoner, non-profit og virksomheder med under 1 mio. USD i årlig omsætning. Andre skal købe en licens hos QuestPDF (https://www.questpdf.com/license/) |
