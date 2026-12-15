@@ -1,8 +1,6 @@
-# Normalise line endings; files used on Linux (server and Raspberry Pi) must keep LF or bash/Docker fails.
+# Normalise line endings; files used on Linux (the server) must keep LF or bash/Docker fails.
 * text=auto
 *.sh text eol=lf
-*.service text eol=lf
-*.desktop text eol=lf
 Dockerfile text eol=lf
 .dockerignore text eol=lf
 *.yml text eol=lf

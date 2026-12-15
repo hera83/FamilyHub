@@ -73,11 +73,11 @@ Alle indstillinger og deres standardværdier står med forklaring i [web/appsett
 Det skal du bruge:
 
 - **En server** med Docker og compose-plugin (`docker compose version`) og SSH-adgang. x64 eller arm64.
-- **En Raspberry Pi** med Raspberry Pi OS (64-bit, med skrivebord), touchskærm og SSH slået til. Valgfri: Family Hub
-  kan også bruges fra en almindelig browser.
+- **En skærm** med en browser, fx en Raspberry Pi med touchskærm. Family Hub kan også bruges fra en almindelig
+  browser.
 - **Din computer** med .NET 10 SDK, PowerShell og OpenSSH (følger med Windows). Herfra sendes og opdateres alt.
 
-Eksemplerne bruger `homelab.local` som serveren og `familyhub.local` som Pi'en. Ret dem til dine egne navne.
+Eksemplerne bruger `homelab.local` som serveren. Ret det til dit eget navn.
 
 ### 1. Start serveren
 
@@ -145,15 +145,11 @@ ind fra din computer gennem en SSH-tunnel:
 Browseren åbner **Kalenderindstillinger**. Tryk **Forbind Google-konto**, log ind, og tryk Enter i terminalen. Vælg
 derefter, hvilke kalendere der vises, og hvem de hører til.
 
-### 4. Gør Pi'en til køkkenskærm
+### 4. Vis Family Hub på køkkenskærmen
 
-```powershell
-.\deploy\opsaet-kiosk.ps1 -ServerUrl http://homelab.local:8080 -PiHost familyhub.local -PiUser pi
-ssh pi@familyhub.local sudo reboot
-```
-
-Pi'en installerer Chromium og starter Family Hub i fuld skærm, når den logger ind. Er serveren nede, venter den, til
-serveren svarer igen. Indstil derefter skærmen på selve skærmen under **Indstillinger → Denne skærm**.
+Åbn `http://homelab.local:8080` i skærmens browser i fuld skærm (kiosktilstand). Slå skærmslukning og styresystemets
+eget skærmtastatur fra, for Family Hub har sit eget tastatur og sin egen pauseskærm. Indstil derefter skærmen på selve
+skærmen under **Indstillinger → Denne skærm**.
 
 ### 5. Begræns adgangen
 
@@ -161,7 +157,7 @@ Family Hub har intet login, for en køkkenskærm må aldrig stå på en login-si
 ændre alt. Sørg derfor for, at kun skærmene i huset kan nå den:
 
 - Videresend aldrig port 8080 til internettet.
-- Hold gæste-wifi adskilt fra hjemmenettet, eller læg serveren og Pi'en i eget VLAN.
+- Hold gæste-wifi adskilt fra hjemmenettet, eller læg serveren og skærmene i eget VLAN.
 - Docker åbner porte uden om `ufw`, så en `ufw`-regel alene beskytter ikke porten.
 - Bruger du en reverse proxy med eget domæne, skal WebSockets være slået til, og adgangen skal begrænses dér.
 
@@ -231,8 +227,7 @@ docker-compose.yml         Serveren. Indstillinger fra .env (skabelon: .env.exam
 deploy/
   publish-server.ps1       Byg, send og start på serveren
   forbind-google.ps1       Google-login gennem en SSH-tunnel
-  opsaet-kiosk.ps1         Gør en Raspberry Pi til køkkenskærm
-  server/, kiosk/          Scripts, der køres på serveren og på Pi'en
+  server/                  Scripts, der køres på serveren
 ```
 
 ## Licens
