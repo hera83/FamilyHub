@@ -2,7 +2,7 @@
 @implements IDisposable
 @inject SchoolScheduleService School
 @inject ScheduleFeedService Feeds
-@inject IHouseholdService Household
+@inject IHouseholdManager Household
 @inject IHubClock Clock
 
 <HubPage Title="Skole" Subtitle="@Subtitle" Width="PageWidth.Full">
@@ -274,7 +274,7 @@
         StateHasChanged();
     });
 
-    private void OnHouseholdChanged(HouseholdSettings settings) => OnChanged();
+    private void OnHouseholdChanged(HouseholdDto settings) => OnChanged();
 
     public void Dispose()
     {

@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
-using web.Managers.Households;
+using web.Data.Models;
 using web.Managers.SchoolCalendars;
+using web.Repositories.Households.Dtos;
 
 namespace web.Managers.SchoolSchedules;
 
@@ -150,7 +151,7 @@ public sealed record SchoolSchedule
 
     public Guid Id { get; init; } = Guid.NewGuid();
 
-    /// <summary>The child (<see cref="FamilyMember.Id"/>) – gives the name and colour.</summary>
+    /// <summary>The child (<see cref="FamilyMemberDto.Id"/>) – gives the name and colour.</summary>
     public Guid MemberId { get; init; }
 
     /// <summary>Folkeskole, gymnasium or universitet – missing in older files, which are all folkeskole.</summary>

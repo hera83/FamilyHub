@@ -1,19 +1,19 @@
 @implements IDisposable
-@inject IHouseholdService Household
+@inject IHouseholdManager Household
 @inject IToastService Toasts
 @inject ILogger<HouseholdSection> Logger
 
 <HubSection Title="Familien" Description="Deles af alle skærme i huset.">
     <HubCard>
         <HubTextField Label="Husstandens navn" Kind="InputKind.Name" Placeholder="Fx Familien Hansen"
-                      MaxLength="HouseholdSettings.MaxNameLength" Help="Vises i hilsenen på forsiden."
+                      MaxLength="HouseholdRules.MaxNameLength" Help="Vises i hilsenen på forsiden."
                       @bind-Value="householdName" OnCommit="SaveNameAsync" />
     </HubCard>
 
     <HubCard Title="Familiemedlemmer" Subtitle="Menuerne bruger dem til at vise, hvem en aftale eller opgave hører til.">
         <HeaderActions>
             <HubButton Variant="ButtonVariant.Primary" Size="ButtonSize.Small" Icon="IconName.Plus" OnClick="OpenNew"
-                       Disabled="members.Count >= HouseholdSettings.MaxMembers">Tilføj</HubButton>
+                       Disabled="members.Count >= HouseholdRules.MaxMembers">Tilføj</HubButton>
         </HeaderActions>
         <ChildContent>
             @if (members.Count == 0)
@@ -43,7 +43,7 @@
 
 <HubDialog @bind-Open="editorOpen" Title="@(editing is null ? "Tilføj familiemedlem" : "Redigér familiemedlem")" CloseOnBackdrop="false">
     <ChildContent>
-        <HubTextField Label="Navn" Kind="InputKind.Name" MaxLength="FamilyMember.MaxNameLength" AutoFocus="editing is null"
+        <HubTextField Label="Navn" Kind="InputKind.Name" MaxLength="HouseholdRules.MaxMemberNameLength" AutoFocus="editing is null"
                       Error="@nameError" @bind-Value="draftName" OnEnter="SaveMemberAsync" />
         <MemberColorPicker @bind-Value="draftColor" />
     </ChildContent>
@@ -55,10 +55,10 @@
 
 @code {
     private string householdName = "";
-    private IReadOnlyList<FamilyMember> members = [];
+    private IReadOnlyList<FamilyMemberDto> members = [];
 
     private bool editorOpen;
-    private FamilyMember? editing;
+    private FamilyMemberDto? editing;
     private string draftName = "";
     private MemberColor draftColor;
     private string? nameError;
@@ -69,7 +69,7 @@
         Household.Changed += OnHouseholdChanged;
     }
 
-    private void Apply(HouseholdSettings settings, bool includeName)
+    private void Apply(HouseholdDto settings, bool includeName)
     {
         members = settings.Members;
         if (includeName)
@@ -79,7 +79,7 @@
     }
 
     // Another screen changed something – show it here too (but never overwrite what is being typed).
-    private void OnHouseholdChanged(HouseholdSettings settings) => _ = InvokeAsync(() =>
+    private void OnHouseholdChanged(HouseholdDto settings) => _ = InvokeAsync(() =>
     {
         Apply(settings, includeName: false);
         StateHasChanged();
@@ -98,12 +98,12 @@
     {
         editing = null;
         draftName = "";
-        draftColor = Household.Current.NextFreeColor();
+        draftColor = HouseholdRules.NextFreeColor(Household.Current);
         nameError = null;
         editorOpen = true;
     }
 
-    private void OpenEdit(FamilyMember member)
+    private void OpenEdit(FamilyMemberDto member)
     {
         editing = member;
         draftName = member.Name;
@@ -123,7 +123,7 @@
 
         var updated = editing is { } existing
             ? existing with { Name = name, Color = draftColor }
-            : new FamilyMember { Name = name, Color = draftColor };
+            : new FamilyMemberDto { Name = name, Color = draftColor };
 
         var isNew = editing is null;
         var saved = await Toasts.TryAsync(() => Household.UpdateAsync(h => h with
@@ -141,7 +141,7 @@
     }
 
     // Delete immediately, offer "Fortryd" – instead of asking "Er du sikker?".
-    private async Task RemoveAsync(FamilyMember member)
+    private async Task RemoveAsync(FamilyMemberDto member)
     {
         var index = members.ToList().FindIndex(m => m.Id == member.Id);
         await Household.UpdateAsync(h => h with { Members = [.. h.Members.Where(m => m.Id != member.Id)] });

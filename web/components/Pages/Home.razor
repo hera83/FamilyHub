@@ -1,7 +1,7 @@
 @page "/"
 @implements IDisposable
 @inject IHubClock Clock
-@inject IHouseholdService Household
+@inject IHouseholdManager Household
 
 <HubPage Title="Hjem" HideHeader="true">
     <section class="home-hero" aria-label="Dato og tid">
@@ -48,7 +48,7 @@
         Household.Changed += OnHouseholdChanged;
     }
 
-    private void OnHouseholdChanged(HouseholdSettings settings) => _ = InvokeAsync(() =>
+    private void OnHouseholdChanged(HouseholdDto settings) => _ = InvokeAsync(() =>
     {
         householdName = settings.Name;
         StateHasChanged();

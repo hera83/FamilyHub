@@ -2,7 +2,7 @@
 @implements IDisposable
 @inject SchoolScheduleService School
 @inject ScheduleFeedService Feeds
-@inject IHouseholdService Household
+@inject IHouseholdManager Household
 @inject IHubClock Clock
 
 <HubPage Title="Skoleskemaer" Subtitle="Gælder med det samme på alle skærme." BackHref="@SchoolRoutes.Path.TrimStart('/')" BackLabel="Skole" Width="PageWidth.Narrow">
@@ -56,7 +56,7 @@
 <NewScheduleDialog @bind-Open="adding" />
 
 @code {
-    private HouseholdSettings household = HouseholdSettings.Empty;
+    private HouseholdDto household = HouseholdDto.Empty;
     private IReadOnlyList<SchoolSchedule> schedules = [];
     private bool adding;
 
@@ -94,7 +94,7 @@
         StateHasChanged();
     });
 
-    private void OnHouseholdChanged(HouseholdSettings settings) => OnChanged();
+    private void OnHouseholdChanged(HouseholdDto settings) => OnChanged();
 
     public void Dispose()
     {

@@ -2,7 +2,7 @@
 @implements IDisposable
 @inject SchoolScheduleService School
 @inject ScheduleFeedService Feeds
-@inject IHouseholdService Household
+@inject IHouseholdManager Household
 @inject IHubClock Clock
 @inject IToastService Toasts
 @inject NavigationManager Navigation
@@ -208,7 +208,7 @@
     private const string EditBrush = "";
     private const string ClearBrush = "ryd";
 
-    private HouseholdSettings household = HouseholdSettings.Empty;
+    private HouseholdDto household = HouseholdDto.Empty;
     private SchoolSchedule? schedule;
     private IReadOnlyList<ChoiceOption<string>> brushOptions = [];
     private string brush = EditBrush;
@@ -366,7 +366,7 @@
         StateHasChanged();
     });
 
-    private void OnHouseholdChanged(HouseholdSettings settings) => OnChanged();
+    private void OnHouseholdChanged(HouseholdDto settings) => OnChanged();
 
     public void Dispose()
     {

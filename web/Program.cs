@@ -20,12 +20,15 @@ using web.Infrastructure.Time;
 using web.Managers.Calendars;
 using web.Managers.Glucose;
 using web.Managers.Households;
+using web.Managers.Households.Interfaces;
 using web.Managers.MealPlans;
 using web.Managers.PrintJobs;
 using web.Managers.Recipes;
 using web.Managers.SchoolCalendars;
 using web.Managers.SchoolSchedules;
 using web.Managers.ShoppingLists;
+using web.Repositories.Households;
+using web.Repositories.Households.Interfaces;
 using web.Repositories.LegacyImports;
 using web.Repositories.LegacyImports.Interfaces;
 using web.Repositories.Logs;
@@ -144,14 +147,16 @@ builder.Services.AddDbContextFactory<MealPlanDbContext>((provider, options) => o
 // Repositories
 builder.Services.AddSingleton<ILogRepository, LogRepository>();
 builder.Services.AddSingleton<ILegacyImportRepository, LegacyImportRepository>();
+builder.Services.AddSingleton<IHouseholdRepository, HouseholdRepository>();
 
 // Import of the old data from before app.db (infrastructure/LegacyData). The imports run in this order: the keys first.
 builder.Services.AddSingleton<LegacyDataFolder>();
 builder.Services.AddSingleton<ILegacyDataImport, DataProtectionKeysImport>();
+builder.Services.AddSingleton<ILegacyDataImport, HouseholdImport>();
 builder.Services.AddSingleton<LegacyDataImporter>();
 
 // Managers
-builder.Services.AddSingleton<IHouseholdService, HouseholdService>();
+builder.Services.AddSingleton<IHouseholdManager, HouseholdManager>();
 builder.Services.AddSingleton<CalendarService>();
 builder.Services.AddSingleton<SchoolScheduleService>();
 builder.Services.AddSingleton<ScheduleFeedService>();
@@ -188,13 +193,16 @@ builder.Services.AddHostedService<ScheduleFeedWorker>();
 
 var app = builder.Build();
 
-// app.db: migrations, start data and the old data, before anything uses the database or DataProtection.
+// app.db: migrations, start data, the old data and the household, before anything uses the database or DataProtection.
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<WebDbContext>();
     await dbContext.Database.MigrateAsync();
     await DataSeeder.SeedAsync(dbContext);
     await scope.ServiceProvider.GetRequiredService<LegacyDataImporter>().RunAsync();
+
+    // The household is read once here, so every screen and manager has it from the first request.
+    await scope.ServiceProvider.GetRequiredService<IHouseholdManager>().LoadAsync();
 }
 
 // The error page (/Error) in all environments. GlobalExceptionHandler logs, so the middleware must not log a second time.

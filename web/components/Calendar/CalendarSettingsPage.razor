@@ -2,7 +2,7 @@
 @implements IDisposable
 @inject CalendarService Calendar
 @inject GoogleCredentialsProvider Credentials
-@inject IHouseholdService Household
+@inject IHouseholdManager Household
 @inject IHubClock Clock
 @inject NavigationManager Navigation
 @inject IToastService Toasts
@@ -292,7 +292,7 @@
         StateHasChanged();
     });
 
-    private void OnHouseholdChanged(HouseholdSettings settings) => _ = InvokeAsync(() =>
+    private void OnHouseholdChanged(HouseholdDto settings) => _ = InvokeAsync(() =>
     {
         BuildOwnerOptions();
         StateHasChanged();

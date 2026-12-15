@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using web.Managers.Households;
+using web.Data.Models;
+using web.Repositories.Households.Dtos;
 
 namespace web.Managers.Calendars;
 
@@ -13,7 +14,7 @@ internal static class CalendarMatching
     /// The family member a calendar most likely belongs to: "Emma", "Emmas fodbold" or "heine.ramskov@gmail.com"
     /// match on the first name. Null when nobody – or more than one – matches.
     /// </summary>
-    public static FamilyMember? GuessMember(CalendarSource source, IReadOnlyList<FamilyMember> members)
+    public static FamilyMemberDto? GuessMember(CalendarSource source, IReadOnlyList<FamilyMemberDto> members)
     {
         var words = Words(source.Name).Concat(source.IsPrimary ? Words(source.Id.Split('@')[0]) : []).ToHashSet();
         var matches = members
@@ -24,7 +25,7 @@ internal static class CalendarMatching
     }
 
     /// <summary>The first colour not used by a family member or another shared calendar.</summary>
-    public static MemberColor NextSharedColor(IReadOnlyList<FamilyMember> members, IEnumerable<CalendarPreference> preferences)
+    public static MemberColor NextSharedColor(IReadOnlyList<FamilyMemberDto> members, IEnumerable<CalendarPreference> preferences)
     {
         var used = members.Select(m => m.Color)
             .Concat(preferences.Where(p => p.MemberId is null).Select(p => p.Color))

@@ -1,7 +1,7 @@
 @implements IDisposable
 @inject SchoolScheduleService School
 @inject ScheduleFeedService Feeds
-@inject IHouseholdService Household
+@inject IHouseholdManager Household
 @inject IHubClock Clock
 
 @*
@@ -83,7 +83,7 @@
         StateHasChanged();
     });
 
-    private void OnHouseholdChanged(HouseholdSettings settings) => OnChanged();
+    private void OnHouseholdChanged(HouseholdDto settings) => OnChanged();
 
     public void Dispose()
     {

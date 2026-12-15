@@ -6,7 +6,7 @@
 
 @code {
     [Parameter]
-    public FamilyMember? Member { get; set; }
+    public FamilyMemberDto? Member { get; set; }
 
     [Parameter]
     public string? Name { get; set; }
@@ -21,5 +21,5 @@
 
     private MemberColor EffectiveColor => Member?.Color ?? Color;
 
-    private string Initials => (Member ?? new FamilyMember { Name = EffectiveName }).Initials;
+    private string Initials => (Member ?? new FamilyMemberDto { Name = EffectiveName }).Initials;
 }

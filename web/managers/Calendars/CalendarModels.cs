@@ -1,4 +1,5 @@
-using web.Managers.Households;
+using web.Data.Models;
+using web.Repositories.Households.Dtos;
 
 namespace web.Managers.Calendars;
 
@@ -38,7 +39,7 @@ public sealed record CalendarPreference
 }
 
 /// <summary>A calendar as the screens show it: source + preferences + family member, resolved.</summary>
-public sealed record CalendarEntry(CalendarSource Source, CalendarPreference Preference, FamilyMember? Member)
+public sealed record CalendarEntry(CalendarSource Source, CalendarPreference Preference, FamilyMemberDto? Member)
 {
     public string Id => Source.Id;
 

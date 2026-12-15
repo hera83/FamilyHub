@@ -1,4 +1,4 @@
-using web.Managers.Households;
+using web.Data.Models;
 
 namespace web.Managers.SchoolSchedules;
 

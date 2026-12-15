@@ -13,6 +13,10 @@ public class WebDbContext(DbContextOptions<WebDbContext> options) : DbContext(op
 
     public DbSet<LegacyImport> LegacyImports => Set<LegacyImport>();
 
+    public DbSet<Household> Households => Set<Household>();
+
+    public DbSet<FamilyMember> FamilyMembers => Set<FamilyMember>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

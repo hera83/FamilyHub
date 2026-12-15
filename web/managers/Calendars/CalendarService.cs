@@ -1,10 +1,12 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
+using web.Data.Models;
 using web.Extensions;
 using web.Infrastructure.Storage;
 using web.Infrastructure.Time;
-using web.Managers.Households;
+using web.Managers.Households.Interfaces;
+using web.Repositories.Households.Dtos;
 using web.Services.Google;
 
 namespace web.Managers.Calendars;
@@ -29,7 +31,7 @@ public sealed class CalendarService : IDisposable
     private readonly GoogleCalendarApi api;
     private readonly IHubClock clock;
     private readonly TimeProvider time;
-    private readonly IHouseholdService household;
+    private readonly IHouseholdManager household;
     private readonly IDataProtector protector;
     private readonly ILogger<CalendarService> logger;
 
@@ -55,7 +57,7 @@ public sealed class CalendarService : IDisposable
         IAppDataPaths paths,
         IHubClock clock,
         TimeProvider time,
-        IHouseholdService household,
+        IHouseholdManager household,
         IDataProtectionProvider dataProtection,
         ILogger<CalendarService> logger)
     {
@@ -709,7 +711,7 @@ public sealed class CalendarService : IDisposable
         NotifyChanged();
     }
 
-    private void OnHouseholdChanged(HouseholdSettings settings) => NotifyChanged();
+    private void OnHouseholdChanged(HouseholdDto settings) => NotifyChanged();
 
     private void NotifyChanged()
     {

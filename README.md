@@ -133,17 +133,17 @@ Køkkenskærmen viser kort "Et øjeblik …" og genindlæser af sig selv, når d
 
 Family Hub gemmer sine data to steder i containeren:
 
-- **`/app/app_dbs`**: databasen `app.db` og loggen `log.db`. `app.db` indeholder også nøglerne, der krypterer den
-  gemte Google-adgang. Mistes de, skal Google-kontiene forbindes igen.
-- **`/data`**: husstand, kalender, skoleskemaer og madplan, som flyttes ind i `app.db` et område ad gangen.
+- **`/app/app_dbs`**: databasen `app.db` og loggen `log.db`. `app.db` indeholder husstanden og nøglerne, der
+  krypterer den gemte Google-adgang. Mistes nøglerne, skal Google-kontiene forbindes igen.
+- **`/data`**: kalender, skoleskemaer og madplan, som flyttes ind i `app.db` et område ad gangen.
 
 Første gang en version med `app.db` starter, flytter den de gamle data fra `/data` ind i `app.db` af sig selv.
-Nøglerne (`/data/keys`) flyttes først. `/data` læses kun og ændres aldrig af importen, og hvert område flyttes kun én
+Nøglerne (`/data/keys`) flyttes først, derefter husstanden (`/data/household.json`). `/data` læses kun og ændres aldrig af importen, og hvert område flyttes kun én
 gang (tabellen `LegacyImports` i `app.db` holder styr på det). Indstillingen `LegacyImport:DataDirectory` peger på
 den gamle mappe. Tom betyder `FamilyHub:DataDirectory` (`/data`).
 
-`/app/app_dbs` har endnu ingen volumen, så `app.db` starter forfra, når containeren genskabes. Nøglerne
-flyttes så igen fra `/data/keys`. `/data` ligger i en Docker-volumen eller i en mappe på serveren:
+`/app/app_dbs` har endnu ingen volumen, så `app.db` starter forfra, når containeren genskabes. Nøglerne og
+husstanden flyttes så igen fra `/data`, og ændringer i husstanden siden sidste flytning mistes. `/data` ligger i en Docker-volumen eller i en mappe på serveren:
 
 - **Docker-volumen** (standard): ligger under `/var/lib/docker/volumes/familyhub_familyhub-data/_data`. Backup:
 
