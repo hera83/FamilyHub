@@ -1,20 +1,11 @@
 using web.Data.Models;
 using web.Extensions;
-using web.Managers.SchoolCalendars;
+using web.Managers.SchoolCalendars.Rules;
+using web.Managers.SchoolSchedules.Dtos;
+using web.Repositories.SchoolCalendarCaches.Dtos;
+using web.Repositories.SchoolSchedules.Dtos;
 
-namespace web.Managers.SchoolSchedules;
-
-/// <summary>A lesson from the school's calendar as the details dialog shows it – with its change, if not yet marked as seen.</summary>
-public sealed record CalendarLesson(FeedEvent Lesson, FeedChange? Change)
-{
-    /// <summary>What "Skjul" and the note are saved on.</summary>
-    public LessonAdjustment Target => LessonAdjustment.ForLesson(Lesson);
-}
-
-/// <summary>A lesson in the fixed timetable on one date, as the details dialog shows it.</summary>
-/// <param name="Target">The lesson on its date – its title is the subject.</param>
-/// <param name="TimetableNote">The note set in the settings ("Lokale 64") – the same every week.</param>
-public sealed record TimetableLesson(LessonAdjustment Target, string? TimetableNote);
+namespace web.Managers.SchoolSchedules.Rules;
 
 /// <summary>
 /// What one schedule shows in one week – the fixed timetable, or this week's lessons from the school's calendar.
@@ -22,13 +13,13 @@ public sealed record TimetableLesson(LessonAdjustment Target, string? TimetableN
 /// (the fixed timetable's own rows are kept untouched for when the link is removed). The table, the tabs and the home card
 /// ask this, so they need not know the difference.
 /// Lessons the family has hidden that week are left out everywhere – also of "Fri 14:15" and the home card – and a note
-/// for the day is shown under the lesson (<see cref="SchoolSchedule.Adjustments"/>).
+/// for the day is shown under the lesson (<see cref="SchoolScheduleDto.Adjustments"/>).
 /// </summary>
 public sealed class SchoolWeek
 {
-    private readonly IReadOnlyList<FeedEvent> events;
+    private readonly IReadOnlyList<FeedEventDto> events;
 
-    private SchoolWeek(SchoolSchedule schedule, DateOnly monday, IReadOnlyList<FeedEvent> events, IReadOnlyList<FeedChange> changes, IReadOnlyList<LessonAdjustment> hidden)
+    private SchoolWeek(SchoolScheduleDto schedule, DateOnly monday, IReadOnlyList<FeedEventDto> events, IReadOnlyList<FeedChangeDto> changes, IReadOnlyList<LessonAdjustmentDto> hidden)
     {
         Schedule = schedule;
         Monday = monday;
@@ -39,12 +30,12 @@ public sealed class SchoolWeek
     }
 
     /// <summary>The lessons hidden this week, in order – for "Skjulte timer", where they can be shown again.</summary>
-    public IReadOnlyList<LessonAdjustment> Hidden { get; }
+    public IReadOnlyList<LessonAdjustmentDto> Hidden { get; }
 
     /// <summary>Changes in the calendar this week that nobody has marked as seen yet.</summary>
-    public IReadOnlyList<FeedChange> Changes { get; }
+    public IReadOnlyList<FeedChangeDto> Changes { get; }
 
-    public SchoolSchedule Schedule { get; }
+    public SchoolScheduleDto Schedule { get; }
 
     public DateOnly Monday { get; }
 
@@ -54,8 +45,8 @@ public sealed class SchoolWeek
     public bool IsLive => Schedule.UsesFeed;
 
     /// <param name="feedEvents">The schedule's calendar (all weeks) – ignored when the schedule has no link.</param>
-    /// <param name="changes">Changes not yet marked as seen (<see cref="ScheduleFeedService.ChangesFor"/>).</param>
-    public static SchoolWeek For(SchoolSchedule schedule, DateOnly monday, IReadOnlyList<FeedEvent>? feedEvents = null, IReadOnlyList<FeedChange>? changes = null)
+    /// <param name="changes">Changes not yet marked as seen (<c>ISchoolCalendarManager.ChangesFor</c>).</param>
+    public static SchoolWeek For(SchoolScheduleDto schedule, DateOnly monday, IReadOnlyList<FeedEventDto>? feedEvents = null, IReadOnlyList<FeedChangeDto>? changes = null)
     {
         var sunday = monday.AddDays(6);
         if (!schedule.UsesFeed || feedEvents is null)
@@ -88,13 +79,13 @@ public sealed class SchoolWeek
             Ordered(hidden.Where(a => a.Date >= monday && a.Date <= sunday)));
     }
 
-    private static IReadOnlyList<LessonAdjustment> Ordered(IEnumerable<LessonAdjustment> adjustments) =>
+    private static IReadOnlyList<LessonAdjustmentDto> Ordered(IEnumerable<LessonAdjustmentDto> adjustments) =>
         [.. adjustments.OrderBy(a => a.Date).ThenBy(a => a.Start)];
 
     public DateOnly DateOf(DayOfWeek day) => Monday.AddDays(((int)day + 6) % 7);
 
     /// <summary>What the cell shows: the subject (or the first lesson from the calendar, with its place and own time).</summary>
-    public LessonView LessonAt(DayOfWeek day, SchoolPeriod period)
+    public LessonView LessonAt(DayOfWeek day, SchoolPeriodDto period)
     {
         if (!IsLive)
         {
@@ -124,7 +115,7 @@ public sealed class SchoolWeek
     }
 
     /// <summary>A lesson in the fixed timetable, for the details dialog – null for a break, an empty cell or with a calendar.</summary>
-    public TimetableLesson? TimetableLessonAt(DayOfWeek day, SchoolPeriod period)
+    public TimetableLesson? TimetableLessonAt(DayOfWeek day, SchoolPeriodDto period)
     {
         if (IsLive || period.IsBreak || LessonAt(day, period) is not { IsEmpty: false } lesson)
         {
@@ -132,17 +123,17 @@ public sealed class SchoolWeek
         }
 
         var title = lesson.Subject?.Name ?? (lesson.Alternates ? "Fri denne uge" : ScheduleRules.PeriodTitle(Schedule, period));
-        return new TimetableLesson(LessonAdjustment.ForPeriod(DateOf(day), period, title), Schedule.CellAt(day, period.Id)?.Note);
+        return new TimetableLesson(LessonAdjustmentDto.ForPeriod(DateOf(day), period, title), Schedule.CellAt(day, period.Id)?.Note);
     }
 
     /// <summary>The family's note for a calendar lesson that day – null when there is none.</summary>
-    public string? NoteOf(FeedEvent lesson) => Schedule.FindAdjustment(LessonAdjustment.ForLesson(lesson))?.Note;
+    public string? NoteOf(FeedEventDto lesson) => Schedule.FindAdjustment(LessonAdjustmentDto.ForLesson(lesson))?.Note;
 
-    private LessonAdjustment? AdjustmentAt(DayOfWeek day, SchoolPeriod period) =>
-        Schedule.Adjustments.Count == 0 ? null : Schedule.FindAdjustment(LessonAdjustment.ForPeriod(DateOf(day), period, ""));
+    private LessonAdjustmentDto? AdjustmentAt(DayOfWeek day, SchoolPeriodDto period) =>
+        Schedule.Adjustments.Count == 0 ? null : Schedule.FindAdjustment(LessonAdjustmentDto.ForPeriod(DateOf(day), period, ""));
 
     /// <summary>The fixed timetable's lessons with a subject that day, without the hidden ones.</summary>
-    private IEnumerable<SchoolPeriod> TimetableLessons(DayOfWeek day) => ScheduleRules.IsSchoolDay(day)
+    private IEnumerable<SchoolPeriodDto> TimetableLessons(DayOfWeek day) => ScheduleRules.IsSchoolDay(day)
         ? Schedule.Periods.Where(p => !p.IsBreak && Schedule.CellAt(day, p.Id)?.SubjectInWeek(IsoWeek) is not null && AdjustmentAt(day, p)?.Hidden != true)
         : [];
 
@@ -155,7 +146,7 @@ public sealed class SchoolWeek
     };
 
     /// <summary>Every calendar lesson in the cell, for the details dialog – or the cancelled one still shown there.</summary>
-    public IReadOnlyList<CalendarLesson> CalendarLessonsAt(DayOfWeek day, SchoolPeriod period)
+    public IReadOnlyList<CalendarLesson> CalendarLessonsAt(DayOfWeek day, SchoolPeriodDto period)
     {
         if (!IsLive || period.IsBreak)
         {
@@ -175,13 +166,13 @@ public sealed class SchoolWeek
     }
 
     /// <summary>One calendar lesson with its change – also for the lessons under the table.</summary>
-    public CalendarLesson Details(FeedEvent lesson) => new(lesson, ChangeOf(lesson));
+    public CalendarLesson Details(FeedEventDto lesson) => new(lesson, ChangeOf(lesson));
 
-    private FeedChange? ChangeOf(FeedEvent lesson) =>
+    private FeedChangeDto? ChangeOf(FeedEventDto lesson) =>
         Changes.FirstOrDefault(c => c.After is { } after && FeedChanges.KeyOf(after) == FeedChanges.KeyOf(lesson) && after.Start == lesson.Start);
 
     /// <summary>The lesson's own time when it differs from the row ("10:15–12:00").</summary>
-    private static string? OwnTime(FeedEvent lesson, SchoolPeriod period) =>
+    private static string? OwnTime(FeedEventDto lesson, SchoolPeriodDto period) =>
         TimeOnly.FromDateTime(lesson.Start) != period.Start || TimeOnly.FromDateTime(lesson.End) != period.End
             ? DanishFormatHelper.TimeRange(TimeOnly.FromDateTime(lesson.Start), TimeOnly.FromDateTime(lesson.End))
             : null;
@@ -224,7 +215,7 @@ public sealed class SchoolWeek
     }
 
     /// <summary>Lessons from the calendar on a school day that fit in none of the rows – listed under the table.</summary>
-    public IReadOnlyList<FeedEvent> Outside => IsLive
+    public IReadOnlyList<FeedEventDto> Outside => IsLive
         ? [.. events.Where(e => ScheduleRules.IsSchoolDay(e.Start.DayOfWeek)
                                 && !Schedule.Periods.Any(p => !p.IsBreak && Overlaps(e, DateOnly.FromDateTime(e.Start), p)))]
         : [];
@@ -232,13 +223,13 @@ public sealed class SchoolWeek
     /// <summary>Lessons that week – "8 moduler om ugen".</summary>
     public int LessonCount => IsLive
         ? events.Count(e => ScheduleRules.IsSchoolDay(e.Start.DayOfWeek))
-        : SchoolSchedule.SchoolDays.Sum(day => TimetableLessons(day).Count());
+        : SchoolScheduleDto.SchoolDays.Sum(day => TimetableLessons(day).Count());
 
     /// <summary>
     /// A calendar title gets the colour of a subject with the same name ("Statistik – forelæsning 3" → Statistik).
     /// Otherwise a colour of its own, the same every week: the part before " - ", "(" or ":" decides it.
     /// </summary>
-    internal SchoolSubject SubjectFor(string title)
+    internal SchoolSubjectDto SubjectFor(string title)
     {
         if (Schedule.Subjects.FirstOrDefault(s => title.StartsWith(s.Name, StringComparison.OrdinalIgnoreCase)) is { } known)
         {
@@ -247,7 +238,7 @@ public sealed class SchoolWeek
 
         var key = CourseKey(title);
         var palette = Enum.GetValues<MemberColor>();
-        return new SchoolSubject { Name = title, Color = palette[(int)(StableHash(key) % (uint)palette.Length)] };
+        return new SchoolSubjectDto { Name = title, Color = palette[(int)(StableHash(key) % (uint)palette.Length)] };
     }
 
     internal static string CourseKey(string title)
@@ -277,9 +268,9 @@ public sealed class SchoolWeek
         return hash;
     }
 
-    private List<FeedEvent> EventsIn(DateOnly date, SchoolPeriod period) => [.. events.Where(e => Overlaps(e, date, period))];
+    private List<FeedEventDto> EventsIn(DateOnly date, SchoolPeriodDto period) => [.. events.Where(e => Overlaps(e, date, period))];
 
-    private static bool Overlaps(FeedEvent e, DateOnly date, SchoolPeriod period)
+    private static bool Overlaps(FeedEventDto e, DateOnly date, SchoolPeriodDto period)
     {
         var rowStart = date.ToDateTime(period.Start);
         var rowEnd = date.ToDateTime(period.End);

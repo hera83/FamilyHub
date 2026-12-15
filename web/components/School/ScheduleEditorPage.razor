@@ -1,7 +1,7 @@
 @attribute [Microsoft.AspNetCore.Components.Route(SchoolRoutes.EditorRoute)]
 @implements IDisposable
-@inject SchoolScheduleService School
-@inject ScheduleFeedService Feeds
+@inject ISchoolScheduleManager School
+@inject ISchoolCalendarManager Feeds
 @inject IHouseholdManager Household
 @inject IHubClock Clock
 @inject IToastService Toasts
@@ -50,18 +50,18 @@
                                 else
                                 {
                                     var status = Feeds.StatusOf(schedule.Id);
-                                    @if (status.Problem == FeedProblem.Rejected)
+                                    @if (status.Problem == SchoolCalendarProblem.Rejected)
                                     {
                                         <InfoBox Tone="HubTone.Danger" Title="Linket virker ikke længere">Hent et nyt link fra skolens kalender, og vælg »Skift link«.</InfoBox>
                                     }
-                                    else if (status.Problem != FeedProblem.None)
+                                    else if (status.Problem != SchoolCalendarProblem.None)
                                     {
                                         <InfoBox Tone="HubTone.Warning" Icon="IconName.WifiOff" Title="Kalenderen kunne ikke hentes">Family Hub prøver igen af sig selv om lidt.</InfoBox>
                                     }
                                     <div class="se-feed">
                                         <span class="se-feed__icon"><Icon Name="IconName.Link" /></span>
                                         <div>
-                                            <p class="se-feed__host">Henter fra @ScheduleFeedService.HostOf(schedule.FeedUrl!)</p>
+                                            <p class="se-feed__host">Henter fra @SchoolCalendarLinks.HostOf(schedule.FeedUrl!)</p>
                                             <p class="hub-muted hub-small">@FeedStatusText(status)</p>
                                             <p class="hub-muted hub-small">Timer og tider følger kalenderen og kan ikke rettes her. Fjern linket for at bruge det faste skema.</p>
                                         </div>
@@ -149,7 +149,7 @@
 
                         <HubSection Title="Fag" Description="Farven bruges i skemaet.">
                             <Actions>
-                                <HubButton Size="ButtonSize.Small" Icon="IconName.Plus" OnClick="() => OpenSubject(null)" Disabled="schedule.Subjects.Count >= SchoolSchedule.MaxSubjects">Tilføj fag</HubButton>
+                                <HubButton Size="ButtonSize.Small" Icon="IconName.Plus" OnClick="() => OpenSubject(null)" Disabled="schedule.Subjects.Count >= SchoolScheduleDto.MaxSubjects">Tilføj fag</HubButton>
                             </Actions>
                             <ChildContent>
                                 <HubCard>
@@ -209,7 +209,7 @@
     private const string ClearBrush = "ryd";
 
     private HouseholdDto household = HouseholdDto.Empty;
-    private SchoolSchedule? schedule;
+    private SchoolScheduleDto? schedule;
     private IReadOnlyList<ChoiceOption<string>> brushOptions = [];
     private string brush = EditBrush;
     private int week;
@@ -219,14 +219,14 @@
     private bool cellOpen;
     private TimetableCell? editingCell;
     private bool periodOpen;
-    private SchoolPeriod? editingPeriod;
+    private SchoolPeriodDto? editingPeriod;
     private bool subjectOpen;
-    private SchoolSubject? editingSubject;
+    private SchoolSubjectDto? editingSubject;
 
     [Parameter]
     public Guid Id { get; set; }
 
-    private bool CanAddPeriod => schedule is { } s && s.Periods.Count < SchoolSchedule.MaxPeriods;
+    private bool CanAddPeriod => schedule is { } s && s.Periods.Count < SchoolScheduleDto.MaxPeriods;
 
     protected override void OnInitialized()
     {
@@ -260,7 +260,7 @@
     }
 
     /// <summary>"4 timer om ugen", "2 moduler om ugen" – or "Ikke i skemaet denne uge".</summary>
-    private string SubjectSummary(SchoolSubject subject)
+    private string SubjectSummary(SchoolSubjectDto subject)
     {
         var count = ScheduleRules.LessonsOf(schedule!, subject.Id, week);
         return count == 0 ? "Ikke i skemaet denne uge" : $"{schedule!.Level.LessonCount(count)} om ugen";
@@ -281,10 +281,10 @@
         {
             if (subjectId is not { } id)
             {
-                return s.WithCell(new ScheduleCell { Day = cell.Day, PeriodId = cell.Period.Id });
+                return s.WithCell(new ScheduleCellDto { Day = cell.Day, PeriodId = cell.Period.Id });
             }
 
-            var existing = s.CellAt(cell.Day, cell.Period.Id) ?? new ScheduleCell { Day = cell.Day, PeriodId = cell.Period.Id };
+            var existing = s.CellAt(cell.Day, cell.Period.Id) ?? new ScheduleCellDto { Day = cell.Day, PeriodId = cell.Period.Id };
             return s.WithCell(existing with { SubjectId = id, AlternatesWeekly = false, EvenWeekSubjectId = null });
         }), "Timen blev ikke gemt", Logger);
     }
@@ -310,13 +310,13 @@
         Toasts.Undoable("Kalender-linket er fjernet", () => School.UpdateAsync(Id, _ => before));
     }
 
-    private void OpenPeriod(SchoolPeriod? period)
+    private void OpenPeriod(SchoolPeriodDto? period)
     {
         editingPeriod = period;
         periodOpen = true;
     }
 
-    private void OpenSubject(SchoolSubject? subject)
+    private void OpenSubject(SchoolSubjectDto? subject)
     {
         editingSubject = subject;
         subjectOpen = true;
@@ -324,7 +324,7 @@
 
     private Task AddLessonAsync() => School.UpdateAsync(Id, s => s with { Periods = PeriodPlanner.AddLesson(s.Periods) });
 
-    private async Task RemovePeriodAsync(SchoolPeriod period)
+    private async Task RemovePeriodAsync(SchoolPeriodDto period)
     {
         var before = schedule!;
         var title = ScheduleRules.PeriodTitle(before, period);
@@ -332,7 +332,7 @@
         Toasts.Undoable($"{title} er fjernet", () => School.UpdateAsync(Id, _ => before));
     }
 
-    private async Task RemoveSubjectAsync(SchoolSubject subject)
+    private async Task RemoveSubjectAsync(SchoolSubjectDto subject)
     {
         var before = schedule!;
         await School.UpdateAsync(Id, s => s with { Subjects = [.. s.Subjects.Where(x => x.Id != subject.Id)] });

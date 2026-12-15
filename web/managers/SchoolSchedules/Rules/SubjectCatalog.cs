@@ -1,6 +1,7 @@
 using web.Data.Models;
+using web.Repositories.SchoolSchedules.Dtos;
 
-namespace web.Managers.SchoolSchedules;
+namespace web.Managers.SchoolSchedules.Rules;
 
 /// <summary>
 /// The subjects a new schedule starts with: the folkeskole's subjects for the grade, or the gymnasium's common subjects –
@@ -59,7 +60,7 @@ public static class SubjectCatalog
     ];
 
     /// <summary>The usual subjects for the kind of school and the grade, each with its colour.</summary>
-    public static IReadOnlyList<SchoolSubject> For(SchoolLevel level, int grade)
+    public static IReadOnlyList<SchoolSubjectDto> For(SchoolLevel level, int grade)
     {
         Preset[] presets = level switch
         {
@@ -68,17 +69,17 @@ public static class SubjectCatalog
             _ => [],
         };
 
-        var subjects = new List<SchoolSubject>();
+        var subjects = new List<SchoolSubjectDto>();
         foreach (var preset in presets.Where(p => grade >= p.FromGrade && grade <= p.ToGrade))
         {
-            subjects.Add(new SchoolSubject { Name = preset.Name, Color = preset.Color ?? NextColor(subjects) });
+            subjects.Add(new SchoolSubjectDto { Name = preset.Name, Color = preset.Color ?? NextColor(subjects) });
         }
 
         return subjects;
     }
 
     /// <summary>The colour used least in the schedule – a sensible default for a new subject.</summary>
-    public static MemberColor NextColor(IEnumerable<SchoolSubject> existing)
+    public static MemberColor NextColor(IEnumerable<SchoolSubjectDto> existing)
     {
         var counts = existing.GroupBy(s => s.Color).ToDictionary(g => g.Key, g => g.Count());
         return Enum.GetValues<MemberColor>().MinBy(c => counts.GetValueOrDefault(c));

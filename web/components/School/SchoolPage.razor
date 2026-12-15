@@ -1,7 +1,7 @@
 @attribute [Microsoft.AspNetCore.Components.Route(SchoolRoutes.Path)]
 @implements IDisposable
-@inject SchoolScheduleService School
-@inject ScheduleFeedService Feeds
+@inject ISchoolScheduleManager School
+@inject ISchoolCalendarManager Feeds
 @inject IHouseholdManager Household
 @inject IHubClock Clock
 
@@ -100,7 +100,7 @@
     /// <summary>A calendar may fail now and then – only say so when the lessons shown are more than a few hours old.</summary>
     private static readonly TimeSpan StaleAfter = TimeSpan.FromHours(3);
 
-    private IReadOnlyList<SchoolSchedule> schedules = [];
+    private IReadOnlyList<SchoolScheduleDto> schedules = [];
     private IReadOnlyList<ChildTabs.Tab> tabs = [];
     private SchoolWeek? selected;
     private Guid? selectedId;
@@ -154,7 +154,7 @@
 
             var status = Feeds.StatusOf(week.Schedule.Id);
             var now = Clock.Now;
-            if (status.Problem == FeedProblem.None || (status.LastSuccess is { } last && now - last < StaleAfter))
+            if (status.Problem == SchoolCalendarProblem.None || (status.LastSuccess is { } last && now - last < StaleAfter))
             {
                 return null;
             }
@@ -162,7 +162,7 @@
             var shown = status.LastSuccess is { } success
                 ? $"Viser timerne fra {DanishFormatHelper.RelativeDay(DateOnly.FromDateTime(success.DateTime), Clock.Today).ToLower(DanishFormatHelper.Culture)} kl. {DanishFormatHelper.Time(TimeOnly.FromDateTime(success.DateTime))}. "
                 : "";
-            return status.Problem == FeedProblem.Rejected
+            return status.Problem == SchoolCalendarProblem.Rejected
                 ? ("Kalender-linket virker ikke længere", $"{shown}Hent et nyt link fra skolens kalender, og indsæt det under indstillingerne.")
                 : ("Skemaet kunne ikke opdateres", $"{shown}Family Hub prøver igen af sig selv.");
         }

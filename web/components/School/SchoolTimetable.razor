@@ -8,7 +8,7 @@
 <table class="st-table @(Editable ? "st-table--editable" : null)">
     <colgroup>
         <col class="st-table__time-col" />
-        @foreach (var day in SchoolSchedule.SchoolDays)
+        @foreach (var day in SchoolScheduleDto.SchoolDays)
         {
             <col />
         }
@@ -16,7 +16,7 @@
     <thead>
         <tr>
             <th scope="col" class="st-corner"><span class="visually-hidden">Tid</span></th>
-            @foreach (var day in SchoolSchedule.SchoolDays)
+            @foreach (var day in SchoolScheduleDto.SchoolDays)
             {
                 <th scope="col" class="st-day @(day == Today ? "st-day--today" : null)">
                     <span class="st-day__name">@ScheduleRules.DayName(day)</span>
@@ -33,7 +33,7 @@
             {
                 <tr class="st-break @(isNow ? "st-break--now" : null)">
                     <th scope="row" class="st-time"><span class="st-time__range hub-numeric">@ScheduleRules.TimeText(period)</span></th>
-                    <td colspan="@SchoolSchedule.SchoolDays.Count" class="st-break__band"><span class="st-break__label">@period.Label</span></td>
+                    <td colspan="@SchoolScheduleDto.SchoolDays.Count" class="st-break__band"><span class="st-break__label">@period.Label</span></td>
                 </tr>
             }
             else
@@ -43,7 +43,7 @@
                         <span class="st-time__range hub-numeric">@ScheduleRules.TimeText(period)</span>
                         <span class="st-time__number">@ScheduleRules.PeriodTitle(Schedule, period)</span>
                     </th>
-                    @foreach (var day in SchoolSchedule.SchoolDays)
+                    @foreach (var day in SchoolScheduleDto.SchoolDays)
                     {
                         var lesson = View.LessonAt(day, period);
                         var cellNow = isNow && day == Today;
@@ -75,7 +75,7 @@
 </table>
 
 @code {
-    private SchoolPeriod? current;
+    private SchoolPeriodDto? current;
 
     /// <summary>The schedule in the week shown – decides odd/even subjects, calendar lessons and "Fri 14:15".</summary>
     [Parameter, EditorRequired]
@@ -97,7 +97,7 @@
     [Parameter]
     public EventCallback<TimetableCell> OnLessonClick { get; set; }
 
-    private SchoolSchedule Schedule => View.Schedule;
+    private SchoolScheduleDto Schedule => View.Schedule;
 
     private bool Editable => OnCellClick.HasDelegate && !View.IsLive;
 
@@ -106,7 +106,7 @@
     protected override void OnParametersSet() =>
         current = Today is not null && Now is { } now ? ScheduleRules.CurrentPeriod(Schedule, now) : null;
 
-    private string CellLabel(DayOfWeek day, SchoolPeriod period, LessonView lesson) =>
+    private string CellLabel(DayOfWeek day, SchoolPeriodDto period, LessonView lesson) =>
         $"{ScheduleRules.DayName(day)}, {ScheduleRules.PeriodTitle(Schedule, period)}: {lesson.Subject?.Name ?? "ingen time"}";
 
     private RenderFragment Lesson(LessonView lesson) => __builder =>

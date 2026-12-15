@@ -1,10 +1,8 @@
 using System.Text.RegularExpressions;
 using web.Extensions;
+using web.Managers.SchoolCalendars.Dtos;
 
-namespace web.Services.SchoolCalendar;
-
-/// <summary>One part of a lesson's description: "Underviser" with the names – or, without a label, what the lesson is about.</summary>
-public sealed record DetailSection(string? Label, IReadOnlyList<string> Lines);
+namespace web.Managers.SchoolCalendars.Rules;
 
 /// <summary>
 /// Makes a calendar description readable on the kitchen screen – a pure function with tests. Moodle writes blocks with an

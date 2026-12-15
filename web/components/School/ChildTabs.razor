@@ -25,7 +25,7 @@
 
 @code {
     /// <summary>A tab: the schedule, the child's name and colour, an optional hint ("Fri 14:15") – and whether it changed.</summary>
-    public sealed record Tab(SchoolSchedule Schedule, string Name, MemberColor Color, string? Hint, bool Changed = false);
+    public sealed record Tab(SchoolScheduleDto Schedule, string Name, MemberColor Color, string? Hint, bool Changed = false);
 
     [Parameter, EditorRequired]
     public IReadOnlyList<Tab> Tabs { get; set; } = [];

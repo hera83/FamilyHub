@@ -1,17 +1,7 @@
-namespace web.Managers.SchoolSchedules;
+using web.Data.Models;
+using web.Repositories.SchoolSchedules.Dtos;
 
-/// <summary>The kind of school – decides the grade steps, the class name and what a row is called.</summary>
-public enum SchoolLevel
-{
-    /// <summary>Folkeskole: 0.–10. klasse, "6.a", lessons ("1. time"). The default, also for older files.</summary>
-    PrimarySchool,
-
-    /// <summary>Gymnasium: 1.g–3.g, "2.g" or "2.b", modules ("1. modul").</summary>
-    Gymnasium,
-
-    /// <summary>Universitet: 1.–12. semester, modules – the courses are added by hand.</summary>
-    University,
-}
+namespace web.Managers.SchoolSchedules.Rules;
 
 /// <summary>Everything that differs between folkeskole, gymnasium and universitet – in one place.</summary>
 public static class SchoolLevels
@@ -81,4 +71,13 @@ public static class SchoolLevels
         level == SchoolLevel.PrimarySchool
             ? $"{count} {(count == 1 ? "time" : "timer")}"
             : $"{count} {(count == 1 ? "modul" : "moduler")}";
+
+    extension(SchoolScheduleDto schedule)
+    {
+        /// <summary>True when the lessons come from the schedule's calendar link (gymnasium and university only).</summary>
+        public bool UsesFeed => schedule.Level.SupportsFeed() && schedule.FeedUrl is not null;
+
+        /// <summary>"6.a", "3. klasse", "2.g" or "3. semester".</summary>
+        public string ClassName => schedule.Level.ClassName(schedule.Grade, schedule.ClassLetter);
+    }
 }

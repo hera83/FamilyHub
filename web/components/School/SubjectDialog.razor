@@ -2,13 +2,13 @@
     A subject: the name is typed (it is free text), the colour is picked. Opened with "Tilføj fag" the field gets focus –
     the user started that flow themselves.
 *@
-@inject SchoolScheduleService School
+@inject ISchoolScheduleManager School
 @inject IToastService Toasts
 @inject ILogger<SubjectDialog> Logger
 
 <HubDialog Open="Open" OpenChanged="OpenChanged" Title="@(Subject is null ? "Tilføj fag" : "Redigér fag")" CloseOnBackdrop="false">
     <ChildContent>
-        <HubTextField Label="Fag" Kind="InputKind.Text" Placeholder="Fx Morgensang" AutoFocus="@(Subject is null)" MaxLength="SchoolSubject.MaxNameLength"
+        <HubTextField Label="Fag" Kind="InputKind.Text" Placeholder="Fx Morgensang" AutoFocus="@(Subject is null)" MaxLength="SchoolSubjectDto.MaxNameLength"
                       Error="@nameError" @bind-Value="name" OnEnter="EnterAsync" EnterLabel="@(Subject is null ? "Tilføj" : null)" />
         <MemberColorPicker @bind-Value="color" />
     </ChildContent>
@@ -32,11 +32,11 @@
     public EventCallback<bool> OpenChanged { get; set; }
 
     [Parameter, EditorRequired]
-    public SchoolSchedule Schedule { get; set; } = default!;
+    public SchoolScheduleDto Schedule { get; set; } = default!;
 
     /// <summary>The subject to change – null to add one.</summary>
     [Parameter]
-    public SchoolSubject? Subject { get; set; }
+    public SchoolSubjectDto? Subject { get; set; }
 
     protected override void OnParametersSet()
     {
@@ -78,7 +78,7 @@
         }
         else
         {
-            await School.UpdateAsync(Schedule.Id, s => s with { Subjects = [.. s.Subjects, new SchoolSubject { Name = clean, Color = color }] });
+            await School.UpdateAsync(Schedule.Id, s => s with { Subjects = [.. s.Subjects, new SchoolSubjectDto { Name = clean, Color = color }] });
         }
 
         await OpenChanged.InvokeAsync(false);

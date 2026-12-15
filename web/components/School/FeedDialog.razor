@@ -3,15 +3,15 @@
     a phone. It is fetched at once: a link that doesn't work gets a calm message under the field, and nothing is saved.
     From then on lessons and times follow the calendar; the fixed timetable is kept untouched for when the link is removed.
 *@
-@inject SchoolScheduleService School
-@inject ScheduleFeedService Feeds
+@inject ISchoolScheduleManager School
+@inject ISchoolCalendarManager Feeds
 @inject IToastService Toasts
 @inject ILogger<FeedDialog> Logger
 
 <HubDialog Open="Open" OpenChanged="OpenChanged" Title="Hent skemaet fra et link" Size="DialogSize.Large" CloseOnBackdrop="false">
     <ChildContent>
         <HubTextField Label="Kalender-link (iCal)" Kind="InputKind.Url" Placeholder="https://… eller webcal://…" AutoFocus="true"
-                      MaxLength="MaxLinkLength" Error="@error" @bind-Value="url" OnEnter="EnterAsync" EnterLabel="Hent" />
+                      MaxLength="SchoolScheduleDto.MaxFeedUrlLength" Error="@error" @bind-Value="url" OnEnter="EnterAsync" EnterLabel="Hent" />
 
         <InfoBox Tone="HubTone.Neutral" Icon="IconName.Info" Title="Sådan finder du linket i Moodle">
             Åbn Kalender → Eksportér kalender. Vælg »Alle begivenheder« og »Seneste og næste 60 dage«, og tryk »Hent kalender-URL«.
@@ -32,8 +32,6 @@
 </HubDialog>
 
 @code {
-    private const int MaxLinkLength = 2000;
-
     private bool wasOpen;
     private string url = "";
     private string? error;
@@ -45,7 +43,7 @@
     public EventCallback<bool> OpenChanged { get; set; }
 
     [Parameter, EditorRequired]
-    public SchoolSchedule Schedule { get; set; } = default!;
+    public SchoolScheduleDto Schedule { get; set; } = default!;
 
     protected override void OnParametersSet()
     {
@@ -69,12 +67,12 @@
             return;
         }
 
-        IReadOnlyList<FeedEvent> events;
+        IReadOnlyList<FeedEventDto> events;
         try
         {
             events = await Feeds.FetchAsync(url);
         }
-        catch (FeedException ex)
+        catch (SchoolCalendarException ex)
         {
             error = ex.Message;
             return;

@@ -4,7 +4,7 @@
     Both kinds get a note for that day only and "Skjul" (e.g. a cancelled lesson) – the same in both, so the page works
     alike with and without a link. A calendar cell with several lessons ("+1 mere") shows them all, each with its own.
 *@
-@inject SchoolScheduleService School
+@inject ISchoolScheduleManager School
 @inject IToastService Toasts
 @inject IHubClock Clock
 @inject ILogger<LessonDialog> Logger
@@ -67,7 +67,7 @@
                         </div>
                     }
 
-                    <HubTextField Label="Note" Kind="InputKind.Text" Placeholder="Fx Husk madpakke" MaxLength="LessonAdjustment.MaxNoteLength"
+                    <HubTextField Label="Note" Kind="InputKind.Text" Placeholder="Fx Husk madpakke" MaxLength="LessonAdjustmentDto.MaxNoteLength"
                                   Help="@($"Vises under timen – kun {DayText(entry.Target)}.")" @bind-Value="notes[index]" OnEnter="EnterAsync" />
 
                     @if (entries.Count > 1)
@@ -98,7 +98,7 @@
 
 @code {
     /// <summary>One lesson in the dialog – from the calendar or the fixed timetable.</summary>
-    private sealed record Entry(LessonAdjustment Target, CalendarLesson? Calendar, string? TimetableNote);
+    private sealed record Entry(LessonAdjustmentDto Target, CalendarLesson? Calendar, string? TimetableNote);
 
     private IReadOnlyList<Entry> entries = [];
     private string[] notes = [];
@@ -152,11 +152,11 @@
     }
 
     /// <summary>"Tirsdag 13. oktober · 08:15–09:00".</summary>
-    private static string When(LessonAdjustment lesson) =>
+    private static string When(LessonAdjustmentDto lesson) =>
         $"{DanishFormatHelper.LongDate(lesson.Date)} · {DanishFormatHelper.TimeRange(lesson.Start, lesson.End)}";
 
     /// <summary>"tirsdag 13. oktober".</summary>
-    private static string DayText(LessonAdjustment lesson) => DanishFormatHelper.LongDate(lesson.Date).ToLower(DanishFormatHelper.Culture);
+    private static string DayText(LessonAdjustmentDto lesson) => DanishFormatHelper.LongDate(lesson.Date).ToLower(DanishFormatHelper.Culture);
 
     private static string? Clean(string? note) => string.IsNullOrWhiteSpace(note) ? null : note.Trim();
 

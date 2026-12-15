@@ -2,7 +2,7 @@
     The lessons hidden in the week shown, for the selected child – each with "Vis igen". Opened with the eye next to the
     gear; the page only offers it in a week with something hidden, and closes it when the last one is shown again.
 *@
-@inject SchoolScheduleService School
+@inject ISchoolScheduleManager School
 @inject IHubClock Clock
 
 <HubDialog Open="Open" OpenChanged="OpenChanged" Title="@Title" Size="DialogSize.Medium">
@@ -39,10 +39,10 @@
     private string Title => $"Skjulte {(Week.Schedule.Level == SchoolLevel.PrimarySchool ? "timer" : "moduler")} i uge {Week.IsoWeek}";
 
     /// <summary>"Tirsdag · 08:15–09:00" – the week is in the title.</summary>
-    private static string When(LessonAdjustment lesson) =>
+    private static string When(LessonAdjustmentDto lesson) =>
         $"{ScheduleRules.DayName(lesson.Date.DayOfWeek)} · {DanishFormatHelper.TimeRange(lesson.Start, lesson.End)}";
 
     // The lesson is back in the timetable (and leaves this list) – visible, so no message.
-    private Task ShowAsync(LessonAdjustment lesson) =>
+    private Task ShowAsync(LessonAdjustmentDto lesson) =>
         School.UpdateAsync(Week.Schedule.Id, s => s.WithAdjustment(lesson, a => a with { Hidden = false }, ScheduleRules.MondayOf(Clock.Today)));
 }

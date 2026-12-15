@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics;
 using web.Services.Google;
+using web.Services.SchoolCalendar;
 
 namespace web.Infrastructure.ErrorHandling;
 
@@ -15,6 +16,7 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
         {
             // One line per service with its own exception (services.md rule 14).
             GoogleException ex => (int)ex.StatusCode,
+            SchoolCalendarException ex => (int)ex.StatusCode,
             _ => StatusCodes.Status500InternalServerError
         };
 

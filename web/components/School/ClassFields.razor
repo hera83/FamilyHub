@@ -21,7 +21,7 @@
         [.. SchoolLevels.All.Select(l => new ChoiceOption<SchoolLevel>(l, l.Label()))];
 
     private static readonly IReadOnlyList<ChoiceOption<string>> LetterOptions =
-        [new("", "Ingen"), .. SchoolSchedule.ClassLetters.Select(l => new ChoiceOption<string>(l, l.ToLowerInvariant()))];
+        [new("", "Ingen"), .. SchoolScheduleDto.ClassLetters.Select(l => new ChoiceOption<string>(l, l.ToLowerInvariant()))];
 
     [Parameter]
     public SchoolLevel Level { get; set; }

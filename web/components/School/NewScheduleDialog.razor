@@ -3,7 +3,7 @@
     from the kind of school and grade, and the times can be copied from a sibling at the same kind of school (same bells).
     Opens the new schedule afterwards.
 *@
-@inject SchoolScheduleService School
+@inject ISchoolScheduleManager School
 @inject IHouseholdManager Household
 @inject NavigationManager Navigation
 
@@ -30,7 +30,7 @@
     private int grade = 1;
     private string? letter;
     private Guid timesFrom;
-    private IReadOnlyList<SchoolSchedule> schedules = [];
+    private IReadOnlyList<SchoolScheduleDto> schedules = [];
     private IReadOnlyList<ChoiceOption<Guid>> memberOptions = [];
     private IReadOnlyList<ChoiceOption<Guid>> timeOptions = [];
 
@@ -75,7 +75,7 @@
     private async Task AddAsync()
     {
         var periods = School.Find(timesFrom) is { } sibling ? PeriodPlanner.CopyOf(sibling.Periods) : PeriodPlanner.StandardDay(level);
-        var schedule = await School.AddAsync(new SchoolSchedule
+        var schedule = await School.AddAsync(new SchoolScheduleDto
         {
             MemberId = memberId,
             Level = level,

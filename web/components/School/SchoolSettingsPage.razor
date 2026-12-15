@@ -1,7 +1,7 @@
 @attribute [Microsoft.AspNetCore.Components.Route(SchoolRoutes.SettingsPath)]
 @implements IDisposable
-@inject SchoolScheduleService School
-@inject ScheduleFeedService Feeds
+@inject ISchoolScheduleManager School
+@inject ISchoolCalendarManager Feeds
 @inject IHouseholdManager Household
 @inject IHubClock Clock
 
@@ -57,10 +57,10 @@
 
 @code {
     private HouseholdDto household = HouseholdDto.Empty;
-    private IReadOnlyList<SchoolSchedule> schedules = [];
+    private IReadOnlyList<SchoolScheduleDto> schedules = [];
     private bool adding;
 
-    private bool CanAdd => household.Members.Any(m => schedules.All(s => s.MemberId != m.Id)) && schedules.Count < SchoolData.MaxSchedules;
+    private bool CanAdd => household.Members.Any(m => schedules.All(s => s.MemberId != m.Id)) && schedules.Count < ScheduleEdits.MaxSchedules;
 
     protected override void OnInitialized()
     {
@@ -76,13 +76,13 @@
     }
 
     /// <summary>"6.a · 28 timer om ugen", "3. semester · fra www.moodle.aau.dk · 8 moduler denne uge".</summary>
-    private string Summary(SchoolSchedule schedule)
+    private string Summary(SchoolScheduleDto schedule)
     {
         var plain = schedule.UsesFeed ? schedule : schedule.WithoutAdjustments();
         var lessons = SchoolWeek.For(plain, ScheduleRules.DisplayedMonday(Clock.Today), Feeds.EventsFor(schedule.Id)).LessonCount;
         if (schedule.UsesFeed)
         {
-            return $"{schedule.ClassName} · fra {ScheduleFeedService.HostOf(schedule.FeedUrl!)} · {schedule.Level.LessonCount(lessons)} denne uge";
+            return $"{schedule.ClassName} · fra {SchoolCalendarLinks.HostOf(schedule.FeedUrl!)} · {schedule.Level.LessonCount(lessons)} denne uge";
         }
 
         return lessons == 0 ? $"{schedule.ClassName} · intet i skemaet endnu" : $"{schedule.ClassName} · {schedule.Level.LessonCount(lessons)} om ugen";

@@ -1,6 +1,6 @@
 @implements IDisposable
-@inject SchoolScheduleService School
-@inject ScheduleFeedService Feeds
+@inject ISchoolScheduleManager School
+@inject ISchoolCalendarManager Feeds
 @inject IHouseholdManager Household
 @inject IHubClock Clock
 
@@ -54,9 +54,9 @@
         var time = TimeOnly.FromDateTime(now.DateTime);
         var household = Household.Current;
         var schedules = ScheduleLook.Ordered(School.Schedules, household);
-        SchoolWeek WeekOf(SchoolSchedule schedule, DateOnly date) =>
+        SchoolWeek WeekOf(SchoolScheduleDto schedule, DateOnly date) =>
             SchoolWeek.For(schedule, ScheduleRules.MondayOf(date), Feeds.EventsFor(schedule.Id));
-        SchoolDaySpan? SpanOf(SchoolSchedule schedule, DateOnly date) => WeekOf(schedule, date).DaySpan(date.DayOfWeek);
+        SchoolDaySpan? SpanOf(SchoolScheduleDto schedule, DateOnly date) => WeekOf(schedule, date).DaySpan(date.DayOfWeek);
 
         day = ScheduleRules.WidgetDay(schedules, DateOnly.FromDateTime(now.DateTime), time, SpanOf);
         if (day is not { } d)

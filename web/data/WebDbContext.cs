@@ -23,6 +23,10 @@ public class WebDbContext(DbContextOptions<WebDbContext> options) : DbContext(op
 
     public DbSet<CalendarSnapshot> CalendarSnapshots => Set<CalendarSnapshot>();
 
+    public DbSet<SchoolSchedule> SchoolSchedules => Set<SchoolSchedule>();
+
+    public DbSet<SchoolCalendarCache> SchoolCalendarCaches => Set<SchoolCalendarCache>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

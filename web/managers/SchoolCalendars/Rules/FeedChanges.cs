@@ -1,70 +1,46 @@
-using System.Text.Json.Serialization;
 using web.Extensions;
-using web.Managers.SchoolSchedules;
+using web.Managers.SchoolSchedules.Rules;
+using web.Repositories.SchoolCalendarCaches.Dtos;
+using web.Repositories.SchoolSchedules.Dtos;
 
-namespace web.Managers.SchoolCalendars;
-
-public enum FeedChangeKind
-{
-    /// <summary>A new lesson.</summary>
-    Added,
-
-    /// <summary>Same lesson, other time (or day).</summary>
-    Moved,
-
-    /// <summary>Same time, other place or name.</summary>
-    Changed,
-
-    /// <summary>The lesson is gone from the calendar.</summary>
-    Cancelled,
-}
-
-/// <summary>
-/// A lesson that changed in the school's calendar since the family last looked – kept until someone taps "Markér som set"
-/// or the day has passed. <see cref="Before"/> is how it was when first seen changing, <see cref="After"/> how it is now.
-/// </summary>
-public sealed record FeedChange(string Key, FeedEvent? Before, FeedEvent? After, DateTimeOffset DetectedAt)
-{
-    [JsonIgnore]
-    public FeedChangeKind Kind => (Before, After) switch
-    {
-        (null, _) => FeedChangeKind.Added,
-        (_, null) => FeedChangeKind.Cancelled,
-        var (b, a) when b.Start != a.Start || b.End != a.End => FeedChangeKind.Moved,
-        _ => FeedChangeKind.Changed,
-    };
-
-    /// <summary>The lesson as it is now – or as it was, when cancelled.</summary>
-    [JsonIgnore]
-    public FeedEvent Shown => After ?? Before!;
-
-    [JsonIgnore]
-    public DateOnly Date => DateOnly.FromDateTime(Shown.Start);
-}
+namespace web.Managers.SchoolCalendars.Rules;
 
 /// <summary>Finding, keeping and describing changes in a school calendar – pure functions with tests.</summary>
 public static class FeedChanges
 {
+    extension(LessonAdjustmentDto)
+    {
+        /// <summary>A lesson from the school's calendar – saved on its key, so it follows the lesson if it is moved.</summary>
+        public static LessonAdjustmentDto ForLesson(FeedEventDto lesson) => new()
+        {
+            Date = DateOnly.FromDateTime(lesson.Start),
+            LessonKey = KeyOf(lesson),
+            Title = lesson.Title,
+            Start = TimeOnly.FromDateTime(lesson.Start),
+            End = TimeOnly.FromDateTime(lesson.End),
+        };
+    }
+
     /// <summary>The feed's own key – or title and start for feeds without UIDs.</summary>
-    public static string KeyOf(FeedEvent lesson) => lesson.Key ?? $"{lesson.Title}|{lesson.Start:O}";
+    public static string KeyOf(FeedEventDto lesson) => lesson.Key ?? $"{lesson.Title}|{lesson.Start:O}";
 
     /// <summary>
     /// What changed between two fetches for lessons starting in [<paramref name="from"/>, <paramref name="to"/>) – the week
     /// on the screen from today. A lesson that only got a new UID is not a change; one with a new UID but the same title
     /// on the same day counts as moved.
     /// </summary>
-    public static IReadOnlyList<FeedChange> Detect(IReadOnlyList<FeedEvent> before, IReadOnlyList<FeedEvent> after, DateTime from, DateTime to, DateTimeOffset now)
+    public static IReadOnlyList<FeedChangeDto> Detect(IReadOnlyList<FeedEventDto> before, IReadOnlyList<FeedEventDto> after, DateTime from, DateTime to, DateTimeOffset now)
     {
-        bool InWindow(FeedEvent e) => e.Start >= from && e.Start < to;
+        bool InWindow(FeedEventDto e) => e.Start >= from && e.Start < to;
         var old = before.GroupBy(KeyOf).ToDictionary(g => g.Key, g => g.First());
         var current = after.GroupBy(KeyOf).ToDictionary(g => g.Key, g => g.First());
 
-        var changes = new List<FeedChange>();
+        var changes = new List<FeedChangeDto>();
         foreach (var (key, was) in old)
         {
             if (current.TryGetValue(key, out var isNow) && (InWindow(was) || InWindow(isNow)) && !Same(was, isNow))
             {
-                changes.Add(new FeedChange(key, was, isNow, now));
+                changes.Add(new FeedChangeDto(key, was, isNow, now));
             }
         }
 
@@ -87,12 +63,12 @@ public static class FeedChanges
             {
                 removed.Remove(gone);
                 added.Remove(moved);
-                changes.Add(new FeedChange(KeyOf(gone), gone, moved, now));
+                changes.Add(new FeedChangeDto(KeyOf(gone), gone, moved, now));
             }
         }
 
-        changes.AddRange(removed.Select(r => new FeedChange(KeyOf(r), r, null, now)));
-        changes.AddRange(added.Select(a => new FeedChange(KeyOf(a), null, a, now)));
+        changes.AddRange(removed.Select(r => new FeedChangeDto(KeyOf(r), r, null, now)));
+        changes.AddRange(added.Select(a => new FeedChangeDto(KeyOf(a), null, a, now)));
         return [.. changes.OrderBy(c => c.Shown.Start)];
     }
 
@@ -100,9 +76,9 @@ public static class FeedChanges
     /// The changes still waiting plus the new ones: per lesson the first "before" and the latest "after". A lesson back as
     /// it was is no change any more. Changes on days that have passed are dropped.
     /// </summary>
-    public static IReadOnlyList<FeedChange> Merge(IReadOnlyList<FeedChange> pending, IReadOnlyList<FeedChange> detected, DateOnly today)
+    public static IReadOnlyList<FeedChangeDto> Merge(IReadOnlyList<FeedChangeDto> pending, IReadOnlyList<FeedChangeDto> detected, DateOnly today)
     {
-        var byKey = new Dictionary<string, FeedChange>();
+        var byKey = new Dictionary<string, FeedChangeDto>();
         foreach (var change in pending)
         {
             byKey[change.Key] = change;
@@ -134,7 +110,7 @@ public static class FeedChanges
     };
 
     /// <summary>"Tirsdag: Statistik er flyttet fra 08:15–12:00 til 10:15–12:00" – one line in the warning.</summary>
-    public static string Describe(FeedChange change)
+    public static string Describe(FeedChangeDto change)
     {
         var day = ScheduleRules.DayName(change.Date.DayOfWeek);
         switch (change.Kind)
@@ -162,11 +138,11 @@ public static class FeedChanges
         }
     }
 
-    private static bool Same(FeedEvent a, FeedEvent b) =>
+    private static bool Same(FeedEventDto a, FeedEventDto b) =>
         a.Start == b.Start && a.End == b.End && a.Title == b.Title && a.Location == b.Location;
 
-    private static string Time(FeedEvent lesson) =>
+    private static string Time(FeedEventDto lesson) =>
         DanishFormatHelper.TimeRange(TimeOnly.FromDateTime(lesson.Start), TimeOnly.FromDateTime(lesson.End));
 
-    private static string Place(FeedEvent lesson) => lesson.Location is { } place ? $" · {place}" : "";
+    private static string Place(FeedEventDto lesson) => lesson.Location is { } place ? $" · {place}" : "";
 }

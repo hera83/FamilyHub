@@ -1,8 +1,10 @@
 using System.Globalization;
+using web.Data.Models;
 using web.Extensions;
-using web.Managers.SchoolCalendars;
+using web.Repositories.SchoolCalendarCaches.Dtos;
+using web.Repositories.SchoolSchedules.Dtos;
 
-namespace web.Managers.SchoolSchedules;
+namespace web.Managers.SchoolSchedules.Rules;
 
 /// <summary>
 /// Editing the timetable's rows without a keyboard: times move in 5-minute steps, and the rows after a change
@@ -29,7 +31,7 @@ public static class PeriodPlanner
     public static IReadOnlyList<string> BreakLabels { get; } = ["Frikvarter", "Spisepause", "Formiddagsmad", "Frokost", "Pause"];
 
     /// <summary>A common day for the kind of school – the family adjusts it to their own.</summary>
-    public static IReadOnlyList<SchoolPeriod> StandardDay(SchoolLevel level = SchoolLevel.PrimarySchool) => level switch
+    public static IReadOnlyList<SchoolPeriodDto> StandardDay(SchoolLevel level = SchoolLevel.PrimarySchool) => level switch
     {
         SchoolLevel.Gymnasium => GymnasiumDay(),
         SchoolLevel.University => UniversityDay(),
@@ -37,7 +39,7 @@ public static class PeriodPlanner
     };
 
     /// <summary>Folkeskole: seven lessons of 45 minutes with three breaks.</summary>
-    private static IReadOnlyList<SchoolPeriod> PrimarySchoolDay() =>
+    private static IReadOnlyList<SchoolPeriodDto> PrimarySchoolDay() =>
     [
         Lesson("08:00", "08:45"),
         Lesson("08:45", "09:30"),
@@ -52,7 +54,7 @@ public static class PeriodPlanner
     ];
 
     /// <summary>Gymnasium: four modules of 90 minutes.</summary>
-    private static IReadOnlyList<SchoolPeriod> GymnasiumDay() =>
+    private static IReadOnlyList<SchoolPeriodDto> GymnasiumDay() =>
     [
         Lesson("08:15", "09:45"),
         Break("09:45", "10:00", "Pause"),
@@ -64,7 +66,7 @@ public static class PeriodPlanner
     ];
 
     /// <summary>Universitet: four blocks of 1¾ hours (lectures and classes).</summary>
-    private static IReadOnlyList<SchoolPeriod> UniversityDay() =>
+    private static IReadOnlyList<SchoolPeriodDto> UniversityDay() =>
     [
         Lesson("08:15", "10:00"),
         Break("10:00", "10:15", "Pause"),
@@ -81,7 +83,7 @@ public static class PeriodPlanner
     /// so a single meeting doesn't become a row. An odd lesson still shows in the row it overlaps; one that overlaps none
     /// is listed under the table. Returns null when the calendar has no lessons on school days.
     /// </summary>
-    public static IReadOnlyList<SchoolPeriod>? FromEvents(IEnumerable<FeedEvent> events)
+    public static IReadOnlyList<SchoolPeriodDto>? FromEvents(IEnumerable<FeedEventDto> events)
     {
         var slots = events
             .Where(e => ScheduleRules.IsSchoolDay(e.Start.DayOfWeek) && DateOnly.FromDateTime(e.Start) == DateOnly.FromDateTime(e.End))
@@ -107,22 +109,22 @@ public static class PeriodPlanner
             return null;
         }
 
-        var rows = new List<SchoolPeriod>();
+        var rows = new List<SchoolPeriodDto>();
         foreach (var (start, end) in chosen.OrderBy(c => c.Start))
         {
             if (rows.Count > 0 && ToMinutes(rows[^1].End) is var gapStart && start - gapStart >= StepMinutes)
             {
-                rows.Add(new SchoolPeriod { Kind = PeriodKind.Break, Start = FromMinutes(gapStart), End = FromMinutes(start), Label = "Pause" });
+                rows.Add(new SchoolPeriodDto { Kind = PeriodKind.Break, Start = FromMinutes(gapStart), End = FromMinutes(start), Label = "Pause" });
             }
 
-            rows.Add(new SchoolPeriod { Kind = PeriodKind.Lesson, Start = FromMinutes(start), End = FromMinutes(end) });
+            rows.Add(new SchoolPeriodDto { Kind = PeriodKind.Lesson, Start = FromMinutes(start), End = FromMinutes(end) });
         }
 
         return rows;
     }
 
     /// <summary>The same times with new ids – for "Brug tiderne fra Emmas skema".</summary>
-    public static IReadOnlyList<SchoolPeriod> CopyOf(IEnumerable<SchoolPeriod> periods) =>
+    public static IReadOnlyList<SchoolPeriodDto> CopyOf(IEnumerable<SchoolPeriodDto> periods) =>
         [.. periods.Select(p => p with { Id = Guid.NewGuid() })];
 
     public static int ToMinutes(TimeOnly time) => time.Hour * 60 + time.Minute;
@@ -139,7 +141,7 @@ public static class PeriodPlanner
     /// Gives a row a new start, length (and label for a break). With <paramref name="moveFollowing"/> every row after it
     /// moves as much as its end moved.
     /// </summary>
-    public static IReadOnlyList<SchoolPeriod> Change(IReadOnlyList<SchoolPeriod> periods, Guid id, int startMinutes, int minutes, string? label, bool moveFollowing)
+    public static IReadOnlyList<SchoolPeriodDto> Change(IReadOnlyList<SchoolPeriodDto> periods, Guid id, int startMinutes, int minutes, string? label, bool moveFollowing)
     {
         var ordered = Ordered(periods);
         var index = ordered.FindIndex(p => p.Id == id);
@@ -167,12 +169,12 @@ public static class PeriodPlanner
     }
 
     /// <summary>A new lesson right after the last row, as long as the last lesson (45 minutes when there is none).</summary>
-    public static IReadOnlyList<SchoolPeriod> AddLesson(IReadOnlyList<SchoolPeriod> periods)
+    public static IReadOnlyList<SchoolPeriodDto> AddLesson(IReadOnlyList<SchoolPeriodDto> periods)
     {
         var ordered = Ordered(periods);
         var minutes = ordered.LastOrDefault(p => !p.IsBreak)?.Minutes ?? DefaultLessonMinutes;
         var start = ordered.Count == 0 ? 8 * 60 : ToMinutes(ordered[^1].End);
-        ordered.Add(new SchoolPeriod
+        ordered.Add(new SchoolPeriodDto
         {
             Kind = PeriodKind.Lesson,
             Start = FromMinutes(start),
@@ -185,7 +187,7 @@ public static class PeriodPlanner
     /// A break right after the row <paramref name="afterId"/> (or first, when null). With <paramref name="moveFollowing"/>
     /// the rows after it move later by the length of the break.
     /// </summary>
-    public static IReadOnlyList<SchoolPeriod> InsertBreak(IReadOnlyList<SchoolPeriod> periods, Guid? afterId, string label, int minutes, bool moveFollowing)
+    public static IReadOnlyList<SchoolPeriodDto> InsertBreak(IReadOnlyList<SchoolPeriodDto> periods, Guid? afterId, string label, int minutes, bool moveFollowing)
     {
         var ordered = Ordered(periods);
         var index = afterId is { } id ? ordered.FindIndex(p => p.Id == id) : -1;
@@ -197,7 +199,7 @@ public static class PeriodPlanner
             Move(ordered, index + 1, length);
         }
 
-        ordered.Insert(index + 1, new SchoolPeriod
+        ordered.Insert(index + 1, new SchoolPeriodDto
         {
             Kind = PeriodKind.Break,
             Start = FromMinutes(start),
@@ -207,11 +209,11 @@ public static class PeriodPlanner
         return Ordered(ordered);
     }
 
-    public static IReadOnlyList<SchoolPeriod> Remove(IReadOnlyList<SchoolPeriod> periods, Guid id) => [.. Ordered(periods).Where(p => p.Id != id)];
+    public static IReadOnlyList<SchoolPeriodDto> Remove(IReadOnlyList<SchoolPeriodDto> periods, Guid id) => [.. Ordered(periods).Where(p => p.Id != id)];
 
-    private static List<SchoolPeriod> Ordered(IEnumerable<SchoolPeriod> periods) => [.. periods.OrderBy(p => p.Start).ThenBy(p => p.End)];
+    private static List<SchoolPeriodDto> Ordered(IEnumerable<SchoolPeriodDto> periods) => [.. periods.OrderBy(p => p.Start).ThenBy(p => p.End)];
 
-    private static void Move(List<SchoolPeriod> ordered, int fromIndex, int deltaMinutes)
+    private static void Move(List<SchoolPeriodDto> ordered, int fromIndex, int deltaMinutes)
     {
         if (deltaMinutes == 0)
         {
@@ -229,9 +231,9 @@ public static class PeriodPlanner
         }
     }
 
-    private static SchoolPeriod Lesson(string start, string end) =>
+    private static SchoolPeriodDto Lesson(string start, string end) =>
         new() { Kind = PeriodKind.Lesson, Start = TimeOnly.Parse(start, CultureInfo.InvariantCulture), End = TimeOnly.Parse(end, CultureInfo.InvariantCulture) };
 
-    private static SchoolPeriod Break(string start, string end, string label) =>
+    private static SchoolPeriodDto Break(string start, string end, string label) =>
         new() { Kind = PeriodKind.Break, Start = TimeOnly.Parse(start, CultureInfo.InvariantCulture), End = TimeOnly.Parse(end, CultureInfo.InvariantCulture), Label = label };
 }

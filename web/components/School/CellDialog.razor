@@ -2,7 +2,7 @@
     One lesson in the settings: the subject is picked (no keyboard), it can alternate between odd and even weeks,
     and an optional short note ("Lokale 64", "Husk idrætstøj") is the only thing typed.
 *@
-@inject SchoolScheduleService School
+@inject ISchoolScheduleManager School
 @inject IToastService Toasts
 @inject ILogger<CellDialog> Logger
 
@@ -23,7 +23,7 @@
                            Options="subjectOptions" @bind-Value="evenSubjectId" />
             }
 
-            <HubTextField Label="Note" Kind="InputKind.Text" Placeholder="Fx Lokale 64 eller Husk idrætstøj" MaxLength="ScheduleCell.MaxNoteLength"
+            <HubTextField Label="Note" Kind="InputKind.Text" Placeholder="Fx Lokale 64 eller Husk idrætstøj" MaxLength="ScheduleCellDto.MaxNoteLength"
                           Help="Vises under faget. Kan udelades." @bind-Value="note" OnEnter="EnterAsync" />
         }
     </ChildContent>
@@ -48,7 +48,7 @@
     public EventCallback<bool> OpenChanged { get; set; }
 
     [Parameter, EditorRequired]
-    public SchoolSchedule Schedule { get; set; } = default!;
+    public SchoolScheduleDto Schedule { get; set; } = default!;
 
     /// <summary>The lesson being edited.</summary>
     [Parameter]
@@ -94,7 +94,7 @@
             return;
         }
 
-        await School.UpdateAsync(Schedule.Id, s => s.WithCell(new ScheduleCell
+        await School.UpdateAsync(Schedule.Id, s => s.WithCell(new ScheduleCellDto
         {
             Day = cell.Day,
             PeriodId = cell.Period.Id,

@@ -2,7 +2,7 @@
     A row's times – with steppers in 5-minute steps, no keyboard. "Ryk de næste tider med" moves the rows after it,
     so a longer lesson or a new break leaves no gaps or overlaps. Without Period it adds a break.
 *@
-@inject SchoolScheduleService School
+@inject ISchoolScheduleManager School
 
 <HubDialog Open="Open" OpenChanged="OpenChanged" Title="@Title">
     <ChildContent>
@@ -62,11 +62,11 @@
     public EventCallback<bool> OpenChanged { get; set; }
 
     [Parameter, EditorRequired]
-    public SchoolSchedule Schedule { get; set; } = default!;
+    public SchoolScheduleDto Schedule { get; set; } = default!;
 
     /// <summary>The row to change – null to add a break.</summary>
     [Parameter]
-    public SchoolPeriod? Period { get; set; }
+    public SchoolPeriodDto? Period { get; set; }
 
     private bool IsBreak => Period?.IsBreak ?? true;
 

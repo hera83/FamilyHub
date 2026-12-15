@@ -1,19 +1,9 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using web.Services.SchoolCalendar.Dtos.Events;
 
 namespace web.Services.SchoolCalendar;
-
-/// <summary>One timed event from an iCalendar feed (a single occurrence – repeating events are already expanded).</summary>
-/// <param name="Key">
-/// Stays the same when the lesson is moved or renamed, so a change can be told from "cancelled + new": the UID – plus the
-/// original start for one occurrence of a repeating event. Null when the feed has no UIDs.
-/// </param>
-/// <param name="Description">The event's description with its line breaks (see <see cref="LessonDetails"/>) – null when empty.</param>
-public sealed record IcsOccurrence(DateTimeOffset Start, DateTimeOffset End, string Title, string? Location, string? Key = null, string? Description = null);
-
-/// <summary>The text was not an iCalendar file (e.g. a login page from an expired link).</summary>
-public sealed class IcsFormatException(string message) : Exception(message);
 
 /// <summary>
 /// Reads the iCalendar files (RFC 5545) that school systems export – Moodle, TimeEdit, Google and Outlook calendars.
@@ -45,7 +35,7 @@ public static partial class IcsParser
 
     /// <summary>Every occurrence that overlaps [<paramref name="from"/>, <paramref name="to"/>), oldest first.</summary>
     /// <param name="fallbackZone">For floating times and unknown TZIDs – the household's time zone.</param>
-    public static IReadOnlyList<IcsOccurrence> Parse(string text, DateTimeOffset from, DateTimeOffset to, TimeZoneInfo fallbackZone)
+    public static IReadOnlyList<IcsEventDto> Parse(string text, DateTimeOffset from, DateTimeOffset to, TimeZoneInfo fallbackZone)
     {
         var events = ReadEvents(text);
 
@@ -57,7 +47,7 @@ public static partial class IcsParser
             .Select(x => (x.Uid, At: x.At!.Value))
             .ToHashSet();
 
-        var result = new List<IcsOccurrence>();
+        var result = new List<IcsEventDto>();
         foreach (var properties in events)
         {
             if (string.Equals(Get(properties, "STATUS")?.Value, "CANCELLED", StringComparison.OrdinalIgnoreCase)
@@ -99,7 +89,7 @@ public static partial class IcsParser
                         : repeats ? $"{uid}@{at.UtcTicks}"
                         : originalStart is { } original ? $"{uid}@{original.UtcTicks}"
                         : uid;
-                    result.Add(new IcsOccurrence(at, end, title, location, key, description));
+                    result.Add(new IcsEventDto(at, end, title, location, key, description));
                 }
             }
         }
