@@ -161,8 +161,7 @@ docker compose down                 # stop (data bliver)
 Kræver .NET 10 SDK.
 
 ```powershell
-dotnet run --project src/FamilyHub.Web     # åbn http://localhost:5080
-dotnet test                                # kør alle tests
+dotnet run --project web                   # åbn http://localhost:5080
 ```
 
 Google-nøgler under udvikling: læg nøglefilen som `secrets\google-client.json` (mappen er i `.gitignore`).
@@ -172,13 +171,16 @@ også skærmtastaturet, hvis din skærm har touch.
 ## Struktur
 
 ```
-src/
-  FamilyHub.Core/        Logik uden UI: tid, toasts, husstand, lagring, tastaturpolitik
-  FamilyHub.UI/          Designsystemet: komponenter, skærmtastatur, CSS-tokens, modul-kontrakt
-  FamilyHub.Web/         App-skallen: layout, navigation, forside, indstillinger
-  Modules/
-    FamilyHub.Modules.Calendar/   Kalender (Google Kalender: dag, uge, måned)
-    FamilyHub.Modules.MealPlan/   Madplan og indkøbsliste (skelet)
+web/                     Appen (ét projekt, Blazor Server)
+  components/            Skærmene: layout, forside, indstillinger, designsystemet (Ui)
+                         og menuerne Calendar, School, MealPlan og Dexcom
+  managers/              Logikken bag menuerne
+  services/              De eksterne systemer: Google, printeren, opskriftsbogen, Mambeno, Dexcom
+  bgworkers/             Baggrundsjob: synkronisering og print
+  data/                  Databasen (EF Core)
+  infrastructure/        Opsætning: konfiguration, lagring, tid
+  extensions/            Små hjælpefunktioner
+  wwwroot/               Css, skrifttype, scripts
 Dockerfile               Imaget (byg + kør)
 docker-compose.yml       Serveren; indstillinger fra .env (skabelon: .env.example)
 deploy/

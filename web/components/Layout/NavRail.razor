@@ -1,0 +1,37 @@
+@implements IDisposable
+@inject NavigationManager Navigation
+
+@* Main navigation: Hjem, the menus in AppMenu, and Indstillinger at the bottom. *@
+<nav class="hub-rail" aria-label="Hovedmenu">
+    <RailClock Hidden="IsHome" />
+
+    <NavLink class="hub-rail__item" href="" Match="NavLinkMatch.All">
+        <Icon Name="IconName.Home" />
+        <span>Hjem</span>
+    </NavLink>
+
+    @foreach (var item in AppMenu.Items)
+    {
+        <NavLink class="hub-rail__item" href="@item.Route.TrimStart('/')" Match="NavLinkMatch.Prefix">
+            <Icon Name="item.Icon" />
+            <span>@item.Title</span>
+        </NavLink>
+    }
+
+    <span class="hub-rail__spacer"></span>
+
+    <NavLink class="hub-rail__item" href="indstillinger" Match="NavLinkMatch.Prefix">
+        <Icon Name="IconName.Settings" />
+        <span>Indstillinger</span>
+    </NavLink>
+</nav>
+
+@code {
+    private bool IsHome => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/').Length == 0;
+
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}

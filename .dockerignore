@@ -14,6 +14,8 @@ publish/
 .vscode/
 .idea/
 .claude/
+**/.claude/
+**/CLAUDE.md
 **/*.user
 
 # Hemmeligheder og lokale data
@@ -21,6 +23,7 @@ publish/
 .env.*
 !.env.example
 secrets/
+**/appsettings.Development.json
 data/
 **/client_secret*.json
 **/google-client.json
@@ -30,7 +33,8 @@ data/
 **/*.sqlite
 
 # Ikke nødvendigt for at bygge serveren
-tests/
-tools/
-docs/
+.tests/
+.project/
+.manuals/
+.secrets/
 deploy/

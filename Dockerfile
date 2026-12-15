@@ -14,15 +14,15 @@ FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS
 ARG TARGETARCH
 WORKDIR /src
 
-COPY global.json Directory.Build.props Directory.Packages.props ./
-COPY src/ src/
+COPY global.json ./
+COPY web/ web/
 
 # NuGet-pakkerne gemmes mellem builds (cache-mount), så en opdatering kun henter det nye.
 RUN --mount=type=cache,id=familyhub-nuget,target=/root/.nuget/packages \
-    dotnet restore src/FamilyHub.Web/FamilyHub.Web.csproj -a "$TARGETARCH"
+    dotnet restore web/web.csproj -a "$TARGETARCH"
 
 RUN --mount=type=cache,id=familyhub-nuget,target=/root/.nuget/packages \
-    dotnet publish src/FamilyHub.Web/FamilyHub.Web.csproj \
+    dotnet publish web/web.csproj \
         -c Release -a "$TARGETARCH" --self-contained false --no-restore \
         -o /app -p:DebugType=none --nologo
 
@@ -54,4 +54,4 @@ EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=3 \
     CMD curl -fsS http://localhost:8080/health || exit 1
 
-ENTRYPOINT ["dotnet", "FamilyHub.Web.dll"]
+ENTRYPOINT ["dotnet", "web.dll"]

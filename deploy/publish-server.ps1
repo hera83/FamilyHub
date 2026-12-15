@@ -34,7 +34,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $archive = Join-Path ([System.IO.Path]::GetTempPath()) "familyhub-src.tar.gz"
 
 # Testene er lokale (.tests/) og findes ikke i en frisk git clone. Så bygges løsningen kun.
-$tests = Join-Path $root ".tests\FamilyHub.Tests"
+$tests = Join-Path $root ".tests\web.tests"
 if (-not $SkipTests) {
     if (Test-Path $tests) {
         Write-Host "==> Kører tests" -ForegroundColor Cyan
@@ -51,11 +51,11 @@ if (-not $SkipTests) {
 Write-Host "==> Pakker kildekoden" -ForegroundColor Cyan
 New-Item -ItemType Directory -Force (Split-Path $archive) | Out-Null
 $include = @(
-    "src", "deploy/server", "Dockerfile", "docker-compose.yml", ".dockerignore", ".env.example",
-    "global.json", "Directory.Build.props", "Directory.Packages.props"
+    "web", "deploy/server", "Dockerfile", "docker-compose.yml", ".dockerignore", ".env.example",
+    "global.json"
 )
 # --no-fflags/--no-xattrs: Windows-filattributter giver ellers advarsler fra tar på Linux.
-tar -czf $archive -C $root --no-fflags --no-xattrs --exclude bin --exclude obj --exclude node_modules --exclude "*.user" @include
+tar -czf $archive -C $root --no-fflags --no-xattrs --exclude bin --exclude obj --exclude node_modules --exclude "*.user" --exclude ".claude" --exclude "CLAUDE.md" --exclude "appsettings.Development.json" @include
 if ($LASTEXITCODE -ne 0) { throw "Kunne ikke pakke filerne." }
 Write-Host ("    Pakke: {0} ({1:N1} MB)" -f $archive, ((Get-Item $archive).Length / 1MB))
 
@@ -69,8 +69,9 @@ scp $archive "${target}:/tmp/familyhub-src.tar.gz"
 if ($LASTEXITCODE -ne 0) { throw "scp fejlede - kan du logge ind med 'ssh $target'?" }
 
 Write-Host "==> Bygger og starter på serveren (første gang tager det et par minutter)" -ForegroundColor Cyan
-# src slettes først, så filer, der er fjernet lokalt, også forsvinder på serveren. .env og data bliver.
-ssh -t $target "set -e; mkdir -p $dir; rm -rf $dir/src; tar -xzf /tmp/familyhub-src.tar.gz -C $dir; rm -f /tmp/familyhub-src.tar.gz; bash $dir/deploy/server/update.sh"
+# Koden slettes først, så filer, der er fjernet lokalt, også forsvinder på serveren. .env og data bliver.
+# src og Directory.*.props er den gamle opbygning fra før projektet blev samlet i web.
+ssh -t $target "set -e; mkdir -p $dir; rm -rf $dir/src $dir/web $dir/Directory.Build.props $dir/Directory.Packages.props; tar -xzf /tmp/familyhub-src.tar.gz -C $dir; rm -f /tmp/familyhub-src.tar.gz; bash $dir/deploy/server/update.sh"
 if ($LASTEXITCODE -ne 0) { throw "Opdateringen på serveren fejlede - se beskeden ovenfor." }
 
 Write-Host "==> Færdig" -ForegroundColor Green

@@ -21,7 +21,7 @@ if [[ ! -f .env ]]; then
   cp .env.example .env
   chmod 600 .env
   echo "==> Oprettede .env ud fra .env.example i $(pwd)"
-  echo "    Udfyld GOOGLE_CLIENT_ID og GOOGLE_CLIENT_SECRET (se docs/google-kalender.md), og kør scriptet igen."
+  echo "    Udfyld GOOGLE_CLIENT_ID og GOOGLE_CLIENT_SECRET (se README.md), og kør scriptet igen."
 fi
 
 echo "==> Bygger og starter Family Hub"

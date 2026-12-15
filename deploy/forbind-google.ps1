@@ -11,7 +11,7 @@
     2. Du trykker »Forbind Google-konto« og logger ind. Tryk Enter i terminalen, når du er færdig.
 
     Google-nøglerne (GOOGLE_CLIENT_ID og GOOGLE_CLIENT_SECRET) skal stå i .env på serveren først.
-    Se docs/google-kalender.md for hele opsætningen.
+    Se afsnittet "Forbind Google-kontoen" i README.md.
 
 .EXAMPLE
     .\deploy\forbind-google.ps1 -Server homelab.local -User heine

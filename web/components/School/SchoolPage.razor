@@ -1,0 +1,286 @@
+@attribute [Microsoft.AspNetCore.Components.Route(SchoolRoutes.Path)]
+@implements IDisposable
+@inject SchoolScheduleService School
+@inject ScheduleFeedService Feeds
+@inject IHouseholdService Household
+@inject IHubClock Clock
+
+<HubPage Title="Skole" Subtitle="@Subtitle" Width="PageWidth.Full">
+    <Actions>
+        @if (selected is { Hidden: { Count: > 0 } hidden })
+        {
+            @* Only in a week with something hidden for the child shown – the number says how much. *@
+            <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.EyeOff" OnClick="() => hiddenOpen = true"
+                       AriaLabel="@($"Skjult: {selected.Schedule.Level.LessonCount(hidden.Count)}")">@hidden.Count</HubButton>
+        }
+        <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Settings" Href="@SchoolRoutes.SettingsPath.TrimStart('/')" AriaLabel="Indstillinger for skole" />
+    </Actions>
+    <ChildContent>
+        @if (selected is null)
+        {
+            <EmptyState Icon="IconName.GraduationCap" Title="Ingen skoleskemaer endnu">
+                <ChildContent>Tilføj børnenes skemaer, så kan alle se, hvilke timer de har, og hvornår de har fri.</ChildContent>
+                <Actions>
+                    <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Plus" Href="@SchoolRoutes.SettingsPath.TrimStart('/')">Tilføj skema</HubButton>
+                </Actions>
+            </EmptyState>
+        }
+        else
+        {
+            <div class="st-page">
+                @* The week buttons share the row with the tabs, so looking ahead costs the timetable no height. *@
+                <div class="st-bar">
+                    <ChildTabs Tabs="tabs" SelectedId="selected.Schedule.Id" SelectedIdChanged="Select" />
+                    <div class="st-bar__weeks">
+                        <HubButton Size="ButtonSize.Small" Icon="IconName.ChevronLeft" AriaLabel="Forrige uge" OnClick="() => Step(-1)" Disabled="ShowsFirstWeek" />
+                        <HubButton Size="ButtonSize.Small" OnClick="GoToThisWeek" Disabled="ShowsFirstWeek">Denne uge</HubButton>
+                        <HubButton Size="ButtonSize.Small" Icon="IconName.ChevronRight" AriaLabel="Næste uge" OnClick="() => Step(1)" />
+                    </div>
+                </div>
+
+                @if (CalendarEnds is { } last)
+                {
+                    <InfoBox Tone="HubTone.Info" Icon="IconName.Calendar" Title="Skolens kalender rækker ikke så langt">
+                        Den har timer til og med @DanishFormatHelper.LongDate(last).ToLower(DanishFormatHelper.Culture).
+                    </InfoBox>
+                }
+
+                @if (selected.Changes is { Count: > 0 } changes)
+                {
+                    <InfoBox Tone="HubTone.Warning" Title="@($"Skemaet er ændret {ScheduleRules.InWeekText(monday, date)}")" Class="st-changes">
+                        <ChildContent>
+                            <ul class="st-changes__list">
+                                @foreach (var change in changes)
+                                {
+                                    <li>@FeedChanges.Describe(change)</li>
+                                }
+                            </ul>
+                        </ChildContent>
+                        <Actions>
+                            <HubButton Variant="ButtonVariant.Primary" Size="ButtonSize.Small" Icon="IconName.Check" OnClick="AcknowledgeAsync"
+                                       ErrorMessage="Ændringerne blev ikke markeret">Markér som set</HubButton>
+                        </Actions>
+                    </InfoBox>
+                }
+
+                @if (FeedWarning is { } warning)
+                {
+                    <InfoBox Tone="HubTone.Warning" Icon="IconName.WifiOff" Title="@warning.Title">@warning.Text</InfoBox>
+                }
+
+                <HubCard Class="st-page__card">
+                    <SchoolTimetable View="selected" Today="ShownToday" Now="time" OnLessonClick="ShowLesson" />
+                </HubCard>
+
+                @if (selected.Outside is { Count: > 0 } outside)
+                {
+                    <HubCard Title="Uden for skemaets tider" Icon="IconName.Clock" Variant="CardVariant.Subtle">
+                        <ul class="st-outside">
+                            @foreach (var lesson in outside)
+                            {
+                                <li>
+                                    <HubPressable Class="st-outside__press" OnClick="() => details = [selected.Details(lesson)]" AriaLabel="@($"Vis detaljer: {lesson.Title}")">
+                                        <span class="st-outside__when hub-numeric">@ScheduleRules.DayName(lesson.Start.DayOfWeek) @DanishFormatHelper.TimeRange(TimeOnly.FromDateTime(lesson.Start), TimeOnly.FromDateTime(lesson.End))</span>
+                                        <span>@string.Join(" · ", new[] { lesson.Title, lesson.Location, selected.NoteOf(lesson) }.OfType<string>())</span>
+                                    </HubPressable>
+                                </li>
+                            }
+                        </ul>
+                    </HubCard>
+                }
+            </div>
+
+            <LessonDialog ScheduleId="selected.Schedule.Id" Lessons="details" Timetable="timetableLesson" OnClose="CloseLesson" />
+            <HiddenLessonsDialog Open="hiddenOpen" OpenChanged="open => hiddenOpen = open" Week="selected" />
+        }
+    </ChildContent>
+</HubPage>
+
+@code {
+    /// <summary>A calendar may fail now and then – only say so when the lessons shown are more than a few hours old.</summary>
+    private static readonly TimeSpan StaleAfter = TimeSpan.FromHours(3);
+
+    private IReadOnlyList<SchoolSchedule> schedules = [];
+    private IReadOnlyList<ChildTabs.Tab> tabs = [];
+    private SchoolWeek? selected;
+    private Guid? selectedId;
+    private DateOnly date;
+    private DateOnly monday;
+    private DateOnly firstMonday;
+    private DateOnly? chosenMonday;
+    private DayOfWeek? today;
+    private TimeOnly time;
+    private IDisposable? tick;
+    private IReadOnlyList<CalendarLesson>? details;
+    private TimetableLesson? timetableLesson;
+    private bool hiddenOpen;
+
+    /// <summary>"Uge 41 · ulige uge" – "Næste uge · uge 42 · lige uge" when looking ahead (and at the weekend).</summary>
+    private string? Subtitle
+    {
+        get
+        {
+            if (selected is null)
+            {
+                return null;
+            }
+
+            var text = ScheduleRules.WeekText(monday, date);
+            return ScheduleRules.UsesAlternatingWeeks(schedules) ? $"{text} · {ScheduleRules.ParityText(ScheduleRules.WeekOf(monday))}" : text;
+        }
+    }
+
+    /// <summary>The week the page opens on – there is no going back from it, the page is for looking ahead.</summary>
+    private bool ShowsFirstWeek => monday == firstMonday;
+
+    /// <summary>Today is only marked in its own week.</summary>
+    private DayOfWeek? ShownToday => monday == ScheduleRules.MondayOf(date) ? today : null;
+
+    /// <summary>The last day in the school's calendar – when the week shown lies beyond it.</summary>
+    private DateOnly? CalendarEnds =>
+        selected is { IsLive: true } week && Feeds.EventsFor(week.Schedule.Id) is [.., var last] && DateOnly.FromDateTime(last.End) < monday
+            ? DateOnly.FromDateTime(last.End)
+            : null;
+
+    /// <summary>When the selected schedule's calendar could not be fetched for a while.</summary>
+    private (string Title, string Text)? FeedWarning
+    {
+        get
+        {
+            if (selected is not { IsLive: true } week)
+            {
+                return null;
+            }
+
+            var status = Feeds.StatusOf(week.Schedule.Id);
+            var now = Clock.Now;
+            if (status.Problem == FeedProblem.None || (status.LastSuccess is { } last && now - last < StaleAfter))
+            {
+                return null;
+            }
+
+            var shown = status.LastSuccess is { } success
+                ? $"Viser timerne fra {DanishFormatHelper.RelativeDay(DateOnly.FromDateTime(success.DateTime), Clock.Today).ToLower(DanishFormatHelper.Culture)} kl. {DanishFormatHelper.Time(TimeOnly.FromDateTime(success.DateTime))}. "
+                : "";
+            return status.Problem == FeedProblem.Rejected
+                ? ("Kalender-linket virker ikke længere", $"{shown}Hent et nyt link fra skolens kalender, og indsæt det under indstillingerne.")
+                : ("Skemaet kunne ikke opdateres", $"{shown}Family Hub prøver igen af sig selv.");
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        Refresh();
+        School.Changed += OnChanged;
+        Feeds.Changed += OnChanged;
+        Household.Changed += OnHouseholdChanged;
+
+        // Every minute: the lesson going on moves along, and at midnight the page turns to the new day.
+        tick = Clock.SubscribeMinuteTick(now => OnChanged());
+    }
+
+    private void Refresh()
+    {
+        var now = Clock.Now;
+        date = DateOnly.FromDateTime(now.DateTime);
+        time = TimeOnly.FromDateTime(now.DateTime);
+        today = ScheduleRules.IsSchoolDay(date.DayOfWeek) ? date.DayOfWeek : null;
+        firstMonday = ScheduleRules.DisplayedMonday(date);
+
+        // A week chosen ahead stays until it has come (or "Denne uge" is tapped).
+        if (chosenMonday <= firstMonday)
+        {
+            chosenMonday = null;
+        }
+
+        monday = chosenMonday ?? firstMonday;
+
+        var household = Household.Current;
+        schedules = ScheduleLook.Ordered(School.Schedules, household);
+        var weeks = schedules.Select(s => SchoolWeek.For(s, monday, Feeds.EventsFor(s.Id), Feeds.ChangesFor(s.Id))).ToList();
+        selected = weeks.FirstOrDefault(w => w.Schedule.Id == selectedId) ?? weeks.FirstOrDefault();
+        // The list closes when its last lesson is shown again (on any screen).
+        if (selected is not { Hidden.Count: > 0 })
+        {
+            hiddenOpen = false;
+        }
+
+        tabs = [.. weeks.Select(w => new ChildTabs.Tab(w.Schedule, ScheduleLook.Name(w.Schedule, household), ScheduleLook.Color(w.Schedule, household), Hint(w), w.Changes.Count > 0))];
+    }
+
+    /// <summary>
+    /// On a school day: "Fri 14:15" (or "Ingen skole") after the name – always about today, also while looking ahead.
+    /// Nothing at the weekend.
+    /// </summary>
+    private string? Hint(SchoolWeek week)
+    {
+        if (today is not { } day)
+        {
+            return null;
+        }
+
+        var thisWeek = week.Monday == firstMonday ? week : SchoolWeek.For(week.Schedule, firstMonday, Feeds.EventsFor(week.Schedule.Id));
+        return ScheduleRules.EndText(thisWeek.DaySpan(day)).ToLower(DanishFormatHelper.Culture);
+    }
+
+    private void Step(int weeks)
+    {
+        chosenMonday = monday.AddDays(7 * weeks);
+        Refresh();
+    }
+
+    private void GoToThisWeek()
+    {
+        chosenMonday = null;
+        Refresh();
+    }
+
+    // The box goes away on every screen – the result is visible, so no message.
+    private Task AcknowledgeAsync() => selected is { } week ? Feeds.AcknowledgeAsync(week.Schedule.Id) : Task.CompletedTask;
+
+    // A calendar lesson shows the calendar's details; a lesson in the fixed timetable its subject – both a note and "Skjul".
+    private void ShowLesson(TimetableCell cell)
+    {
+        if (selected is not { } week)
+        {
+            return;
+        }
+
+        if (week.IsLive)
+        {
+            details = week.CalendarLessonsAt(cell.Day, cell.Period);
+        }
+        else
+        {
+            timetableLesson = week.TimetableLessonAt(cell.Day, cell.Period);
+        }
+    }
+
+    private void CloseLesson()
+    {
+        details = null;
+        timetableLesson = null;
+    }
+
+    private void Select(Guid id)
+    {
+        selectedId = id;
+        Refresh();
+    }
+
+    private void OnChanged() => _ = InvokeAsync(() =>
+    {
+        Refresh();
+        StateHasChanged();
+    });
+
+    private void OnHouseholdChanged(HouseholdSettings settings) => OnChanged();
+
+    public void Dispose()
+    {
+        School.Changed -= OnChanged;
+        Feeds.Changed -= OnChanged;
+        Household.Changed -= OnHouseholdChanged;
+        tick?.Dispose();
+    }
+}

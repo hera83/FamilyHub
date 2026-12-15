@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- Family Hub: familiens køkkenskærm (Blazor Server). Ét projekt, se .claude/CLAUDE.md. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+
+    <!-- Null-fejl skal fanges ved build, ikke i køkkenet. -->
+    <WarningsAsErrors>$(WarningsAsErrors);nullable</WarningsAsErrors>
+
+    <Product>Family Hub</Product>
+    <Company>Family Hub</Company>
+    <Version>0.1.0</Version>
+    <NeutralLanguage>da-DK</NeutralLanguage>
+
+    <!-- Kultur-data (dansk dato/tal-format) skal med, også i Docker. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- Undgå at publicere oversættelser af framework-beskeder til 30+ sprog. -->
+    <SatelliteResourceLanguages>da;en</SatelliteResourceLanguages>
+
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <!-- Secrets under udvikling: dotnet user-secrets, uden for projektmappen. -->
+    <UserSecretsId>familyhub-web-dev</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.12" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.12">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <!-- PDF'er til printeren (opskrifter og indkøbsliste). Community-licens: gratis for privatpersoner og små virksomheder. -->
+    <PackageReference Include="QuestPDF" Version="2026.9.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="web.tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,62 @@
+@page "/"
+@implements IDisposable
+@inject IHubClock Clock
+@inject IHouseholdService Household
+
+<HubPage Title="Hjem" HideHeader="true">
+    <section class="home-hero" aria-label="Dato og tid">
+        <p class="home-hero__date">@DanishFormatHelper.LongDate(Today) · uge @DanishFormatHelper.WeekNumber(Today)</p>
+        <p class="home-hero__time">@DanishFormatHelper.Time(TimeOnly.FromDateTime(now.DateTime))</p>
+        <h1 class="home-hero__greeting" tabindex="-1">@Greeting</h1>
+    </section>
+
+    <div class="home-widgets hub-compact">
+        @foreach (var widget in AppMenu.Widgets)
+        {
+            <div class="home-widget home-widget--@widget.Size.ToString().ToLowerInvariant()">
+                <DynamicComponent Type="widget.Component" />
+            </div>
+        }
+    </div>
+</HubPage>
+
+@code {
+    private DateTimeOffset now;
+    private string householdName = "";
+    private IDisposable? tick;
+
+    private DateOnly Today => DateOnly.FromDateTime(now.DateTime);
+
+    private string Greeting
+    {
+        get
+        {
+            var greeting = DanishFormatHelper.Greeting(TimeOnly.FromDateTime(now.DateTime));
+            return string.IsNullOrWhiteSpace(householdName) ? greeting : $"{greeting}, {householdName}";
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        now = Clock.Now;
+        householdName = Household.Current.Name;
+        tick = Clock.SubscribeMinuteTick(time => _ = InvokeAsync(() =>
+        {
+            now = time;
+            StateHasChanged();
+        }));
+        Household.Changed += OnHouseholdChanged;
+    }
+
+    private void OnHouseholdChanged(HouseholdSettings settings) => _ = InvokeAsync(() =>
+    {
+        householdName = settings.Name;
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        tick?.Dispose();
+        Household.Changed -= OnHouseholdChanged;
+    }
+}

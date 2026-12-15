@@ -2,13 +2,13 @@
 
 ## Inter (skrifttype)
 
-`src/FamilyHub.UI/wwwroot/fonts/inter-latin-wght-normal.woff2`
+`web/wwwroot/fonts/inter-latin-wght-normal.woff2`
 Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter).
-Licenseret under SIL Open Font License 1.1 – se `src/FamilyHub.UI/wwwroot/fonts/Inter-LICENSE.txt`.
+Licenseret under SIL Open Font License 1.1 – se `web/wwwroot/fonts/Inter-LICENSE.txt`.
 
 ## Feather Icons
 
-De fleste ikoner i `src/FamilyHub.UI/Components/Icons/IconPaths.cs` er fra Feather (https://feathericons.com).
+De fleste ikoner i `web/components/Ui/Icons/IconPaths.cs` er fra Feather (https://feathericons.com).
 
 The MIT License (MIT)
 

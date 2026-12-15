@@ -1,8 +1,7 @@
 # Family Hub-kiosk på Raspberry Pi
 
 Pi'en viser kun Family Hub i fuld skærm. Selve appen kører i Docker på serveren (se [README.md](../../README.md)).
-Filerne her bliver lagt på Pi'en af `deploy/opsaet-kiosk.ps1`. Hele vejledningen står i
-[docs/raspberry-pi.md](../../docs/raspberry-pi.md).
+Filerne her bliver lagt på Pi'en af `deploy/opsaet-kiosk.ps1` (se afsnittet "Gør Pi'en til køkkenskærm" i README.md).
 
 | Fil | Hvad den gør |
 |---|---|
