@@ -1,7 +1,7 @@
 @attribute [Microsoft.AspNetCore.Components.Route(MealPlanRoutes.Path)]
 @implements IDisposable
 @inject MealPlanService MealPlan
-@inject RecipeService Recipes
+@inject IRecipeManager Recipes
 @inject IHubClock Clock
 @inject NavigationManager Navigation
 @inject IToastService Toasts
@@ -18,7 +18,7 @@
                 Madplanen virker, men retterne skal skrives selv, indtil nøglen til opskriftsbogen er sat ind på serveren.
             </InfoBox>
         }
-        else if (Recipes.Status.Problem == RecipeApiError.Unauthorized)
+        else if (Recipes.Status.Problem == RecipeBookProblem.Unauthorized)
         {
             <InfoBox Tone="HubTone.Danger" Title="Opskriftsbogen afviste nøglen">
                 Opskrifterne kan ikke hentes. Tjek nøglen til opskriftsbogen på serveren.
@@ -96,7 +96,7 @@
 
     // The worker refreshes every 15 minutes; warn when the copy is clearly older than that.
     private bool IsStale =>
-        Recipes.Status.Problem is RecipeApiError.Offline or RecipeApiError.Failed
+        Recipes.Status.Problem is RecipeBookProblem.Offline or RecipeBookProblem.Failed
         && (Recipes.Status.LastSuccess is not { } last || Clock.Now - last > TimeSpan.FromMinutes(30));
 
     private string StaleText => Recipes.Status.LastSuccess is { } last
@@ -207,7 +207,7 @@
     }
 
     // The dish shows up on the day – no message needed (the feedback standard).
-    private async Task PickRecipeAsync(Recipe recipe)
+    private async Task PickRecipeAsync(RecipeDto recipe)
     {
         if (pickerDay is not { } day)
         {

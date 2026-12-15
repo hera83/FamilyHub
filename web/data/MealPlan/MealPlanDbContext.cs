@@ -1,8 +1,8 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.EntityFrameworkCore;
 using web.Managers.MealPlans;
+using web.Managers.Recipes.Dtos;
 using web.Managers.ShoppingLists;
-using web.Services.RecipeBook;
 
 namespace web.Data.MealPlan;
 

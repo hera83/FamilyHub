@@ -1,6 +1,6 @@
 using web.Managers.MealPlans;
-using web.Managers.Recipes;
-using web.Services.RecipeBook;
+using web.Managers.Recipes.Rules;
+using web.Repositories.RecipeBookSnapshots.Dtos;
 
 namespace web.Managers.ShoppingLists;
 
@@ -181,7 +181,7 @@ public sealed record ShoppingInput
     public DateOnly From { get; init; }
 
     /// <summary>The week's dishes, each with its recipe from the book (null for own dishes and deleted recipes).</summary>
-    public IReadOnlyList<(PlannedDish Dish, Recipe? Recipe)> Dishes { get; init; } = [];
+    public IReadOnlyList<(PlannedDish Dish, RecipeDto? Recipe)> Dishes { get; init; } = [];
 
     public IReadOnlyList<FixedItem> FixedItems { get; init; } = [];
 

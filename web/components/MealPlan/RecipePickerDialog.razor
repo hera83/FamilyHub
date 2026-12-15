@@ -10,8 +10,7 @@
     copies it into the recipe book, so the meal plan only ever points at the book, and the family can edit it there.
     The book is always where the picker starts.
 *@
-@inject RecipeService Recipes
-@inject IMambenoService Mambeno
+@inject IRecipeManager Recipes
 @inject IToastService Toasts
 @inject IJSRuntime JS
 @implements IAsyncDisposable
@@ -19,7 +18,7 @@
 <HubDialog Open="Day is not null" OpenChanged="OnOpenChanged" Title="@DialogTitle" Size="DialogSize.Large" Footer="@(preview is null ? null : PreviewFooter)">
     @if (preview is { } shown)
     {
-        <InspirationPreview Recipe="shown" InBook="@(Inspiration.FindInBook(shown, Recipes.Recipes) is not null)" CanCopy="Recipes.IsConfigured" />
+        <InspirationPreview Recipe="shown" InBook="@(Recipes.FindInBook(shown) is not null)" CanCopy="Recipes.IsConfigured" />
     }
 
     @* Kept alive (only hidden) behind the preview, so "Tilbage" returns to the same search, filters and pages. *@
@@ -31,14 +30,14 @@
             </InfoBox>
         }
 
-        @if (!Replacing || Mambeno.IsConfigured)
+        @if (!Replacing || Recipes.HasInspiration)
         {
             <div class="mp-picker__modes">
                 @if (!Replacing)
                 {
                     <HubChoice TValue="DinnerCourse" Label="Ret" Options="CourseOptions" Value="Course" ValueChanged="OnCourseChanged" />
                 }
-                @if (Mambeno.IsConfigured)
+                @if (Recipes.HasInspiration)
                 {
                     <HubChoice TValue="PickerSource" Label="Find retten i" Options="SourceOptions" Value="source" ValueChanged="OnSourceChanged" />
                 }
@@ -94,7 +93,7 @@
                             @if (Typed is { } typed)
                             {
                                 <HubListItem Title="@($"Brug »{typed}«")" Subtitle="Egen ret – kommer ikke i opskriftsbogen" Icon="IconName.Edit" OnClick="UseTypedAsync" />
-                                @if (Mambeno.IsConfigured)
+                                @if (Recipes.HasInspiration)
                                 {
                                     <HubListItem Title="@($"Find »{typed}« i Mambeno")" Subtitle="Inspiration – flere tusinde opskrifter" Icon="IconName.Sparkles"
                                                  OnClick="() => OnSourceChanged(PickerSource.Inspiration)" />
@@ -108,7 +107,7 @@
                             <ChildContent>Vælg en anden kategori, eller skriv retten selv.</ChildContent>
                             <Actions>
                                 <HubButton OnClick="() => OnCategoryChanged(null)">Vis alle</HubButton>
-                                @if (Mambeno.IsConfigured)
+                                @if (Recipes.HasInspiration)
                                 {
                                     <HubButton Icon="IconName.Sparkles" OnClick="() => OnSourceChanged(PickerSource.Inspiration)">Find inspiration</HubButton>
                                 }
@@ -137,7 +136,7 @@
     private string search = "";
     private int? categoryId;
     private DateOnly? shownDay;
-    private IReadOnlyList<Recipe> results = [];
+    private IReadOnlyList<RecipeDto> results = [];
     private IReadOnlyList<ChoiceOption<int?>> categoryOptions = [];
     private PickerSource source;
     private MambenoRecipe? preview;
@@ -172,7 +171,7 @@
 
     /// <summary>A recipe from the book – also a Mambeno recipe, once it has been copied into the book.</summary>
     [Parameter]
-    public EventCallback<Recipe> OnPickRecipe { get; set; }
+    public EventCallback<RecipeDto> OnPickRecipe { get; set; }
 
     /// <summary>The family's own dish, typed in the search field.</summary>
     [Parameter]
@@ -314,7 +313,7 @@
         }
 
         // Already copied (same title): use the book's recipe – also if the family has edited it since.
-        if (Inspiration.FindInBook(recipe, Recipes.Recipes) is { } existing)
+        if (Recipes.FindInBook(recipe) is { } existing)
         {
             await OnPickRecipe.InvokeAsync(existing);
             return;
@@ -327,7 +326,7 @@
             return;
         }
 
-        var copy = await Recipes.CreateRecipeAsync(Inspiration.ToDraft(recipe, Recipes.Categories, Course));
+        var copy = await Recipes.CopyInspirationAsync(recipe, Course);
         Toasts.Success($"{copy.Title} er gemt i opskriftsbogen");
         await OnPickRecipe.InvokeAsync(copy);
     }

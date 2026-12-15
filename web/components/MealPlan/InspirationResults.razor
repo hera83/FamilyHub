@@ -4,10 +4,8 @@
     a time filter, and the list grows 30 at a time with "Vis flere". Tapping a recipe opens a preview in the picker –
     the recipe is only copied into the recipe book when the family chooses it there.
 *@
-@inject IMambenoService Mambeno
-@inject RecipeService Recipes
+@inject IRecipeManager Recipes
 @inject IJSRuntime JS
-@inject ILogger<InspirationResults> Logger
 @implements IAsyncDisposable
 
 <div class="mp-inspiration" @ref="root">
@@ -31,7 +29,7 @@
     <div class="mp-inspiration__results">
         @if (error is not null)
         {
-            <InfoBox Tone="HubTone.Warning" Title="@error.Message" Icon="@(error.Error == MambenoError.Offline ? IconName.WifiOff : null)">
+            <InfoBox Tone="HubTone.Warning" Title="@error.Message" Icon="@(error.Problem == MambenoProblem.Offline ? IconName.WifiOff : null)">
                 <ChildContent>Opskriftsbogen virker stadig.</ChildContent>
                 <Actions>
                     <HubButton Icon="IconName.Refresh" OnClick="RetryAsync">Prøv igen</HubButton>
@@ -58,7 +56,7 @@
                             <span class="mp-inspiration__icon"><Icon Name="IconName.Sparkles" /></span>
                         </Leading>
                         <Trailing>
-                            @if (Inspiration.FindInBook(recipe, Recipes.Recipes) is not null)
+                            @if (Recipes.FindInBook(recipe) is not null)
                             {
                                 <HubBadge Tone="HubTone.Success">I opskriftsbogen</HubBadge>
                             }
@@ -204,12 +202,11 @@
     {
         try
         {
-            categories = await Mambeno.GetCategoriesAsync();
+            categories = await Recipes.GetInspirationCategoriesAsync();
         }
-        catch (MambenoException ex)
+        catch (MambenoException)
         {
-            // The search still works without the chips; the list shows the problem if Mambeno is down.
-            Logger.LogInformation("Mambeno categories not shown: {Message}", ex.Message);
+            // The search still works without the chips; the list shows the problem if Mambeno is down. The manager logs it.
         }
     }
 
@@ -291,7 +288,7 @@
                 await Task.Delay(SearchDelay, token);
             }
 
-            var result = await Mambeno.SearchRecipesAsync(Query(1), token);
+            var result = await Recipes.SearchInspirationAsync(Query(1), token);
             if (current != version)
             {
                 return;
@@ -327,7 +324,7 @@
     private async Task MoreAsync()
     {
         var current = version;
-        var result = await Mambeno.SearchRecipesAsync(Query(page + 1));
+        var result = await Recipes.SearchInspirationAsync(Query(page + 1));
         if (current != version)
         {
             return;

@@ -3,8 +3,8 @@ using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using web.Components.MealPlan;
 using web.Extensions;
-using web.Managers.Recipes;
-using web.Services.RecipeBook;
+using web.Managers.Recipes.Rules;
+using web.Repositories.RecipeBookSnapshots.Dtos;
 
 namespace web.Managers.PrintJobs;
 
@@ -29,10 +29,10 @@ public static class RecipePdf
     }
 
     /// <summary>The PDF. <paramref name="photo"/> is the recipe's photo (jpg/png/webp/gif) or null; a photo that cannot be read is left out.</summary>
-    public static byte[] Create(Recipe recipe, byte[]? photo, DateOnly printedOn) => Compose(recipe, photo, printedOn).GeneratePdf();
+    public static byte[] Create(RecipeDto recipe, byte[]? photo, DateOnly printedOn) => Compose(recipe, photo, printedOn).GeneratePdf();
 
     /// <summary>The document before it becomes a PDF – tests and previews render it to images.</summary>
-    internal static IDocument Compose(Recipe recipe, byte[]? photo, DateOnly printedOn)
+    internal static IDocument Compose(RecipeDto recipe, byte[]? photo, DateOnly printedOn)
     {
         ArgumentNullException.ThrowIfNull(recipe);
         var image = TryLoad(photo);
@@ -77,7 +77,7 @@ public static class RecipePdf
     }
 
     /// <summary>"Aftensmad", the title and "35 min · 4 personer · Let".</summary>
-    private static void ComposeHeader(IContainer container, Recipe recipe) => container.Column(column =>
+    private static void ComposeHeader(IContainer container, RecipeDto recipe) => container.Column(column =>
     {
         column.Spacing(4);
         if (recipe.HasCategory)
@@ -97,7 +97,7 @@ public static class RecipePdf
     });
 
     /// <summary>Ingredients on the left, steps on the right – or whichever of them the recipe has, full width.</summary>
-    private static void ComposeBody(IContainer container, Recipe recipe)
+    private static void ComposeBody(IContainer container, RecipeDto recipe)
     {
         var hasIngredients = recipe.Ingredients.Count > 0;
         var hasSteps = recipe.Steps.Count > 0;
@@ -124,7 +124,7 @@ public static class RecipePdf
         });
     }
 
-    private static void ComposeIngredients(IContainer container, Recipe recipe) => container.Column(column =>
+    private static void ComposeIngredients(IContainer container, RecipeDto recipe) => container.Column(column =>
     {
         column.Spacing(5);
         column.Item().PaddingBottom(4).Text("Ingredienser").FontSize(14).Bold();
@@ -174,7 +174,7 @@ public static class RecipePdf
             column.Item().Text(notes).FontColor(Muted);
         });
 
-    private static string FooterText(Recipe recipe, DateOnly printedOn)
+    private static string FooterText(RecipeDto recipe, DateOnly printedOn)
     {
         var date = printedOn.ToString("d. MMMM yyyy", DanishFormatHelper.Culture);
         return recipe.Author.Length > 0 ? $"Opskrift af {recipe.Author} · Udskrevet {date}" : $"Udskrevet {date}";

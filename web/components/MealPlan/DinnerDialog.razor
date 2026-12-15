@@ -92,7 +92,7 @@
 
     /// <summary>The dish's recipe from the local copy of the recipe book, if it has one (and it still exists).</summary>
     [Parameter]
-    public Recipe? Recipe { get; set; }
+    public RecipeDto? Recipe { get; set; }
 
     [Parameter]
     public DateOnly Today { get; set; }
@@ -115,7 +115,7 @@
             ? $"{DanishFormatHelper.RelativeDay(day, Today).ToLower(DanishFormatHelper.Culture)}, {DanishFormatHelper.LongDate(day).ToLower(DanishFormatHelper.Culture)}"
             : DanishFormatHelper.LongDate(day).ToLower(DanishFormatHelper.Culture);
 
-    private static IReadOnlyList<(IconName Icon, string Text)> Facts(Recipe recipe)
+    private static IReadOnlyList<(IconName Icon, string Text)> Facts(RecipeDto recipe)
     {
         var facts = new List<(IconName, string)>();
         if (DinnerLook.Time(recipe) is { } time)
@@ -158,7 +158,7 @@
 
     public void Dispose() => jobs?.Dispose();
 
-    private async Task PrintAsync(Recipe recipe)
+    private async Task PrintAsync(RecipeDto recipe)
     {
         PrintJob job;
         try

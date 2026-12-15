@@ -27,6 +27,8 @@ public class WebDbContext(DbContextOptions<WebDbContext> options) : DbContext(op
 
     public DbSet<SchoolCalendarCache> SchoolCalendarCaches => Set<SchoolCalendarCache>();
 
+    public DbSet<RecipeBookSnapshot> RecipeBookSnapshots => Set<RecipeBookSnapshot>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

@@ -1,4 +1,5 @@
 using web.Infrastructure.Time;
+using web.Repositories.RecipeBookSnapshots.Dtos;
 using web.Services.Print;
 using web.Services.RecipeBook;
 
@@ -21,7 +22,7 @@ public sealed class RecipePrinter(PrintService printing, IHttpClientFactory http
     /// Prints the recipe and returns the job at once (the printer starts a moment later). In colour when it has a photo,
     /// otherwise black and white. Throws <see cref="PrintApiException"/> with a Danish message.
     /// </summary>
-    public async Task<PrintJob> PrintAsync(Recipe recipe, CancellationToken cancellationToken = default)
+    public async Task<PrintJob> PrintAsync(RecipeDto recipe, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(recipe);
         if (!printing.IsConfigured)
@@ -39,7 +40,7 @@ public sealed class RecipePrinter(PrintService printing, IHttpClientFactory http
         return await printing.PrintPdfAsync(pdf, new PrintOptions { Color = photo is not null }, cancellationToken);
     }
 
-    private async Task<byte[]?> TryDownloadPhotoAsync(Recipe recipe, CancellationToken cancellationToken)
+    private async Task<byte[]?> TryDownloadPhotoAsync(RecipeDto recipe, CancellationToken cancellationToken)
     {
         if (!Uri.TryCreate(recipe.ImageUrl, UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https"))
         {

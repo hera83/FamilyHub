@@ -1,10 +1,10 @@
-using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using System.Globalization;
 using web.Data.MealPlan;
 using web.Extensions;
 using web.Infrastructure.Time;
 using web.Managers.MealPlans;
-using web.Managers.Recipes;
+using web.Managers.Recipes.Interfaces;
 
 namespace web.Managers.ShoppingLists;
 
@@ -17,7 +17,7 @@ namespace web.Managers.ShoppingLists;
 public sealed class ShoppingListService(
     IDbContextFactory<MealPlanDbContext> databases,
     MealPlanService mealPlan,
-    RecipeService recipes,
+    IRecipeManager recipes,
     IHubClock clock,
     ILogger<ShoppingListService> logger)
 {

@@ -2,7 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using web.Data.MealPlan;
 using web.Extensions;
 using web.Infrastructure.Time;
-using web.Services.RecipeBook;
+using web.Managers.Recipes.Dtos;
+using web.Repositories.RecipeBookSnapshots.Dtos;
 
 namespace web.Managers.MealPlans;
 
@@ -47,7 +48,7 @@ public sealed class MealPlanService(IDbContextFactory<MealPlanDbContext> databas
     }
 
     /// <summary>Plans a recipe as the day's <paramref name="course"/> – replaces that course if it was planned.</summary>
-    public Task<PlannedDish> PlanRecipeAsync(DateOnly date, DinnerCourse course, Recipe recipe, CancellationToken cancellationToken = default)
+    public Task<PlannedDish> PlanRecipeAsync(DateOnly date, DinnerCourse course, RecipeDto recipe, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(recipe);
         return SaveAsync(new PlannedDish(date, course, recipe.Id, Limit(recipe.Title, RecipeDraft.MaxTitleLength)), cancellationToken);
@@ -324,7 +325,7 @@ public static class MealPlanRules
     /// The recipe book's category that fits a course – "Dessert" for desserts, a "Forret"/"Forretter" category for
     /// starters – so the picker starts there. Null (all recipes) for the main course, or when the book has no such category.
     /// </summary>
-    public static int? CategoryFor(DinnerCourse course, IEnumerable<RecipeCategory> categories)
+    public static int? CategoryFor(DinnerCourse course, IEnumerable<RecipeCategoryDto> categories)
     {
         var word = course switch
         {

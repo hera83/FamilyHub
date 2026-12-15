@@ -25,6 +25,7 @@ using web.Managers.Households.Interfaces;
 using web.Managers.MealPlans;
 using web.Managers.PrintJobs;
 using web.Managers.Recipes;
+using web.Managers.Recipes.Interfaces;
 using web.Managers.SchoolCalendars;
 using web.Managers.SchoolCalendars.Interfaces;
 using web.Managers.SchoolSchedules;
@@ -42,6 +43,8 @@ using web.Repositories.LegacyImports;
 using web.Repositories.LegacyImports.Interfaces;
 using web.Repositories.Logs;
 using web.Repositories.Logs.Interfaces;
+using web.Repositories.RecipeBookSnapshots;
+using web.Repositories.RecipeBookSnapshots.Interfaces;
 using web.Repositories.SchoolCalendarCaches;
 using web.Repositories.SchoolCalendarCaches.Interfaces;
 using web.Repositories.SchoolSchedules;
@@ -50,8 +53,10 @@ using web.Services.Dexcom;
 using web.Services.Google;
 using web.Services.Google.Interfaces;
 using web.Services.Mambeno;
+using web.Services.Mambeno.Interfaces;
 using web.Services.Print;
 using web.Services.RecipeBook;
+using web.Services.RecipeBook.Interfaces;
 using web.Services.SchoolCalendar;
 using web.Services.SchoolCalendar.Interfaces;
 
@@ -100,7 +105,7 @@ builder.Services.AddOptions<FamilyHubOptions>()
     .Validate(o => TimeZoneResolver.TryFind(o.TimeZone, out _), "FamilyHub:TimeZone er ikke en kendt tidszone (brug fx 'Europe/Copenhagen').")
     .ValidateOnStart();
 
-// The external systems. An empty address or key = not set up (except the recipe book, which always has an address).
+// The external systems that are still options classes (rebuilt in step 11-12). An empty address or key = not set up.
 builder.Services.AddOptions<PrintApiOptions>()
     .Bind(builder.Configuration.GetSection(PrintApiOptions.SectionName))
     .Validate(o => string.IsNullOrWhiteSpace(o.BaseUrl) || o.TryGetBaseUri(out _),
@@ -110,16 +115,6 @@ builder.Services.AddOptions<DexcomOptions>()
     .Bind(builder.Configuration.GetSection(DexcomOptions.SectionName))
     .Validate(o => string.IsNullOrWhiteSpace(o.BaseUrl) || o.TryGetBaseUri(out _),
         $"{DexcomOptions.SectionName}:BaseUrl skal være tom eller en http(s)-adresse, fx https://dexcom.appcore.cc.")
-    .ValidateOnStart();
-builder.Services.AddOptions<MambenoOptions>()
-    .Bind(builder.Configuration.GetSection(MambenoOptions.SectionName))
-    .Validate(o => string.IsNullOrWhiteSpace(o.BaseUrl) || o.TryGetBaseUri(out _),
-        $"{MambenoOptions.SectionName}:BaseUrl skal være tom eller en http(s)-adresse, fx https://mambeno.appcore.cc.")
-    .ValidateOnStart();
-builder.Services.AddOptions<RecipeApiOptions>()
-    .Bind(builder.Configuration.GetSection(RecipeApiOptions.SectionName))
-    .Validate(o => o.TryGetBaseUri(out _),
-        $"{RecipeApiOptions.SectionName}:BaseUrl skal være en http(s)-adresse, fx https://opskriftsbog.ramskov.pro/api/v1.")
     .ValidateOnStart();
 
 // Clock and data folder.
@@ -136,8 +131,8 @@ builder.Services.AddDataProtection()
 builder.Services.AddHttpClient();
 builder.Services.AddHttpClient(PrintApiClient.HttpClientName);
 builder.Services.AddHttpClient(DexcomService.HttpClientName);
-builder.Services.AddHttpClient(MambenoService.HttpClientName);
-builder.Services.AddHttpClient(RecipeApiClient.HttpClientName);
+builder.Services.AddHttpClient(MambenoHttpClientFactory.HttpClientName);
+builder.Services.AddHttpClient(RecipeBookHttpClientFactory.HttpClientName);
 builder.Services.AddHttpClient(RecipePrinter.HttpClientName);
 builder.Services.AddHttpClient(GoogleHttpClientFactory.HttpClientName);
 // A school calendar link holds a private key (in the query or, e.g. at Google, in the path) - so no request logging for it.
@@ -166,6 +161,7 @@ builder.Services.AddSingleton<ICalendarPreferenceRepository, CalendarPreferenceR
 builder.Services.AddSingleton<ICalendarSnapshotRepository, CalendarSnapshotRepository>();
 builder.Services.AddSingleton<ISchoolScheduleRepository, SchoolScheduleRepository>();
 builder.Services.AddSingleton<ISchoolCalendarCacheRepository, SchoolCalendarCacheRepository>();
+builder.Services.AddSingleton<IRecipeBookSnapshotRepository, RecipeBookSnapshotRepository>();
 
 // Import of the old data from before app.db (infrastructure/LegacyData). The imports run in this order: the keys first.
 builder.Services.AddSingleton<LegacyDataFolder>();
@@ -176,6 +172,7 @@ builder.Services.AddSingleton<ILegacyDataImport, CalendarPreferencesImport>();
 builder.Services.AddSingleton<ILegacyDataImport, CalendarSnapshotImport>();
 builder.Services.AddSingleton<ILegacyDataImport, SchoolSchedulesImport>();
 builder.Services.AddSingleton<ILegacyDataImport, SchoolCalendarCachesImport>();
+builder.Services.AddSingleton<ILegacyDataImport, RecipeBookSnapshotImport>();
 builder.Services.AddSingleton<LegacyDataImporter>();
 
 // Managers
@@ -183,7 +180,7 @@ builder.Services.AddSingleton<IHouseholdManager, HouseholdManager>();
 builder.Services.AddSingleton<ICalendarManager, CalendarManager>();
 builder.Services.AddSingleton<ISchoolScheduleManager, SchoolScheduleManager>();
 builder.Services.AddSingleton<ISchoolCalendarManager, SchoolCalendarManager>();
-builder.Services.AddSingleton<RecipeService>();
+builder.Services.AddSingleton<IRecipeManager, RecipeManager>();
 builder.Services.AddSingleton<MealPlanService>();
 builder.Services.AddSingleton<ShoppingListService>();
 builder.Services.AddSingleton<PrintService>();
@@ -194,12 +191,16 @@ builder.Services.AddSingleton<GlucoseMonitor>();
 // Eksterne services
 builder.Services.AddSingleton<PrintApiClient>();
 builder.Services.AddSingleton<IDexcomService, DexcomService>();
-builder.Services.AddSingleton<IMambenoService, MambenoService>();
-builder.Services.AddSingleton<RecipeApiClient>();
 builder.Services.AddSingleton<IGoogleConfigurationProvider, GoogleConfigurationProvider>();
 builder.Services.AddSingleton<GoogleHttpClientFactory>();
 builder.Services.AddSingleton<IGoogleService, GoogleService>();
 builder.Services.AddSingleton<ISchoolCalendarService, SchoolCalendarService>();
+builder.Services.AddSingleton<IRecipeBookConfigurationProvider, RecipeBookConfigurationProvider>();
+builder.Services.AddSingleton<RecipeBookHttpClientFactory>();
+builder.Services.AddSingleton<IRecipeBookService, RecipeBookService>();
+builder.Services.AddSingleton<IMambenoConfigurationProvider, MambenoConfigurationProvider>();
+builder.Services.AddSingleton<MambenoHttpClientFactory>();
+builder.Services.AddSingleton<IMambenoService, MambenoService>();
 
 // The screen's own UI services: one per screen (Blazor circuit).
 builder.Services.AddScoped<IToastService, ToastService>();
@@ -217,6 +218,18 @@ builder.Services.AddHostedService<SchoolCalendarSyncWorker>();
 
 var app = builder.Build();
 
+// A wrong address is a mistake in the setup, so the app stops at start with the key's name (an empty key is fine: not set up).
+// The recipe book always has an address; Mambeno may be empty.
+if (!RecipeBookSettings.TryGetBaseUri(app.Configuration[$"{RecipeBookConfigurationProvider.Section}:BaseUrl"], out _))
+{
+    throw new InvalidOperationException($"{RecipeBookConfigurationProvider.Section}:BaseUrl skal være en http(s)-adresse, fx https://opskriftsbog.ramskov.pro/api/v1.");
+}
+var mambenoBaseUrl = app.Configuration[$"{MambenoConfigurationProvider.Section}:BaseUrl"];
+if (!string.IsNullOrWhiteSpace(mambenoBaseUrl) && !MambenoSettings.TryGetBaseUri(mambenoBaseUrl, out _))
+{
+    throw new InvalidOperationException($"{MambenoConfigurationProvider.Section}:BaseUrl skal være tom eller en http(s)-adresse, fx https://mambeno.appcore.cc.");
+}
+
 // app.db: migrations, start data, the old data and the household, before anything uses the database or DataProtection.
 await using (var scope = app.Services.CreateAsyncScope())
 {
@@ -225,11 +238,12 @@ await using (var scope = app.Services.CreateAsyncScope())
     await DataSeeder.SeedAsync(dbContext);
     await scope.ServiceProvider.GetRequiredService<LegacyDataImporter>().RunAsync();
 
-    // The household, the calendar and the school are read once here, so every screen has them from the first request.
+    // The household, the calendar, the school and the recipe book are read once here, so every screen has them from the first request.
     await scope.ServiceProvider.GetRequiredService<IHouseholdManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<ICalendarManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<ISchoolScheduleManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<ISchoolCalendarManager>().LoadAsync();
+    await scope.ServiceProvider.GetRequiredService<IRecipeManager>().LoadAsync();
 }
 
 // The error page (/Error) in all environments. GlobalExceptionHandler logs, so the middleware must not log a second time.

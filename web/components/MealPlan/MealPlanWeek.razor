@@ -111,7 +111,7 @@
 
     /// <summary>Looks a recipe up in the local copy of the recipe book.</summary>
     [Parameter, EditorRequired]
-    public Func<int, Recipe?> FindRecipe { get; set; } = id => null;
+    public Func<int, RecipeDto?> FindRecipe { get; set; } = id => null;
 
     [Parameter]
     public DateOnly Today { get; set; }
@@ -179,7 +179,7 @@
         return Dishes.ContainsKey(day) ? css + " mp-day--planned" : css;
     }
 
-    private static string AriaLabel(PlannedDish dish, Recipe? recipe) =>
+    private static string AriaLabel(PlannedDish dish, RecipeDto? recipe) =>
         $"{DanishFormatHelper.LongDate(dish.Date)}, {dish.Course.Label().ToLower(DanishFormatHelper.Culture)}: {DinnerLook.Title(dish, recipe)}";
 
     private static string Iso(DateOnly day) => day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);

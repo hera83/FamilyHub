@@ -2,42 +2,22 @@ using System.Net;
 
 namespace web.Services.Mambeno;
 
-/// <summary>What went wrong when reading the Mambeno API – decides what the UI says.</summary>
-public enum MambenoError
-{
-    /// <summary>No address or API key in the configuration.</summary>
-    NotConfigured,
-
-    /// <summary>The API could not be reached – it is down, or the address is wrong.</summary>
-    Offline,
-
-    /// <summary>The API key was rejected (401/403).</summary>
-    Unauthorized,
-
-    /// <summary>The request was rejected (400), e.g. a filter the API does not accept.</summary>
-    Invalid,
-
-    /// <summary>Anything else (5xx, unreadable answer). Details are in the log.</summary>
-    Failed,
-}
-
 /// <summary>
-/// A failed call to the Mambeno API. <see cref="Exception.Message"/> is short, Danish and fit for a toast or an InfoBox.
-/// A recipe or category that does not exist is not an error – those calls return <c>null</c>.
+/// A failed call to the Mambeno API. <see cref="Problem"/> tells the screen what to say; the message is short and Danish, because the
+/// family sees it. It never contains the key. A recipe or category that does not exist is not an error: those calls return null.
 /// </summary>
-public sealed class MambenoException(MambenoError error, string message, HttpStatusCode? statusCode = null, Exception? innerException = null)
-    : Exception(message, innerException)
+public class MambenoException(
+    HttpStatusCode statusCode,
+    MambenoProblem problem,
+    string message,
+    HttpStatusCode? upstreamStatusCode = null,
+    Exception? innerException = null) : Exception(message, innerException)
 {
-    public MambenoError Error { get; } = error;
+    /// <summary>The status code the app answers with (see GlobalExceptionHandler).</summary>
+    public HttpStatusCode StatusCode { get; } = statusCode;
 
-    public HttpStatusCode? StatusCode { get; } = statusCode;
+    public MambenoProblem Problem { get; } = problem;
 
-    internal static MambenoException NotConfigured() =>
-        new(MambenoError.NotConfigured, "Mambeno er ikke sat op endnu.");
-
-    internal static MambenoException Offline(Exception inner) =>
-        new(MambenoError.Offline, "Mambeno kan ikke nås lige nu.", innerException: inner);
-
-    internal static MambenoException Unreadable(Exception inner) =>
-        new(MambenoError.Failed, "Mambeno svarede med noget uventet.", innerException: inner);
+    /// <summary>The API's own status code, or null if it could not be reached.</summary>
+    public HttpStatusCode? UpstreamStatusCode { get; } = upstreamStatusCode;
 }

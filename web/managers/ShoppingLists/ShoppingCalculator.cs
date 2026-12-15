@@ -2,8 +2,8 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using web.Extensions;
 using web.Managers.MealPlans;
-using web.Managers.Recipes;
-using web.Services.RecipeBook;
+using web.Managers.Recipes.Rules;
+using web.Repositories.RecipeBookSnapshots.Dtos;
 
 namespace web.Managers.ShoppingLists;
 
@@ -78,7 +78,7 @@ public static partial class ShoppingCalculator
     /// <summary>
     /// A recipe's ingredient lines as needs – without sub-headings. A range ("700-800 g mel") counts as its largest number.
     /// </summary>
-    public static IEnumerable<GroceryNeed> NeedsFrom(Recipe recipe, string source)
+    public static IEnumerable<GroceryNeed> NeedsFrom(RecipeDto recipe, string source)
     {
         ArgumentNullException.ThrowIfNull(recipe);
         foreach (var ingredient in recipe.Ingredients)

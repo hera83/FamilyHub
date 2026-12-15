@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 using web.Extensions;
-using web.Managers.Recipes;
+using web.Managers.Recipes.Rules;
 
 namespace web.Managers.ShoppingLists;
 

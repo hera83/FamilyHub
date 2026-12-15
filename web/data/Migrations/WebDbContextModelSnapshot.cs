@@ -222,6 +222,28 @@ namespace web.data.Migrations
                     b.ToTable("LegacyImports");
                 });
 
+            modelBuilder.Entity("web.Data.Models.RecipeBookSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(67108864)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("RecipeBookSnapshots");
+                });
+
             modelBuilder.Entity("web.Data.Models.SchoolCalendarCache", b =>
                 {
                     b.Property<Guid>("Id")
