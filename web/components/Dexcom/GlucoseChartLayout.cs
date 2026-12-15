@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text;
 using web.Extensions;
-using web.Managers.Glucose;
-using web.Services.Dexcom;
+using web.Managers.Glucose.Dtos;
+using web.Managers.Glucose.Rules;
 
 namespace web.Components.Dexcom;
 

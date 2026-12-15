@@ -1,5 +1,5 @@
 using web.Components.Ui;
-using web.Managers.Glucose;
+using web.Managers.Glucose.Dtos;
 
 namespace web.Components.Dexcom;
 

@@ -1,6 +1,6 @@
 @attribute [Microsoft.AspNetCore.Components.Route(DexcomRoutes.SettingsPath)]
 @implements IDisposable
-@inject GlucoseMonitor Glucose
+@inject IGlucoseManager Glucose
 @inject IHubClock Clock
 @inject IToastService Toasts
 @inject ILogger<DexcomSettingsPage> Logger

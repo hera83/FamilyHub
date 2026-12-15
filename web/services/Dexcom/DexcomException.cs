@@ -2,44 +2,26 @@ using System.Net;
 
 namespace web.Services.Dexcom;
 
-/// <summary>What went wrong when reading the glucose API – decides what the UI says.</summary>
-public enum DexcomError
-{
-    /// <summary>No address or API key in the configuration.</summary>
-    NotConfigured,
-
-    /// <summary>The API could not be reached – it is down, or the address is wrong.</summary>
-    Offline,
-
-    /// <summary>The API key was rejected (401/403).</summary>
-    Unauthorized,
-
-    /// <summary>The API has no reading yet (404).</summary>
-    NoData,
-
-    /// <summary>The request was rejected (400), e.g. a period the API does not accept.</summary>
-    Invalid,
-
-    /// <summary>Anything else (5xx, unreadable answer). Details are in the log.</summary>
-    Failed,
-}
-
 /// <summary>
-/// A failed call to the glucose API. <see cref="Exception.Message"/> is short, Danish and fit for a toast or an InfoBox.
+/// A failed call to the glucose API. <see cref="Problem"/> tells the manager what kind of problem it is; the message is short and
+/// Danish, because the family sees it. It never contains the key or a reading.
 /// </summary>
-public sealed class DexcomException(DexcomError error, string message, HttpStatusCode? statusCode = null, Exception? innerException = null)
-    : Exception(message, innerException)
+public class DexcomException(
+    HttpStatusCode statusCode,
+    DexcomProblem problem,
+    string message,
+    HttpStatusCode? upstreamStatusCode = null,
+    string? upstreamDetail = null,
+    Exception? innerException = null) : Exception(message, innerException)
 {
-    public DexcomError Error { get; } = error;
+    /// <summary>The status code the app answers with (see GlobalExceptionHandler).</summary>
+    public HttpStatusCode StatusCode { get; } = statusCode;
 
-    public HttpStatusCode? StatusCode { get; } = statusCode;
+    public DexcomProblem Problem { get; } = problem;
 
-    internal static DexcomException NotConfigured() =>
-        new(DexcomError.NotConfigured, "Blodsukker er ikke sat op endnu.");
+    /// <summary>The API's own status code, or null if it could not be reached.</summary>
+    public HttpStatusCode? UpstreamStatusCode { get; } = upstreamStatusCode;
 
-    internal static DexcomException Offline(Exception inner) =>
-        new(DexcomError.Offline, "Blodsukkermåleren kan ikke nås lige nu.", innerException: inner);
-
-    internal static DexcomException Unreadable(Exception inner) =>
-        new(DexcomError.Failed, "Blodsukkermåleren svarede med noget uventet.", innerException: inner);
+    /// <summary>The API's own explanation (English, from ProblemDetails), for the log only.</summary>
+    public string? UpstreamDetail { get; } = upstreamDetail;
 }

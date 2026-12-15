@@ -1,6 +1,6 @@
 @attribute [Microsoft.AspNetCore.Components.Route(DexcomRoutes.Path)]
 @implements IDisposable
-@inject GlucoseMonitor Glucose
+@inject IGlucoseManager Glucose
 @inject IHubClock Clock
 
 <HubPage Title="Dexcom" Subtitle="@($"Blodsukker · målområde {GlucoseRules.RangeText(settings)}")">
@@ -77,13 +77,13 @@
         new(7, "7 dage"),
         new(14, "14 dage"),
         new(30, "30 dage"),
-        new(GlucoseMonitor.HistoryDays, "90 dage"),
+        new(GlucoseManager.HistoryDays, "90 dage"),
     ];
 
     private GlucoseSettings settings = new();
     private DateTimeOffset now;
     private int hours;
-    private int days = GlucoseMonitor.HistoryDays;
+    private int days = GlucoseManager.HistoryDays;
     private IReadOnlyList<GlucoseReading> chartReadings = [];
     private TimeInRangeResult timeInRange = TimeInRangeResult.Empty;
     private int? coveredDays;

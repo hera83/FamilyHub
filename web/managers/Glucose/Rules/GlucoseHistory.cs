@@ -1,6 +1,6 @@
-using web.Services.Dexcom;
+using web.Managers.Glucose.Dtos;
 
-namespace web.Managers.Glucose;
+namespace web.Managers.Glucose.Rules;
 
 /// <summary>The readings kept in memory: sorted by time, oldest first. Pure functions – unit-tested.</summary>
 internal static class GlucoseHistory

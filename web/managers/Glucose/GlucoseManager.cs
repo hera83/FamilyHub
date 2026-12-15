@@ -1,48 +1,19 @@
-using web.Infrastructure.Storage;
 using web.Infrastructure.Time;
+using web.Managers.Glucose.Dtos;
+using web.Managers.Glucose.Interfaces;
+using web.Managers.Glucose.Rules;
+using web.Repositories.GlucosePreferences.Interfaces;
 using web.Services.Dexcom;
+using web.Services.Dexcom.Interfaces;
 
 namespace web.Managers.Glucose;
 
-/// <summary>Why the readings could not be fetched – shown with an InfoBox, never with toasts.</summary>
-public enum GlucoseProblem
-{
-    None,
-
-    /// <summary>No address or key (DEXCOM_API_KEY in .env).</summary>
-    NotConfigured,
-
-    /// <summary>The API could not be reached.</summary>
-    Offline,
-
-    /// <summary>The API rejected the key.</summary>
-    Unauthorized,
-
-    /// <summary>Anything else; details are in the log.</summary>
-    Failed,
-}
-
-/// <summary>How fresh the readings in memory are.</summary>
-public sealed record GlucoseSyncStatus
-{
-    public static GlucoseSyncStatus Never { get; } = new();
-
-    public DateTimeOffset? LastSuccess { get; init; }
-
-    public DateTimeOffset? LastAttempt { get; init; }
-
-    public GlucoseProblem Problem { get; init; }
-
-    /// <summary>True once the whole history (90 days) has been fetched – until then time in range is not complete.</summary>
-    public bool HistoryLoaded { get; init; }
-}
-
-/// <summary>
-/// The glucose readings for every screen: one copy in memory (90 days ≈ 26.000 readings), kept fresh by
-/// <see cref="GlucoseSyncWorker"/> once a minute – so ten open screens still make one call a minute.
-/// Also owns the family's settings (target range). Screens subscribe to <see cref="Changed"/>.
-/// </summary>
-public sealed class GlucoseMonitor
+/// <inheritdoc cref="IGlucoseManager"/>
+public sealed class GlucoseManager(
+    IDexcomService dexcomService,
+    IGlucosePreferenceRepository preferenceRepository,
+    IHubClock clock,
+    ILogger<GlucoseManager> logger) : IGlucoseManager
 {
     /// <summary>Time in range can be shown for up to 90 days ("3 måneder").</summary>
     public const int HistoryDays = 90;
@@ -50,7 +21,7 @@ public sealed class GlucoseMonitor
     /// <summary>Fetched every minute: new readings, and readings Dexcom delivers late after a short signal loss.</summary>
     internal static readonly TimeSpan RecentWindow = TimeSpan.FromHours(3);
 
-    /// <summary>The last day is fetched again every half hour – Dexcom can fill gaps of several hours.</summary>
+    /// <summary>The last day is fetched again every half hour: Dexcom can fill gaps of several hours.</summary>
     internal static readonly TimeSpan DayWindow = TimeSpan.FromDays(1);
 
     internal static readonly TimeSpan DayRefreshInterval = TimeSpan.FromMinutes(30);
@@ -58,60 +29,57 @@ public sealed class GlucoseMonitor
     /// <summary>The history is fetched in pieces, newest first, so the page fills before the old days arrive.</summary>
     internal static readonly TimeSpan HistoryChunk = TimeSpan.FromDays(30);
 
-    private readonly IDexcomService api;
-    private readonly IHubClock clock;
-    private readonly ILogger<GlucoseMonitor> logger;
-    private readonly JsonFileStore<GlucoseSettings> settingsStore;
+    /// <summary>A reading stamped a moment ahead of our clock is not missed.</summary>
+    private static readonly TimeSpan AheadOfNow = TimeSpan.FromMinutes(5);
+
     private readonly SemaphoreSlim refreshLock = new(1, 1);
 
     private GlucoseReading[] readings = [];
     private DateTimeOffset? lastDayRefresh;
 
-    public GlucoseMonitor(IDexcomService api, IAppDataPaths paths, IHubClock clock, ILogger<GlucoseMonitor> logger)
-    {
-        this.api = api;
-        this.clock = clock;
-        this.logger = logger;
-        settingsStore = new JsonFileStore<GlucoseSettings>(paths.GetFilePath("dexcom/indstillinger.json"), logger);
-        Settings = (settingsStore.Load() ?? new GlucoseSettings()).Normalized();
-    }
-
-    /// <summary>Raised from a background thread – components use <c>InvokeAsync(StateHasChanged)</c>.</summary>
     public event Action? Changed;
 
-    public bool IsConfigured => api.IsConfigured;
+    public bool IsConfigured { get; private set; }
 
-    public GlucoseSettings Settings { get; private set; }
+    public GlucoseSettings Settings { get; private set; } = new();
 
     public GlucoseSyncStatus Status { get; private set; } = GlucoseSyncStatus.Never;
 
-    /// <summary>The newest reading in memory – check <see cref="GlucoseRules.IsFresh"/> before showing it as "now".</summary>
     public GlucoseReading? Latest => readings is [.., var last] ? last : null;
 
-    /// <summary>True once the first readings have arrived (the page shows a skeleton until then).</summary>
     public bool HasData => Status.LastSuccess is not null;
 
-    /// <summary>The readings in the period, oldest first.</summary>
     public IReadOnlyList<GlucoseReading> GetReadings(DateTimeOffset from, DateTimeOffset to) => GlucoseHistory.Slice(readings, from, to);
+
+    public async Task LoadAsync(CancellationToken cancellationToken = default)
+    {
+        IsConfigured = await dexcomService.IsConfiguredAsync(cancellationToken);
+        Settings = (await preferenceRepository.GetAsync(cancellationToken))?.ToSettings() ?? new GlucoseSettings();
+        NotifyChanged();
+    }
 
     public async Task SaveSettingsAsync(GlucoseSettings settings, CancellationToken cancellationToken = default)
     {
+        // Every screen shows the new value at once; a failed save reaches the caller (a toast on the settings page).
         Settings = settings.Normalized();
-        Changed?.Invoke();
-        await settingsStore.SaveAsync(Settings, cancellationToken);
+        NotifyChanged();
+        await preferenceRepository.SaveAsync(Settings.ToPreferenceDto(), cancellationToken);
     }
 
-    /// <summary>
-    /// One round: the whole history the first time (and until it succeeds), otherwise the last 3 hours –
-    /// or the last day every half hour. Failures are kept in <see cref="Status"/>, not thrown.
-    /// </summary>
     public async Task RefreshAsync(CancellationToken cancellationToken = default)
     {
         await refreshLock.WaitAsync(cancellationToken);
         try
         {
             var now = clock.Now;
-            if (!api.IsConfigured)
+            var configured = await dexcomService.IsConfiguredAsync(cancellationToken);
+            if (configured != IsConfigured)
+            {
+                IsConfigured = configured;
+                NotifyChanged();
+            }
+
+            if (!configured)
             {
                 SetStatus(Status with { LastAttempt = now, Problem = GlucoseProblem.NotConfigured });
                 return;
@@ -137,8 +105,10 @@ public sealed class GlucoseMonitor
             }
             catch (DexcomException ex)
             {
-                logger.Log(ex.Error is DexcomError.Offline ? LogLevel.Information : LogLevel.Warning, ex, "Could not fetch glucose readings");
-                SetStatus(Status with { LastAttempt = now, Problem = ToProblem(ex.Error) });
+                // Once per failed round. The exception never holds a reading; the API's own detail is English and only for the log.
+                logger.Log(ex.Problem == DexcomProblem.Offline ? LogLevel.Information : LogLevel.Warning, ex,
+                    "Could not fetch glucose readings ({Problem}, {StatusCode}): {Detail}", ex.Problem, (int?)ex.UpstreamStatusCode, ex.UpstreamDetail);
+                SetStatus(Status with { LastAttempt = now, Problem = ToProblem(ex.Problem) });
             }
         }
         finally
@@ -165,15 +135,14 @@ public sealed class GlucoseMonitor
 
     private async Task FetchAsync(DateTimeOffset from, DateTimeOffset to, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        // A little past "now", so a reading stamped a moment ahead of our clock is not missed.
-        var until = to >= now ? now + TimeSpan.FromMinutes(5) : to;
-        var fetched = await api.GetReadingsAsync(from, until, cancellationToken);
+        var until = to >= now ? now + AheadOfNow : to;
+        var fetched = DexcomMapping.ToReadings(await dexcomService.GetReadingsAsync(from, until, cancellationToken));
 
-        var merged = GlucoseHistory.Merge(readings, from, until, fetched.Items, now - TimeSpan.FromDays(HistoryDays));
+        var merged = GlucoseHistory.Merge(readings, from, until, fetched, now - TimeSpan.FromDays(HistoryDays));
         if (!merged.AsSpan().SequenceEqual(readings))
         {
             readings = merged;
-            Changed?.Invoke();
+            NotifyChanged();
         }
     }
 
@@ -183,15 +152,27 @@ public sealed class GlucoseMonitor
         Status = status;
         if (changed)
         {
-            Changed?.Invoke();
+            NotifyChanged();
         }
     }
 
-    private static GlucoseProblem ToProblem(DexcomError error) => error switch
+    private void NotifyChanged()
     {
-        DexcomError.NotConfigured => GlucoseProblem.NotConfigured,
-        DexcomError.Offline => GlucoseProblem.Offline,
-        DexcomError.Unauthorized => GlucoseProblem.Unauthorized,
+        try
+        {
+            Changed?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "A GlucoseManager.Changed handler failed");
+        }
+    }
+
+    private static GlucoseProblem ToProblem(DexcomProblem problem) => problem switch
+    {
+        DexcomProblem.NotConfigured => GlucoseProblem.NotConfigured,
+        DexcomProblem.Offline => GlucoseProblem.Offline,
+        DexcomProblem.Unauthorized => GlucoseProblem.Unauthorized,
         _ => GlucoseProblem.Failed,
     };
 }

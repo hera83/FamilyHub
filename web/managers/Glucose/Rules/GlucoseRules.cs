@@ -1,15 +1,8 @@
 using web.Extensions;
-using web.Services.Dexcom;
+using web.Managers.Glucose.Dtos;
+using web.Repositories.GlucosePreferences.Dtos;
 
-namespace web.Managers.Glucose;
-
-/// <summary>Where a reading lies compared with the family's target range.</summary>
-public enum GlucoseLevel
-{
-    Low,
-    InRange,
-    High,
-}
+namespace web.Managers.Glucose.Rules;
 
 /// <summary>The rules the page shows readings by. Pure functions – unit-tested.</summary>
 public static class GlucoseRules
@@ -27,13 +20,46 @@ public static class GlucoseRules
 
     public static bool IsFresh(GlucoseReading reading, DateTimeOffset now) => now - reading.Time <= StaleAfter;
 
-    /// <summary>"Lav", "I målområdet", "Høj" – always next to the colour, never instead of it.</summary>
-    public static string Label(this GlucoseLevel level) => level switch
+    extension(GlucoseLevel level)
     {
-        GlucoseLevel.Low => "Lav",
-        GlucoseLevel.High => "Høj",
-        _ => "I målområdet",
-    };
+        /// <summary>"Lav", "I målområdet", "Høj" – always next to the colour, never instead of it.</summary>
+        public string Label() => level switch
+        {
+            GlucoseLevel.Low => "Lav",
+            GlucoseLevel.High => "Høj",
+            _ => "I målområdet",
+        };
+    }
+
+    extension(GlucoseSettings settings)
+    {
+        /// <summary>Within the limits, one decimal, and a known period: also for values saved by an older version or imported.</summary>
+        public GlucoseSettings Normalized() => settings with
+        {
+            LowMmolL = Math.Round(Math.Clamp(settings.LowMmolL, GlucoseSettings.MinLow, GlucoseSettings.MaxLow), 1),
+            HighMmolL = Math.Round(Math.Clamp(settings.HighMmolL, GlucoseSettings.MinHigh, GlucoseSettings.MaxHigh), 1),
+            ChartHours = GlucoseSettings.ChartHourOptions.Contains(settings.ChartHours) ? settings.ChartHours : GlucoseSettings.DefaultChartHours,
+        };
+
+        /// <summary>The settings as the repository stores them.</summary>
+        public GlucosePreferenceDto ToPreferenceDto() => new()
+        {
+            LowMmolL = settings.LowMmolL,
+            HighMmolL = settings.HighMmolL,
+            ChartHours = settings.ChartHours,
+        };
+    }
+
+    extension(GlucosePreferenceDto preference)
+    {
+        /// <summary>The stored settings, kept within the limits.</summary>
+        public GlucoseSettings ToSettings() => new GlucoseSettings
+        {
+            LowMmolL = preference.LowMmolL,
+            HighMmolL = preference.HighMmolL,
+            ChartHours = preference.ChartHours,
+        }.Normalized();
+    }
 
     /// <summary>"8,5" – one decimal, Danish comma.</summary>
     public static string Format(double mmolL) => mmolL.ToString("0.0", DanishFormatHelper.Culture);

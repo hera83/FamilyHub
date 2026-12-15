@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Diagnostics;
+using web.Services.Dexcom;
 using web.Services.Google;
 using web.Services.Mambeno;
 using web.Services.Print;
@@ -23,6 +24,7 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
             RecipeBookException ex => (int)ex.StatusCode,
             MambenoException ex => (int)ex.StatusCode,
             PrintException ex => (int)ex.StatusCode,
+            DexcomException ex => (int)ex.StatusCode,
             _ => StatusCodes.Status500InternalServerError
         };
 

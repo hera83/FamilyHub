@@ -1,14 +1,17 @@
-namespace web.Managers.Glucose;
+namespace web.Managers.Glucose.Dtos;
 
 /// <summary>
-/// The family's target range and how the page starts – shared by every screen (dexcom/indstillinger.json).
-/// Changed under Dexcom → the gear.
+/// The family's target range and how the page starts: shared by every screen (the table GlucosePreferences in app.db).
+/// Changed under Dexcom → the gear. <c>settings.Normalized()</c> (Rules) keeps the values within the limits below.
 /// </summary>
 public sealed record GlucoseSettings
 {
     /// <summary>The usual target range for type 1 diabetes: 3,9–10,0 mmol/L.</summary>
     public const decimal DefaultLow = 3.9m;
     public const decimal DefaultHigh = 10.0m;
+
+    /// <summary>The graph's period when nothing else is chosen.</summary>
+    public const int DefaultChartHours = 24;
 
     /// <summary>The steppers' limits. Low and high cannot meet, so the range is always valid.</summary>
     public const decimal MinLow = 3.0m;
@@ -26,13 +29,5 @@ public sealed record GlucoseSettings
     public decimal HighMmolL { get; init; } = DefaultHigh;
 
     /// <summary>The graph's period when the page opens.</summary>
-    public int ChartHours { get; init; } = 24;
-
-    /// <summary>Within the limits, one decimal, and a known period – also for a file edited by hand.</summary>
-    public GlucoseSettings Normalized() => this with
-    {
-        LowMmolL = Math.Round(Math.Clamp(LowMmolL, MinLow, MaxLow), 1),
-        HighMmolL = Math.Round(Math.Clamp(HighMmolL, MinHigh, MaxHigh), 1),
-        ChartHours = ChartHourOptions.Contains(ChartHours) ? ChartHours : 24,
-    };
+    public int ChartHours { get; init; } = DefaultChartHours;
 }

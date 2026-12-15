@@ -195,6 +195,34 @@ namespace web.data.Migrations
                     b.ToTable("FixedItems");
                 });
 
+            modelBuilder.Entity("web.Data.Models.GlucosePreference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ChartHours")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("HighMmolL")
+                        .HasPrecision(3, 1)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("LowMmolL")
+                        .HasPrecision(3, 1)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("GlucosePreferences");
+                });
+
             modelBuilder.Entity("web.Data.Models.GoogleAccount", b =>
                 {
                     b.Property<Guid>("Id")

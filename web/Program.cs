@@ -19,6 +19,7 @@ using web.Infrastructure.Time;
 using web.Managers.Calendars;
 using web.Managers.Calendars.Interfaces;
 using web.Managers.Glucose;
+using web.Managers.Glucose.Interfaces;
 using web.Managers.Households;
 using web.Managers.Households.Interfaces;
 using web.Managers.MealPlans;
@@ -41,6 +42,8 @@ using web.Repositories.Dinners;
 using web.Repositories.Dinners.Interfaces;
 using web.Repositories.FixedItems;
 using web.Repositories.FixedItems.Interfaces;
+using web.Repositories.GlucosePreferences;
+using web.Repositories.GlucosePreferences.Interfaces;
 using web.Repositories.GoogleAccounts;
 using web.Repositories.GoogleAccounts.Interfaces;
 using web.Repositories.GroceryRules;
@@ -60,6 +63,7 @@ using web.Repositories.SchoolSchedules.Interfaces;
 using web.Repositories.ShoppingMarks;
 using web.Repositories.ShoppingMarks.Interfaces;
 using web.Services.Dexcom;
+using web.Services.Dexcom.Interfaces;
 using web.Services.Google;
 using web.Services.Google.Interfaces;
 using web.Services.Mambeno;
@@ -116,13 +120,6 @@ builder.Services.AddOptions<FamilyHubOptions>()
     .Validate(o => TimeZoneResolver.TryFind(o.TimeZone, out _), "FamilyHub:TimeZone er ikke en kendt tidszone (brug fx 'Europe/Copenhagen').")
     .ValidateOnStart();
 
-// The external system that is still an options class (rebuilt in step 12). An empty address or key = not set up.
-builder.Services.AddOptions<DexcomOptions>()
-    .Bind(builder.Configuration.GetSection(DexcomOptions.SectionName))
-    .Validate(o => string.IsNullOrWhiteSpace(o.BaseUrl) || o.TryGetBaseUri(out _),
-        $"{DexcomOptions.SectionName}:BaseUrl skal være tom eller en http(s)-adresse, fx https://dexcom.appcore.cc.")
-    .ValidateOnStart();
-
 // Clock and data folder.
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IAppDataPaths, AppDataPaths>();
@@ -136,7 +133,7 @@ builder.Services.AddDataProtection()
 // HTTP clients for the external systems.
 builder.Services.AddHttpClient();
 builder.Services.AddHttpClient(PrintHttpClientFactory.HttpClientName);
-builder.Services.AddHttpClient(DexcomService.HttpClientName);
+builder.Services.AddHttpClient(DexcomHttpClientFactory.HttpClientName);
 builder.Services.AddHttpClient(MambenoHttpClientFactory.HttpClientName);
 builder.Services.AddHttpClient(RecipeBookHttpClientFactory.HttpClientName);
 // A recipe photo for the printout: no key, at most RecipeImages.MaxBytes (RecipeBookHttpClientFactory.CreateForImages).
@@ -169,6 +166,7 @@ builder.Services.AddSingleton<IDinnerRepository, DinnerRepository>();
 builder.Services.AddSingleton<IFixedItemRepository, FixedItemRepository>();
 builder.Services.AddSingleton<IGroceryRuleRepository, GroceryRuleRepository>();
 builder.Services.AddSingleton<IShoppingMarkRepository, ShoppingMarkRepository>();
+builder.Services.AddSingleton<IGlucosePreferenceRepository, GlucosePreferenceRepository>();
 
 // Import of the old data from before app.db (infrastructure/LegacyData). The imports run in this order: the keys first.
 builder.Services.AddSingleton<LegacyDataFolder>();
@@ -184,6 +182,7 @@ builder.Services.AddSingleton<ILegacyDataImport, DinnersImport>();
 builder.Services.AddSingleton<ILegacyDataImport, FixedItemsImport>();
 builder.Services.AddSingleton<ILegacyDataImport, GroceryRulesImport>();
 builder.Services.AddSingleton<ILegacyDataImport, ShoppingMarksImport>();
+builder.Services.AddSingleton<ILegacyDataImport, GlucosePreferencesImport>();
 builder.Services.AddSingleton<LegacyDataImporter>();
 
 // Managers
@@ -195,10 +194,9 @@ builder.Services.AddSingleton<IRecipeManager, RecipeManager>();
 builder.Services.AddSingleton<IMealPlanManager, MealPlanManager>();
 builder.Services.AddSingleton<IShoppingListManager, ShoppingListManager>();
 builder.Services.AddSingleton<IPrintJobManager, PrintJobManager>();
-builder.Services.AddSingleton<GlucoseMonitor>();
+builder.Services.AddSingleton<IGlucoseManager, GlucoseManager>();
 
 // Eksterne services
-builder.Services.AddSingleton<IDexcomService, DexcomService>();
 builder.Services.AddSingleton<IGoogleConfigurationProvider, GoogleConfigurationProvider>();
 builder.Services.AddSingleton<GoogleHttpClientFactory>();
 builder.Services.AddSingleton<IGoogleService, GoogleService>();
@@ -212,6 +210,9 @@ builder.Services.AddSingleton<IMambenoService, MambenoService>();
 builder.Services.AddSingleton<IPrintConfigurationProvider, PrintConfigurationProvider>();
 builder.Services.AddSingleton<PrintHttpClientFactory>();
 builder.Services.AddSingleton<IPrintService, PrintService>();
+builder.Services.AddSingleton<IDexcomConfigurationProvider, DexcomConfigurationProvider>();
+builder.Services.AddSingleton<DexcomHttpClientFactory>();
+builder.Services.AddSingleton<IDexcomService, DexcomService>();
 
 // The screen's own UI services: one per screen (Blazor circuit).
 builder.Services.AddScoped<IToastService, ToastService>();
@@ -230,7 +231,7 @@ builder.Services.AddHostedService<SchoolCalendarSyncWorker>();
 var app = builder.Build();
 
 // A wrong address is a mistake in the setup, so the app stops at start with the key's name (an empty key is fine: not set up).
-// The recipe book always has an address; Mambeno and the printer may be empty.
+// The recipe book always has an address; Mambeno, the printer and the glucose API may be empty.
 if (!RecipeBookSettings.TryGetBaseUri(app.Configuration[$"{RecipeBookConfigurationProvider.Section}:BaseUrl"], out _))
 {
     throw new InvalidOperationException($"{RecipeBookConfigurationProvider.Section}:BaseUrl skal være en http(s)-adresse, fx https://opskriftsbog.ramskov.pro/api/v1.");
@@ -249,6 +250,11 @@ if (!PrintSettings.TryParsePrinterId(app.Configuration[$"{PrintConfigurationProv
 {
     throw new InvalidOperationException($"{PrintConfigurationProvider.Section}:PrinterId skal være tom eller et positivt heltal (printerens id på printserveren).");
 }
+var dexcomBaseUrl = app.Configuration[$"{DexcomConfigurationProvider.Section}:BaseUrl"];
+if (!string.IsNullOrWhiteSpace(dexcomBaseUrl) && !DexcomSettings.TryGetBaseUri(dexcomBaseUrl, out _))
+{
+    throw new InvalidOperationException($"{DexcomConfigurationProvider.Section}:BaseUrl skal være tom eller en http(s)-adresse, fx https://dexcom.appcore.cc.");
+}
 
 // app.db: migrations, start data, the old data and the household, before anything uses the database or DataProtection.
 await using (var scope = app.Services.CreateAsyncScope())
@@ -258,12 +264,14 @@ await using (var scope = app.Services.CreateAsyncScope())
     await DataSeeder.SeedAsync(dbContext);
     await scope.ServiceProvider.GetRequiredService<LegacyDataImporter>().RunAsync();
 
-    // The household, the calendar, the school and the recipe book are read once here, so every screen has them from the first request.
+    // The household, the calendar, the school, the recipe book and the glucose settings are read once here, so every screen has them
+    // from the first request.
     await scope.ServiceProvider.GetRequiredService<IHouseholdManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<ICalendarManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<ISchoolScheduleManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<ISchoolCalendarManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<IRecipeManager>().LoadAsync();
+    await scope.ServiceProvider.GetRequiredService<IGlucoseManager>().LoadAsync();
 }
 
 // The error page (/Error) in all environments. GlobalExceptionHandler logs, so the middleware must not log a second time.
