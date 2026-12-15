@@ -17,7 +17,7 @@
 
 .EXAMPLE
     .\deploy\publish-server.ps1 -SkipDeploy
-    Byg kun pakken (artifacts\familyhub-src.tar.gz).
+    Byg kun pakken (familyhub-src.tar.gz i den midlertidige mappe, %TEMP%).
 #>
 param(
     [string]$Server = "homelab.local",
@@ -30,12 +30,22 @@ param(
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
-$archive = Join-Path $root "artifacts\familyhub-src.tar.gz"
+# Pakken lægges uden for løsningen, så den aldrig kan komme i git.
+$archive = Join-Path ([System.IO.Path]::GetTempPath()) "familyhub-src.tar.gz"
 
+# Testene er lokale (.tests/) og findes ikke i en frisk git clone. Så bygges løsningen kun.
+$tests = Join-Path $root ".tests\FamilyHub.Tests"
 if (-not $SkipTests) {
-    Write-Host "==> Kører tests" -ForegroundColor Cyan
-    dotnet test (Join-Path $root "FamilyHub.slnx") --nologo -v q
-    if ($LASTEXITCODE -ne 0) { throw "Tests fejlede - intet er sendt til serveren." }
+    if (Test-Path $tests) {
+        Write-Host "==> Kører tests" -ForegroundColor Cyan
+        dotnet test $tests --nologo -v q
+        if ($LASTEXITCODE -ne 0) { throw "Tests fejlede - intet er sendt til serveren." }
+    }
+    else {
+        Write-Host "==> Bygger (ingen lokale tests i .tests)" -ForegroundColor Cyan
+        dotnet build (Join-Path $root "FamilyHub.slnx") --nologo -v q
+        if ($LASTEXITCODE -ne 0) { throw "Build fejlede - intet er sendt til serveren." }
+    }
 }
 
 Write-Host "==> Pakker kildekoden" -ForegroundColor Cyan

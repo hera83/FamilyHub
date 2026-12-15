@@ -25,7 +25,6 @@ Det skal du bruge:
 
 - **En server** med Docker og compose-plugin (`docker compose version`) og SSH-adgang. x64 eller arm64.
 - **En Raspberry Pi** med Raspberry Pi OS (64-bit, med skrivebord), touchskærm og SSH slået til.
-  Se [docs/raspberry-pi.md](docs/raspberry-pi.md), hvis Pi'en ikke er sat op endnu.
 - **Din bærbare** med .NET 10 SDK og OpenSSH (følger med Windows). Herfra sendes og opdateres alt.
 
 Eksemplerne bruger `homelab.local` som serveren og `familyhub.local` som Pi'en. Ret dem til dine egne navne.
@@ -70,13 +69,13 @@ nano ~/familyhub/.env
 | `FAMILYHUB_DATA` | `familyhub-data` | Docker-volumen eller en sti på serveren (se [Data og backup](#data-og-backup)). |
 | `GOOGLE_CLIENT_ID` | – | `client_id` fra Googles nøglefil. |
 | `GOOGLE_CLIENT_SECRET` | – | `client_secret` fra Googles nøglefil. |
-| `RECIPES_API_KEY` | – | Nøglen til familiens opskriftsbog (madplanen). Se [docs/opskrifter-api.md](docs/opskrifter-api.md). |
+| `RECIPES_API_KEY` | – | Nøglen til familiens opskriftsbog (madplanen). |
 | `RECIPES_API_URL` | `https://opskriftsbog.ramskov.pro/api/v1` | Opskriftsbogens adresse – skal kun ændres, hvis den flytter. |
 
 Porten kan ikke ændres: Family Hub svarer altid på **port 8080** på alle serverens netkort.
 
-Google-værdierne får du ved at følge trin 1–3 i [docs/google-kalender.md](docs/google-kalender.md).
-Kalenderen virker ikke uden dem, men resten af Family Hub gør.
+Google-værdierne kommer fra en OAuth-klient af typen *Webapplikation* i et Google Cloud-projekt med
+Google Calendar API slået til. Kalenderen virker ikke uden dem, men resten af Family Hub gør.
 
 Genstart containeren med de nye værdier:
 
@@ -89,8 +88,8 @@ cd ~/familyhub && docker compose up -d
 ### 3. Forbind Google-kontoen
 
 Google sender kun login-svaret tilbage til en https-adresse eller `localhost`. Har Family Hub sit eget domæne med
-https (reverse proxy), så åbn `https://<domæne>/kalender/indstillinger` og tryk **Forbind Google-konto** – se
-[docs/google-kalender.md](docs/google-kalender.md). Ellers logger du ind fra den bærbare gennem en SSH-tunnel:
+https (reverse proxy), så åbn `https://<domæne>/kalender/indstillinger` og tryk **Forbind Google-konto**.
+Ellers logger du ind fra den bærbare gennem en SSH-tunnel:
 
 ```powershell
 .\deploy\forbind-google.ps1 -Server homelab.local -User heine
@@ -166,7 +165,7 @@ dotnet run --project src/FamilyHub.Web     # åbn http://localhost:5080
 dotnet test                                # kør alle tests
 ```
 
-Google-nøgler under udvikling: læg nøglefilen som `secrets\google-client.json` (se [docs/google-kalender.md](docs/google-kalender.md)).
+Google-nøgler under udvikling: læg nøglefilen som `secrets\google-client.json` (mappen er i `.gitignore`).
 Gå til **Indstillinger → Komponentoversigt** for at se og afprøve alle byggeklodserne –
 også skærmtastaturet, hvis din skærm har touch.
 
@@ -180,8 +179,6 @@ src/
   Modules/
     FamilyHub.Modules.Calendar/   Kalender (Google Kalender: dag, uge, måned)
     FamilyHub.Modules.MealPlan/   Madplan og indkøbsliste (skelet)
-tests/FamilyHub.Tests/   Unit-, komponent- og opstartstests
-tools/ui-smoke/          Browser-test af touch og skærmtastatur (Playwright + Chrome)
 Dockerfile               Imaget (byg + kør)
 docker-compose.yml       Serveren; indstillinger fra .env (skabelon: .env.example)
 deploy/
@@ -189,12 +186,4 @@ deploy/
   forbind-google.ps1     Google-login gennem SSH-tunnel
   opsaet-kiosk.ps1       Gør en Raspberry Pi til køkkenskærm
   server/  kiosk/        Scripts, der køres på serveren og på Pi'en
-docs/                    Arkitektur, standarder, Pi- og Google-vejledning
 ```
-
-## Dokumentation
-
-- [Arkitektur](docs/arkitektur.md) – hvordan det hænger sammen, og hvorfor
-- [Designstandarder](docs/standarder/README.md) – layout, komponenter, feedback, input og tastatur, tekst, nye menuer
-- [Raspberry Pi](docs/raspberry-pi.md) – køkkenskærmen: opsætning og fejlfinding
-- [Google Kalender](docs/google-kalender.md) – opsætning af kalenderen

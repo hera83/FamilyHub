@@ -1,47 +1,61 @@
-# Family Hub
+# Basis-.gitignore til løsninger fra template'en. Udvid den efter behov.
+# Kun det endelige produkt kommer i git: produktionskoden og det, der skal til for at bygge, køre og deploye den.
+# Instrukser, planer, manualer, tests og værktøjer er lokale. Reglerne står i .claude/gitignore.md.
+# Fjern eller svæk aldrig en regel uden at spørge først.
 
-# Alle mapper i roden, der starter med punktum (.vscode, .vs, .idea, .claude …).
-# Filer som .gitignore, .gitattributes, .editorconfig, .dockerignore og .env.example kommer stadig med.
-/.*/
-# … undtagen GitHub-opsætning (Actions, Dependabot), hvis den kommer.
-!/.github/
+# Lokalt: alle mapper, der starter med punktum, i alle dybder. Ingen undtagelser.
+# .claude/ (instrukser), .project/ (planer), .manuals/ (manualer), .tests/ (testprojekter og testværktøjer),
+# .vs/, .vscode/, .idea/, .config/, .github/ …
+.*/
 
-# Kompileret output fra .NET
+# AI-instrukser i roden og i hvert projekt
+CLAUDE.md
+
+# Sikkerhedsnet: testprojekter og testfiler, der ved en fejl ligger uden for .tests/
+*.[Tt]ests/
+*.http
+[Tt]est[Rr]esults/
+
+# Build-output
 [Bb]in/
 [Oo]bj/
+[Oo]ut/
+[Pp]ublish/
+*.dll
+*.pdb
 
-# Publish-output og pakker
-artifacts/
-publish/
-*.tar.gz
-*.nupkg
-*.snupkg
-
-# Test og kodedækning
-[Tt]est[Rr]esult*/
-*.trx
-*.coverage
-coverage*.json
-coverage*.xml
-coverage*.info
-
-# Byggelogfiler
-*.binlog
-*.log
-
-# Brugerspecifikke IDE-filer
-*.user
-*.suo
-*.rsuser
-*.userprefs
-*.DotSettings.user
-*.code-workspace
-
-# Hemmeligheder: .env med Google-nøgler m.m. Kun skabelonen .env.example hører til i git.
+# Secrets
+appsettings.Development.json
 .env
 .env.*
 !.env.example
-/secrets/
+
+# Data, som appen skriver under kørsel. Kun .gitkeep committes, så mapperne findes efter git clone.
+**/app_dbs/**
+!**/app_dbs/.gitkeep
+*.db
+*.db-shm
+*.db-wal
+
+**/app_files/**
+!**/app_files/**/
+!**/app_files/**/.gitkeep
+
+# Lokal støj fra IDE, OS, logs og NuGet
+*.user
+*.suo
+*.userprefs
+*.log
+*.nupkg
+*.snupkg
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*~
+
+# Projektets egne secret-filer: Google-nøglefiler og certifikater, uanset hvor de ligger.
+secrets/
 client_secret*.json
 google-client.json
 *.pfx
@@ -49,30 +63,32 @@ google-client.json
 *.pem
 *.key
 
+# Projektets øvrige mønstre fra den tidligere .gitignore, så intet bliver svækket.
 # Lokale overstyringer
 *.local.json
 docker-compose.override.yml
 compose.override.yaml
-
-# Lokale data (inkl. ./data, hvis den bruges som datamappe i .env)
+# Lokal datamappe i roden (kun roden: en data/-mappe i et projekt er EF Core-koden)
 /data/
-*.db
-*.db-shm
-*.db-wal
 *.sqlite
-
-# UI-røgtest (Node)
+# Pakker, deploy-pakker og byggelogfiler
+artifacts/
+*.tar.gz
+*.snupkg
+*.binlog
+# Test og kodedækning
+*.trx
+*.coverage
+coverage*.json
+coverage*.xml
+coverage*.info
+# Node (test-værktøjer)
 node_modules/
-tools/ui-smoke/shots/
-tools/ui-smoke/demo-data/
-tools/ui-smoke/package-lock.json
-
-# Styresystem og editorer
-Thumbs.db
+# IDE og OS
+*.rsuser
+*.DotSettings.user
+*.code-workspace
 ehthumbs.db
 [Dd]esktop.ini
 $RECYCLE.BIN/
-.DS_Store
-*.swp
-*~
 ~$*
