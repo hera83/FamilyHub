@@ -1,7 +1,5 @@
 using System.Globalization;
 using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.DataProtection.KeyManagement;
-using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
@@ -9,9 +7,13 @@ using Serilog.Events;
 using web.BgWorkers;
 using web.Components;
 using web.Components.Ui;
+using web.Data;
 using web.Data.MealPlan;
+using web.Data.Seeds;
 using web.Infrastructure.Configuration;
 using web.Infrastructure.ErrorHandling;
+using web.Infrastructure.LegacyData;
+using web.Infrastructure.LegacyData.Interfaces;
 using web.Infrastructure.Logging;
 using web.Infrastructure.Storage;
 using web.Infrastructure.Time;
@@ -24,6 +26,8 @@ using web.Managers.Recipes;
 using web.Managers.SchoolCalendars;
 using web.Managers.SchoolSchedules;
 using web.Managers.ShoppingLists;
+using web.Repositories.LegacyImports;
+using web.Repositories.LegacyImports.Interfaces;
 using web.Repositories.Logs;
 using web.Repositories.Logs.Interfaces;
 using web.Services.Dexcom;
@@ -51,7 +55,7 @@ builder.Host.UseSerilog(preserveStaticLogger: true, configureLogger: (_, _, logg
     .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
     // One line per call to an external system (every minute for Dexcom) would fill log.db.
     .MinimumLevel.Override("System.Net.Http.HttpClient", LogEventLevel.Warning)
-    // The keys lie unencrypted in the data folder, which is fine on a home device, so no warning about it.
+    // The keys lie unencrypted in app.db, which is fine on a home device, so no warning about it.
     .MinimumLevel.Override("Microsoft.AspNetCore.DataProtection", LogEventLevel.Error)
     .Enrich.FromLogContext()
     .WriteTo.Console()
@@ -104,11 +108,10 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IAppDataPaths, AppDataPaths>();
 builder.Services.AddSingleton<IHubClock, HubClock>();
 
-// ASP.NET's keys (they protect the Google sign-in) live with the rest of the data, so they survive restarts.
-builder.Services.AddDataProtection().SetApplicationName("FamilyHub");
-builder.Services.AddOptions<KeyManagementOptions>()
-    .Configure<IAppDataPaths, ILoggerFactory>((options, paths, loggers) =>
-        options.XmlRepository = new FileSystemXmlRepository(new DirectoryInfo(paths.GetDirectory("keys")), loggers));
+// ASP.NET's keys (they protect the Google tokens) live in app.db, so one backup of app_dbs/ holds both data and keys.
+builder.Services.AddDataProtection()
+    .SetApplicationName("FamilyHub")
+    .PersistKeysToDbContext<WebDbContext>();
 
 // HTTP clients for the external systems.
 builder.Services.AddHttpClient();
@@ -126,12 +129,26 @@ builder.Services.AddHttpClient(ScheduleFeedService.HttpClientName, client =>
     })
     .RemoveAllLoggers();
 
-// The meal plan: SQLite in the data folder (madplan/madplan.db).
+// app.db (dbcontext.md). Data Source is relative to the app's folder in appsettings and made absolute here.
+// Environment variables are expanded, so development can keep it outside OneDrive (%LOCALAPPDATA%).
+// A factory, because managers and repositories are singletons (deviation 4). WebDbContext itself is also registered (scoped).
+var appDb = new SqliteConnectionStringBuilder(builder.Configuration.GetConnectionString("Default") ?? "Data Source=app_dbs/app.db");
+appDb.DataSource = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, Environment.ExpandEnvironmentVariables(appDb.DataSource)));
+Directory.CreateDirectory(Path.GetDirectoryName(appDb.DataSource)!);
+builder.Services.AddDbContextFactory<WebDbContext>(options => options.UseSqlite(appDb.ToString()));
+
+// The meal plan: SQLite in the data folder (madplan/madplan.db), until it moves to app.db (step 10).
 builder.Services.AddDbContextFactory<MealPlanDbContext>((provider, options) => options.UseSqlite(
     new SqliteConnectionStringBuilder { DataSource = provider.GetRequiredService<IAppDataPaths>().GetFilePath("madplan/madplan.db") }.ToString()));
 
 // Repositories
 builder.Services.AddSingleton<ILogRepository, LogRepository>();
+builder.Services.AddSingleton<ILegacyImportRepository, LegacyImportRepository>();
+
+// Import of the old data from before app.db (infrastructure/LegacyData). The imports run in this order: the keys first.
+builder.Services.AddSingleton<LegacyDataFolder>();
+builder.Services.AddSingleton<ILegacyDataImport, DataProtectionKeysImport>();
+builder.Services.AddSingleton<LegacyDataImporter>();
 
 // Managers
 builder.Services.AddSingleton<IHouseholdService, HouseholdService>();
@@ -170,6 +187,15 @@ builder.Services.AddHostedService<GlucoseSyncWorker>();
 builder.Services.AddHostedService<ScheduleFeedWorker>();
 
 var app = builder.Build();
+
+// app.db: migrations, start data and the old data, before anything uses the database or DataProtection.
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var dbContext = scope.ServiceProvider.GetRequiredService<WebDbContext>();
+    await dbContext.Database.MigrateAsync();
+    await DataSeeder.SeedAsync(dbContext);
+    await scope.ServiceProvider.GetRequiredService<LegacyDataImporter>().RunAsync();
+}
 
 // The error page (/Error) in all environments. GlobalExceptionHandler logs, so the middleware must not log a second time.
 app.UseExceptionHandler(new ExceptionHandlerOptions

@@ -131,8 +131,19 @@ Køkkenskærmen viser kort "Et øjeblik …" og genindlæser af sig selv, når d
 
 ## Data og backup
 
-Alt, hvad Family Hub gemmer, ligger i `/data` i containeren: husstand, kalender, senere databaser og
-**`keys`**. `keys` krypterer den gemte Google-adgang. Mistes den, skal Google-kontiene forbindes igen.
+Family Hub gemmer sine data to steder i containeren:
+
+- **`/app/app_dbs`**: databasen `app.db` og loggen `log.db`. `app.db` indeholder også nøglerne, der krypterer den
+  gemte Google-adgang. Mistes de, skal Google-kontiene forbindes igen.
+- **`/data`**: husstand, kalender, skoleskemaer og madplan, som flyttes ind i `app.db` et område ad gangen.
+
+Første gang en version med `app.db` starter, flytter den de gamle data fra `/data` ind i `app.db` af sig selv.
+Nøglerne (`/data/keys`) flyttes først. `/data` læses kun og ændres aldrig af importen, og hvert område flyttes kun én
+gang (tabellen `LegacyImports` i `app.db` holder styr på det). Indstillingen `LegacyImport:DataDirectory` peger på
+den gamle mappe. Tom betyder `FamilyHub:DataDirectory` (`/data`).
+
+`/app/app_dbs` har endnu ingen volumen, så `app.db` starter forfra, når containeren genskabes. Nøglerne
+flyttes så igen fra `/data/keys`. `/data` ligger i en Docker-volumen eller i en mappe på serveren:
 
 - **Docker-volumen** (standard): ligger under `/var/lib/docker/volumes/familyhub_familyhub-data/_data`. Backup:
 
@@ -178,12 +189,13 @@ web/                     Appen (ét projekt, Blazor Server)
                          og menuerne Calendar, School, MealPlan og Dexcom
   controllers/           Adresser, der ikke er skærme: /health og /privacypolicy
   managers/              Logikken bag menuerne
-  repositories/          Læsning af egne databaser (indtil videre loggen)
+  repositories/          Adgang til egne databaser: loggen og kvitteringerne for importen af gamle data
   services/              De eksterne systemer: Google, printeren, opskriftsbogen, Mambeno, Dexcom
   bgworkers/             Baggrundsjob: synkronisering, print og oprydning i loggen
-  data/                  Databasen (EF Core)
-  infrastructure/        Opsætning: fejlhåndtering, logning, konfiguration, lagring, tid
-  app_dbs/               Loggen (log.db). Kommer ikke i git
+  data/                  Databasen app.db (EF Core: WebDbContext, tabeller, migrations, seeds) og indtil videre madplanen
+  infrastructure/        Opsætning: fejlhåndtering, logning, konfiguration, lagring, tid, import af gamle data
+  app_dbs/               Databaserne (app.db og log.db). Kommer ikke i git
+  app_files/             Filer, appen gemmer (endnu ingen). Kommer ikke i git
   extensions/            Små hjælpefunktioner
   wwwroot/               Css, skrifttype, scripts
 Dockerfile               Imaget (byg + kør)
