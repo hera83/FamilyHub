@@ -30,8 +30,8 @@
     text-overflow: ellipsis;
 }
 
-/* The sensor, the infusion set and how many follow at the bottom of the ring: icon and time left or count, muted like the
-   unit – no colours. Tight enough that all three ("5 d", "22 t", "3") stay inside the circle. */
+/* The sensor and the infusion set at the bottom of the ring: icon and time left, muted like the unit – no colours.
+   Tight enough that both ("5 d", "22 t") stay inside the circle. */
 .dx-saver__extras {
     display: flex;
     align-items: center;

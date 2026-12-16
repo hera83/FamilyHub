@@ -38,7 +38,7 @@ Medlemmerne slås op (`GetAllFamilyAsync`) ved første runde, hver halve time (s
 ## Følgerne
 Sidst i hver runde hentes følgerne (`GetFollowersFollowAsync`) for de viste medlemmer, hvis målinger blev hentet i runden, når det er tid: første gang, hver halve time (`FollowersInterval`), når Dexcom-siden beder om det (`RequestFollowers`, højst hvert 5. minut) og 5 minutter efter en fejl (`FollowersRetryInterval`). Et passivt medlem (Dexcom afviser login) og et medlem, hvis målinger fejlede i runden, spørges ikke. Listen ligger sammen med medlemmets målinger, så den forsvinder med medlemmet, når det slås fra eller fjernes. `Changed` kommer kun, når listen ændrer sig.
 
-| `GlucoseFollowerState` | Fra API'et | Tælles |
+| `GlucoseFollowerState` | Fra API'et | Står i »Følges af …« |
 |---|---|---|
 | `Following` | `IsEnabled` (Dexcom sender data til følgeren) | Ja |
 | `Invited` | Ikke `IsEnabled`, `State` 2 (invitationen er ikke accepteret) | Nej |
@@ -63,7 +63,7 @@ Hver runde logger højst én linje: problemet, antallet af medlemmer, det ramte,
 ## Regler (`Rules/`)
 - `GlucoseMemberRules`: felterne, når et medlem tilføjes (`CleanName`, `CleanAccountName`, `IsValidPassword`, `Cleaned`, højst 200 tegn som i API'et), og om et navn er i brug (`IsNameTaken`, uden forskel på store og små bogstaver).
 - `DexcomMapping`: oversættelsen fra servicens Dtos til appens medlemmer (`ToMembers`, `ToMember`, `WithMember`, `IsPassive`), målinger (`ToReadings`, `ToReading`, `ToTrend`) og følgere (`ToFollowers`, `ToFollower`). En måling uden tid eller værdi springes over.
-- `GlucoseFollowerRules`: hvem der tælles (`FollowingCount`), de danske tekster ("Følges af Mor, Far og Mormor", "Ingen følger Emma på Dexcom", invitationer og følgere, der er slået fra) og det, en skærmlæser hører ved antallet (`CountLabel`).
+- `GlucoseFollowerRules`: de danske tekster på Dexcom-siden ("Følges af Mor, Far og Mormor", "Ingen følger Emma på Dexcom", invitationer og følgere, der er slået fra). Pauseskærmen viser ikke følgerne.
 - `GlucoseHistory`: sammenlægning af de hentede målinger med dem i hukommelsen og udsnit pr. periode.
 - `GlucoseRules`: lav, i målområdet og høj, hvornår en måling er for gammel (8 minutter), danske tekster og indstillingernes grænser og medlemmer (`settings.Normalized()`, `settings.ShownOf(members)`, `settings.ToPreferenceDto()`, `preference.ToSettings()`, `level.Label()`).
 - `GlucoseTrendRules`: retningens ord og pil (`trend.Label()`, `trend.Arrow()`).
