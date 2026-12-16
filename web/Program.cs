@@ -18,6 +18,9 @@ using web.Infrastructure.Storage;
 using web.Infrastructure.Time;
 using web.Managers.Calendars;
 using web.Managers.Calendars.Interfaces;
+using web.Managers.FamilyLists;
+using web.Managers.FamilyLists.Interfaces;
+using web.Managers.FamilyLists.Rules;
 using web.Managers.Glucose;
 using web.Managers.Glucose.Interfaces;
 using web.Managers.Households;
@@ -40,6 +43,8 @@ using web.Repositories.CalendarSnapshots;
 using web.Repositories.CalendarSnapshots.Interfaces;
 using web.Repositories.Dinners;
 using web.Repositories.Dinners.Interfaces;
+using web.Repositories.FamilyLists;
+using web.Repositories.FamilyLists.Interfaces;
 using web.Repositories.FixedItems;
 using web.Repositories.FixedItems.Interfaces;
 using web.Repositories.GlucosePreferences;
@@ -169,6 +174,7 @@ builder.Services.AddSingleton<IFixedItemRepository, FixedItemRepository>();
 builder.Services.AddSingleton<IGroceryRuleRepository, GroceryRuleRepository>();
 builder.Services.AddSingleton<IShoppingMarkRepository, ShoppingMarkRepository>();
 builder.Services.AddSingleton<IGlucosePreferenceRepository, GlucosePreferenceRepository>();
+builder.Services.AddSingleton<IFamilyListRepository, FamilyListRepository>();
 
 // Import of the old data from before app.db (infrastructure/LegacyData). The imports run in this order: the keys first.
 builder.Services.AddSingleton<LegacyDataFolder>();
@@ -197,6 +203,7 @@ builder.Services.AddSingleton<IMealPlanManager, MealPlanManager>();
 builder.Services.AddSingleton<IShoppingListManager, ShoppingListManager>();
 builder.Services.AddSingleton<IPrintJobManager, PrintJobManager>();
 builder.Services.AddSingleton<IGlucoseManager, GlucoseManager>();
+builder.Services.AddSingleton<IFamilyListManager, FamilyListManager>();
 
 // Eksterne services
 builder.Services.AddSingleton<IGoogleConfigurationProvider, GoogleConfigurationProvider>();
@@ -256,6 +263,13 @@ var dexcomBaseUrl = app.Configuration[$"{DexcomConfigurationProvider.Section}:Ba
 if (!string.IsNullOrWhiteSpace(dexcomBaseUrl) && !DexcomSettings.TryGetBaseUri(dexcomBaseUrl, out _))
 {
     throw new InvalidOperationException($"{DexcomConfigurationProvider.Section}:BaseUrl skal være tom eller en http(s)-adresse, fx https://dexcom-v2.appcore.cc.");
+}
+
+// A wrong master PIN only switches "Glemt koden?" off: a typo in .env must not stop the kitchen screen. Never the value in the log.
+var masterPin = app.Configuration[FamilyListManager.MasterPinKey];
+if (!string.IsNullOrWhiteSpace(masterPin) && !FamilyListRules.IsValidMasterPin(masterPin.Trim()))
+{
+    app.Logger.LogWarning("{Key} must be 4 to 8 digits. \"Glemt koden?\" on the lists cannot be used until it is", FamilyListManager.MasterPinKey);
 }
 
 // app.db: migrations, start data, the old data and the household, before anything uses the database or DataProtection.

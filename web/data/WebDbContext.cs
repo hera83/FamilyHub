@@ -39,6 +39,12 @@ public class WebDbContext(DbContextOptions<WebDbContext> options) : DbContext(op
 
     public DbSet<GlucosePreference> GlucosePreferences => Set<GlucosePreference>();
 
+    public DbSet<FamilyList> FamilyLists => Set<FamilyList>();
+
+    public DbSet<ListSection> ListSections => Set<ListSection>();
+
+    public DbSet<ListItem> ListItems => Set<ListItem>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

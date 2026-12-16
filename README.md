@@ -40,6 +40,7 @@ Imaget bygges på serveren ud fra kildekoden. Åbn derefter `http://<server>:808
 | `Print__BaseUrl`, `Print__ApiKey`, `Print__PrinterId` | Printserveren. Tom adresse eller nøgle = ingen printknapper. `Print__PrinterId` må være tom, når printserveren kun har én printer. |
 | `Dexcom__ApiKey` (og evt. `Dexcom__BaseUrl`) | API'et med blodsukkermålinger (Dexcom v2). Hvilke familiemedlemmer der vises, vælges på skærmen under **Dexcom → Indstillinger**. |
 | `Mambeno__ApiKey` (og evt. `Mambeno__BaseUrl`) | Inspiration til madplanen. |
+| `Lists__MasterPin` | Masterkoden (4-8 cifre) til **Glemt koden?** på en liste med pinkode. Tom = en glemt kode kan ikke nulstilles. |
 | `FamilyHub__TimeZone` | Tidszone for ur, hilsner og nattilstand (standard `Europe/Copenhagen`). |
 | `FAMILYHUB_DATA` | Kun ved opdatering fra en version før `app.db`: den gamle data-volume eller mappe (standard volumen `familyhub-data`). |
 
