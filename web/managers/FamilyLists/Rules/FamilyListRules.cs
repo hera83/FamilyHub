@@ -3,6 +3,7 @@ using web.Data.Models;
 using web.Extensions;
 using web.Managers.FamilyLists.Dtos;
 using web.Repositories.FamilyLists.Dtos;
+using web.Repositories.Households.Dtos;
 
 namespace web.Managers.FamilyLists.Rules;
 
@@ -46,6 +47,12 @@ public static partial class FamilyListRules
 
     /// <summary>Added to a copy's name.</summary>
     public const string CopySuffix = " (kopi)";
+
+    /// <summary>The home card shows lists with a date from today and this many days ahead …</summary>
+    public const int UpcomingDays = 14;
+
+    /// <summary>… at most this many.</summary>
+    public const int MaxUpcoming = 3;
 
     /// <summary>
     /// A list's name: single spaces, a capital first letter (unless the first word already has one, as in "iPad"), at most
@@ -156,6 +163,23 @@ public static partial class FamilyListRules
     }
 
     /// <summary>
+    /// The home card "Lister": active lists with a date from <paramref name="today"/> to <see cref="UpcomingDays"/> days ahead,
+    /// the nearest first (then by name), at most <see cref="MaxUpcoming"/>. Archived lists and lists without a date never show.
+    /// </summary>
+    public static IReadOnlyList<FamilyListSummary> Upcoming(IEnumerable<FamilyListSummary> lists, DateOnly today)
+    {
+        var names = StringComparer.Create(DanishFormatHelper.Culture, ignoreCase: true);
+        var last = today.AddDays(UpcomingDays);
+        return
+        [
+            .. lists
+                .Where(l => !l.IsArchived && l.Date is { } date && date >= today && date <= last)
+                .OrderBy(l => l.Date).ThenBy(l => l.Name, names)
+                .Take(MaxUpcoming),
+        ];
+    }
+
+    /// <summary>
     /// "Fra ønskeliste": the wishes on the lists that are neither locked nor archived, in the overview's order. A locked list's
     /// wishes never show, and lists without wishes are left out.
     /// </summary>
@@ -170,6 +194,45 @@ public static partial class FamilyListRules
                 .Select(l => new WishList(l.Id, l.Name, [.. l.Sections.Where(s => s.Kind == ListSectionKind.Wishes).SelectMany(s => s.Items)]))
                 .Where(w => w.Wishes.Count > 0),
         ];
+    }
+
+    /// <summary>
+    /// A section's items as they are shown and printed: as they were added, with ticked-off items and wrapped gifts sinking to the
+    /// bottom. Guests and wishes stay in the order they were written.
+    /// </summary>
+    public static IReadOnlyList<ListItemDto> Ordered(ListSectionDto section) =>
+        [.. section.Items.OrderBy(i => section.Kind.SinksToBottom(i.Status))];
+
+    /// <summary>The sum of the amounts, or null when no item has one.</summary>
+    public static decimal? Sum(IEnumerable<ListItemDto> items)
+    {
+        var amounts = items.Where(i => i.Amount is not null).Select(i => i.Amount!.Value).ToList();
+        return amounts.Count == 0 ? null : amounts.Sum();
+    }
+
+    /// <summary>The sum of the whole list, or null when no item has an amount.</summary>
+    public static decimal? Sum(FamilyListDto list) => Sum(list.Sections.SelectMany(s => s.Items));
+
+    /// <summary>
+    /// Gifts: what is spent on each recipient, by name with gifts for nobody ("Uden modtager") last. Only when the gifts with a
+    /// price are for more than one – otherwise the section's sum says it all.
+    /// </summary>
+    public static IReadOnlyList<RecipientSum> SumsByRecipient(ListSectionDto section, IReadOnlyList<FamilyMemberDto> members)
+    {
+        if (section.Kind != ListSectionKind.Gifts)
+        {
+            return [];
+        }
+
+        var names = StringComparer.Create(DanishFormatHelper.Culture, ignoreCase: true);
+        var sums = section.Items
+            .Where(i => i.Amount is not null)
+            .GroupBy(i => ListTexts.PersonName(i, members), names)
+            .Select(g => new RecipientSum(g.Key, g.Sum(i => i.Amount!.Value)))
+            .ToList();
+        return sums.Count < 2
+            ? []
+            : [.. sums.OrderBy(s => s.Name.Length == 0).ThenBy(s => s.Name, names).Select(s => s.Name.Length == 0 ? s with { Name = "Uden modtager" } : s)];
     }
 
     /// <summary>At most <paramref name="max"/> characters, without a trailing space.</summary>

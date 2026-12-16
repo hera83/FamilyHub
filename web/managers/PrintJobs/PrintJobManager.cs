@@ -6,6 +6,8 @@ using web.Managers.PrintJobs.Pdf;
 using web.Managers.PrintJobs.Rules;
 using web.Managers.Recipes.Rules;
 using web.Managers.ShoppingLists.Dtos;
+using web.Repositories.FamilyLists.Dtos;
+using web.Repositories.Households.Dtos;
 using web.Repositories.RecipeBookSnapshots.Dtos;
 using web.Services.Print;
 using web.Services.Print.Interfaces;
@@ -91,6 +93,22 @@ public sealed class PrintJobManager(
         var pdf = await Task.Run(() => ShoppingListPdf.Create(list, today), cancellationToken);
         logger.LogInformation("Printing the shopping list for the week of {Monday} ({Lines} lines, {Bytes} bytes)",
             list.Week, ShoppingListPdf.LinesToPrint(list).Count, pdf.Length);
+
+        return await PrintPdfAsync(pdf, new PrintOptions { Color = false }, cancellationToken);
+    }
+
+    public async Task<PrintJob> PrintFamilyListAsync(FamilyListDto list, IReadOnlyList<FamilyMemberDto> members, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        ArgumentNullException.ThrowIfNull(members);
+        await EnsureConfiguredAsync(cancellationToken);
+
+        var today = clock.Today;
+        var pdf = await Task.Run(() => FamilyListPdf.Create(list, members, today), cancellationToken);
+
+        // Never the list's name or content: a list can be a secret (the gifts).
+        logger.LogInformation("Printing list {ListId} ({Sections} sections, {Items} items, {Bytes} bytes)",
+            list.Id, list.Sections.Count, list.Sections.Sum(s => s.Items.Count), pdf.Length);
 
         return await PrintPdfAsync(pdf, new PrintOptions { Color = false }, cancellationToken);
     }

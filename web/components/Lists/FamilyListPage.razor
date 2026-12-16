@@ -10,7 +10,11 @@
 *@
 @attribute [Microsoft.AspNetCore.Components.Route(ListsRoutes.ListPath)]
 @implements IAsyncDisposable
+@using web.Managers.PrintJobs.Dtos
+@using web.Managers.PrintJobs.Interfaces
+@using web.Services.Print
 @inject IFamilyListManager Lists
+@inject IPrintJobManager Printing
 @inject IHouseholdManager Household
 @inject IHubClock Clock
 @inject NavigationManager Navigation
@@ -29,6 +33,10 @@
             <HubButton Icon="IconName.Plus" OnClick="OpenNewSection" Disabled="!FamilyListRules.CanAddSection(list)"
                        Title="@(FamilyListRules.CanAddSection(list) ? null : $"En liste kan højst have {FamilyListRules.MaxSections} afsnit")">Tilføj afsnit</HubButton>
             <HubButton Icon="IconName.Edit" OnClick="() => settingsOpen = true">Redigér liste</HubButton>
+            @if (printConfigured)
+            {
+                <HubButton Icon="IconName.Printer" OnClick="PrintAsync" ErrorMessage="Listen blev ikke udskrevet">Print</HubButton>
+            }
         }
     </Actions>
     <ChildContent>
@@ -69,7 +77,7 @@
                                        ShowHeading="list.Sections.Count > 1 || section.Kind != ListSectionKind.Checklist"
                                        AddItem="text => AddItemAsync(section.Id, text)" OnToggle="ToggleAsync"
                                        OnOpen="item => OpenItem(section.Id, item)" OnEdit="() => OpenSection(section.Id)"
-                                       OnWishes="() => wishSectionId = section.Id" />
+                                       OnWishes="() => wishSectionId = section.Id" OnShopping="() => shoppingSectionId = section.Id" />
                 }
             </div>
 
@@ -96,6 +104,8 @@
     <PinDialog Open="pinOpen" IsLocked="list.IsLocked" OnSave="SetPinAsync" OnClose="() => pinOpen = false" />
 
     <WishDialog Section="WishSection" Members="members" OnAdd="AddWishesAsync" OnClose="() => wishSectionId = null" />
+
+    <SendToShoppingDialog Section="ShoppingSection" OnClose="() => shoppingSectionId = null" />
 }
 
 @code {
@@ -123,6 +133,9 @@
     private bool settingsOpen;
     private bool pinOpen;
     private Guid? wishSectionId;
+    private Guid? shoppingSectionId;
+    private bool printConfigured;
+    private PrintJobToasts? jobs;
 
     [Parameter]
     public Guid Id { get; set; }
@@ -148,6 +161,9 @@
     // The gift section "Fra ønskeliste" adds to. Gone (removed on another screen) closes the dialog.
     private ListSectionDto? WishSection => wishSectionId is { } id ? list?.FindSection(id) : null;
 
+    // The checklist section "Send til indkøbslisten" sends from. Gone closes the dialog.
+    private ListSectionDto? ShoppingSection => shoppingSectionId is { } id ? list?.FindSection(id) : null;
+
     private int EditedSectionIndex =>
         list is not null && EditedSection is { } section ? list.Sections.ToList().FindIndex(s => s.Id == section.Id) : 0;
 
@@ -156,6 +172,20 @@
         Lists.Changed += OnListChanged;
         Household.Changed += OnHouseholdChanged;
         members = Household.Current.Members;
+        jobs = new PrintJobToasts(Printing, Toasts, InvokeAsync, "Listen blev ikke udskrevet", "Listen udskrives, når det er ordnet.");
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            printConfigured = await Printing.IsConfiguredAsync();
+        }
+        catch (Exception ex)
+        {
+            // No print button is the worst that can happen.
+            Logger.LogWarning(ex, "Could not tell whether printing is set up");
+        }
     }
 
     protected override async Task OnParametersSetAsync()
@@ -177,6 +207,7 @@
             settingsOpen = false;
             pinOpen = false;
             wishSectionId = null;
+            shoppingSectionId = null;
         }
 
         await LoadAsync();
@@ -220,6 +251,7 @@
             settingsOpen = false;
             pinOpen = false;
             wishSectionId = null;
+            shoppingSectionId = null;
         }
 
         if (state == FamilyListOpenState.Locked && access is not null)
@@ -425,6 +457,7 @@
         {
             Apply(saved);
             wishSectionId = null;
+            shoppingSectionId = null;
         }
     }
 
@@ -581,10 +614,35 @@
         }
     }
 
+    // The list as it is now, every section with its items and sums. Only an open list has a print button.
+    private async Task PrintAsync()
+    {
+        if (list is null)
+        {
+            return;
+        }
+
+        PrintJob job;
+        try
+        {
+            job = await Printing.PrintFamilyListAsync(list, members);
+        }
+        catch (PrintException ex)
+        {
+            // The message is short and Danish ("Printeren svarer ikke."), so it says what to do.
+            Toasts.Error("Listen blev ikke udskrevet", ex.Message);
+            return;
+        }
+
+        jobs?.Follow(job);
+        Toasts.Success("Sendt til printeren", list.Name);
+    }
+
     public async ValueTask DisposeAsync()
     {
         // Leaving the list locks it on this screen.
         disposed = true;
+        jobs?.Dispose();
         Lists.Lock(access);
         access = null;
         Lists.Changed -= OnListChanged;

@@ -1,0 +1,56 @@
+.fl-widget__rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* Name and how soon on the first line, the tally under the name. */
+.fl-widget__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        "name when"
+        "tally tally";
+    align-items: baseline;
+    column-gap: var(--hub-space-3);
+    row-gap: var(--hub-space-1);
+}
+
+.fl-widget__row + .fl-widget__row {
+    padding-top: var(--hub-space-2);
+    border-top: 1px solid var(--hub-border);
+}
+
+.fl-widget__name {
+    grid-area: name;
+    overflow: hidden;
+    font-size: var(--hub-text-lg);
+    font-weight: var(--hub-weight-bold);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fl-widget__when {
+    grid-area: when;
+    color: var(--hub-text-muted);
+    font-size: var(--hub-text-sm);
+    font-weight: var(--hub-weight-bold);
+    white-space: nowrap;
+}
+
+.fl-widget__tally {
+    grid-area: tally;
+    display: flex;
+    align-items: center;
+    gap: var(--hub-space-1);
+    color: var(--hub-text-muted);
+    font-size: var(--hub-text-sm);
+}
+
+.fl-widget__tally--missing {
+    color: var(--hub-text);
+    font-weight: var(--hub-weight-medium);
+}

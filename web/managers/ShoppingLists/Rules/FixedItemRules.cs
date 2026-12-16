@@ -50,6 +50,17 @@ public static class FixedItemRules
     }
 
     /// <summary>
+    /// The grocery is on the week's list already – as a fixed item, a dish's ingredient or a staple marked as missing – found by the
+    /// same key the list adds up by ("Sød mælk" and "mælk" are the same). Crossed-out groceries count: they are on the list.
+    /// </summary>
+    public static bool IsOnList(ShoppingList list, string? name)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        var key = GroceryCatalog.Identify(name).Key;
+        return key.Length > 0 && list.Lines.Any(l => l.IsOnList && l.Key == key);
+    }
+
+    /// <summary>
     /// The draft as it is saved: a clean name (<see cref="ArgumentException"/> without one), an amount between 0 and
     /// <see cref="MaxQuantity"/>, a known unit only with an amount, and the Monday of its week.
     /// </summary>

@@ -43,8 +43,14 @@
 
     @if (Section.Kind == ListSectionKind.Gifts)
     {
-        <div class="fl-section__wishes">
+        <div class="fl-section__more">
             <HubButton Variant="ButtonVariant.Quiet" Size="ButtonSize.Small" Icon="IconName.Star" OnClick="() => OnWishes.InvokeAsync()">Fra ønskeliste</HubButton>
+        </div>
+    }
+    else if (Section.Kind == ListSectionKind.Checklist && OnShopping.HasDelegate && Section.Items.Any(i => Section.Kind.IsMissing(i.Status)))
+    {
+        <div class="fl-section__more">
+            <HubButton Variant="ButtonVariant.Quiet" Size="ButtonSize.Small" Icon="IconName.ShoppingCart" OnClick="() => OnShopping.InvokeAsync()">Send til indkøbslisten</HubButton>
         </div>
     }
 
@@ -91,6 +97,10 @@
     /// <summary>"Fra ønskeliste" in a gift section.</summary>
     [Parameter]
     public EventCallback OnWishes { get; set; }
+
+    /// <summary>"Send til indkøbslisten" in a checklist with open items. Without it, no button.</summary>
+    [Parameter]
+    public EventCallback OnShopping { get; set; }
 
     private string AddLabel => ListLook.AddLabel(Section.Kind);
 

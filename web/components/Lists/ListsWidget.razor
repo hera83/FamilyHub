@@ -1,0 +1,96 @@
+@implements IDisposable
+@inject IFamilyListManager Lists
+@inject IHubClock Clock
+@inject ILogger<ListsWidget> Logger
+
+@*
+    Home screen card "Lister": the lists with a date in the next 14 days, the nearest first, at most 3. A line each with the
+    name, how soon, and how many items are missing. A locked list shows only its name, its date and a padlock – never
+    anything about its content. Renders nothing when no list is coming up. One list: the card leads to it; several: to "Lister".
+*@
+@if (upcoming.Count > 0)
+{
+    <HubCard Title="Lister" Icon="IconName.Clipboard" Href="@Href" Class="fl-widget">
+        <ul class="fl-widget__rows">
+            @foreach (var list in upcoming)
+            {
+                <li class="fl-widget__row" data-list-id="@list.Id">
+                    <span class="fl-widget__name">@list.Name</span>
+                    <span class="fl-widget__when">@ListLook.DaysUntil(list.Date!.Value, today)</span>
+                    @if (list.Tally is { } tally)
+                    {
+                        <span class="fl-widget__tally @(tally.Missing > 0 ? "fl-widget__tally--missing" : null)">@ListLook.ShortTallyText(tally)</span>
+                    }
+                    else
+                    {
+                        <span class="fl-widget__tally"><Icon Name="IconName.Lock" /><span>Låst</span></span>
+                    }
+                </li>
+            }
+        </ul>
+    </HubCard>
+}
+
+@code {
+    private DateOnly today;
+    private IReadOnlyList<FamilyListSummary> upcoming = [];
+    private IDisposable? tick;
+    private int loadVersion;
+
+    private string Href => (upcoming.Count == 1 ? ListsRoutes.For(upcoming[0].Id) : ListsRoutes.Path).TrimStart('/');
+
+    protected override async Task OnInitializedAsync()
+    {
+        Lists.Changed += OnListsChanged;
+        tick = Clock.SubscribeMinuteTick(time => OnMinute());
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var version = ++loadVersion;
+        var day = Clock.Today;
+        try
+        {
+            var lists = FamilyListRules.Upcoming(await Lists.GetSummariesAsync(), day);
+            if (version == loadVersion)
+            {
+                today = day;
+                upcoming = lists;
+            }
+        }
+        catch (Exception ex)
+        {
+            // The home screen must never break because of the lists – the card just stays away.
+            Logger.LogError(ex, "Could not read the upcoming lists");
+            if (version == loadVersion)
+            {
+                today = day;
+                upcoming = [];
+            }
+        }
+    }
+
+    // Any list changed on any screen (a date, a tick, a code): the card follows.
+    private void OnListsChanged(Guid id) => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    // A new day: "Om 5 dage" counts down, and yesterday's party steps aside.
+    private void OnMinute() => _ = InvokeAsync(async () =>
+    {
+        if (Clock.Today != today)
+        {
+            await LoadAsync();
+            StateHasChanged();
+        }
+    });
+
+    public void Dispose()
+    {
+        Lists.Changed -= OnListsChanged;
+        tick?.Dispose();
+    }
+}

@@ -1,0 +1,62 @@
+.st-help {
+    margin: 0;
+    color: var(--hub-text-muted);
+}
+
+.st-items {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--hub-border);
+    border-radius: var(--hub-radius-md);
+    overflow: hidden;
+}
+
+.st-item + .st-item {
+    border-top: 1px solid var(--hub-border);
+}
+
+/* The whole row is the target. */
+.st-item ::deep .st-item__button {
+    display: flex;
+    align-items: center;
+    gap: var(--hub-space-3);
+    min-height: var(--hub-touch-min);
+    padding: var(--hub-space-2) var(--hub-space-3);
+    text-align: start;
+}
+
+.st-item--chosen ::deep .st-item__button {
+    background: var(--hub-accent-softer);
+}
+
+.st-item__check {
+    display: grid;
+    flex: none;
+    place-items: center;
+    color: var(--hub-text-subtle);
+}
+
+.st-item__check ::deep .hub-icon {
+    width: 1.75rem;
+    height: 1.75rem;
+}
+
+.st-item--chosen .st-item__check {
+    color: var(--hub-accent);
+}
+
+.st-item--added .st-item__check {
+    color: var(--hub-success);
+}
+
+.st-item__title {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* On the week's list already: still shown, so the section is complete, but quieter. */
+.st-item--added .st-item__title {
+    color: var(--hub-text-muted);
+}

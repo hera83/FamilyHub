@@ -47,6 +47,14 @@ public static class ListSectionKinds
             ListSectionKind.Gifts => kind.StatusFor(status) != ListItemStatus.Wrapped,
             _ => false,
         };
+
+        /// <summary>Ticked off: crossed out and sunk to the bottom. Only checklist items.</summary>
+        public bool IsDone(ListItemStatus status) =>
+            kind == ListSectionKind.Checklist && kind.StatusFor(status) == ListItemStatus.Done;
+
+        /// <summary>Ticked off, or a gift that is wrapped: nothing more to do, so it goes to the bottom.</summary>
+        public bool SinksToBottom(ListItemStatus status) =>
+            kind.IsDone(status) || (kind == ListSectionKind.Gifts && kind.StatusFor(status) == ListItemStatus.Wrapped);
     }
 
     extension(ListItemStatus status)

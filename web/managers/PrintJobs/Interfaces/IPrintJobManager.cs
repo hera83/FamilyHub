@@ -1,5 +1,7 @@
 using web.Managers.PrintJobs.Dtos;
 using web.Managers.ShoppingLists.Dtos;
+using web.Repositories.FamilyLists.Dtos;
+using web.Repositories.Households.Dtos;
 using web.Repositories.RecipeBookSnapshots.Dtos;
 
 namespace web.Managers.PrintJobs.Interfaces;
@@ -31,6 +33,12 @@ public interface IPrintJobManager
 
     /// <summary>Prints the shopping list in black and white. Crossed-out groceries are left out.</summary>
     Task<PrintJob> PrintShoppingListAsync(ShoppingList list, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Prints one of the family's lists in black and white: every section with its items and sums. The screen gives the list
+    /// (only a list it has opened, so a locked list only with its code) and the household's members for the names.
+    /// </summary>
+    Task<PrintJob> PrintFamilyListAsync(FamilyListDto list, IReadOnlyList<FamilyMemberDto> members, CancellationToken cancellationToken = default);
 
     /// <summary>Sends a PDF and returns the job at once (usually Queued). The document and the options are checked first.</summary>
     Task<PrintJob> PrintPdfAsync(ReadOnlyMemory<byte> pdf, PrintOptions? printOptions = null, CancellationToken cancellationToken = default);

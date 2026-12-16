@@ -59,7 +59,8 @@
     min-width: 0;
 }
 
-.fl-section__wishes {
+/* "Fra ønskeliste" or "Send til indkøbslisten" under the field. */
+.fl-section__more {
     display: flex;
 }
 

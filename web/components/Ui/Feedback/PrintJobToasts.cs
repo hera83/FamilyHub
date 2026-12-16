@@ -1,9 +1,8 @@
-using web.Components.Ui;
 using web.Managers.PrintJobs.Dtos;
 using web.Managers.PrintJobs.Interfaces;
 using web.Managers.PrintJobs.Rules;
 
-namespace web.Components.MealPlan;
+namespace web.Components.Ui;
 
 /// <summary>
 /// Tells a screen how the things it sent to the printer are doing: a problem once ("Printeren mangler papir" – not every

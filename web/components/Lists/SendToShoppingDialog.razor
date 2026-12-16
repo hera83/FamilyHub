@@ -1,0 +1,204 @@
+@*
+    "Send til indkøbslisten": the open items of a checklist section go to Madplan's shopping list for this or next week, as
+    groceries for that week only and without an amount. Everything open is picked from the start; tap to leave something out.
+    A grocery that is on the week's list already (a fixed item or a dish's ingredient) is shown, but cannot be sent again.
+    The items on the list do not change: they still have to be bought.
+*@
+@implements IDisposable
+@using web.Managers.MealPlans.Rules
+@using web.Managers.ShoppingLists.Dtos
+@using web.Managers.ShoppingLists.Interfaces
+@using web.Managers.ShoppingLists.Rules
+@using web.Managers.Recipes.Interfaces
+@inject IShoppingListManager Shopping
+@inject IRecipeManager Recipes
+@inject IHubClock Clock
+@inject IToastService Toasts
+@inject ILogger<SendToShoppingDialog> Logger
+
+<HubDialog Open="Section is not null" OpenChanged="OnOpenChanged" Title="Send til indkøbslisten" Size="DialogSize.Large" CloseOnBackdrop="false">
+    <ChildContent>
+        <HubChoice TValue="DateOnly" Label="Uge" Options="WeekOptions" Value="week" ValueChanged="ChooseWeekAsync" Help="@WeekHelp" />
+
+        @if (Open.Count == 0)
+        {
+            <EmptyState Icon="IconName.CheckCircle" Title="Alt er klaret">Der er ingen åbne punkter i afsnittet.</EmptyState>
+        }
+        else if (loading)
+        {
+            <p class="st-help">Henter indkøbslisten …</p>
+        }
+        else
+        {
+            <p class="st-help">Varerne kommer på indkøbslisten kun for den valgte uge. Punkterne her bliver stående, til de er købt.</p>
+            <ul class="st-items">
+                @foreach (var item in Open)
+                {
+                    var onList = OnList(item);
+                    var chosen = !onList && selected.Contains(item.Id);
+                    <li class="st-item @(chosen ? "st-item--chosen" : null) @(onList ? "st-item--added" : null)" @key="item.Id">
+                        <HubPressable Class="st-item__button" OnClick="() => Toggle(item.Id)" Disabled="onList" aria-pressed="@(chosen ? "true" : "false")">
+                            <span class="st-item__check"><Icon Name="@(chosen || onList ? IconName.CheckCircle : IconName.Circle)" /></span>
+                            <span class="st-item__title">@item.Text</span>
+                            @if (onList)
+                            {
+                                <HubBadge Tone="HubTone.Neutral">Står på listen</HubBadge>
+                            }
+                        </HubPressable>
+                    </li>
+                }
+            </ul>
+        }
+    </ChildContent>
+    <Footer>
+        <HubButton Variant="ButtonVariant.Quiet" OnClick="CloseAsync">Annuller</HubButton>
+        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.ShoppingCart" Disabled="loading || Chosen.Count == 0" OnClick="SendAsync">@SendText</HubButton>
+    </Footer>
+</HubDialog>
+
+@code {
+    private readonly HashSet<Guid> selected = [];
+    private ShoppingList shopping = ShoppingList.Empty;
+    private DateOnly week;
+    private bool loading;
+    private Guid? shownSectionId;
+    private int loadVersion;
+
+    /// <summary>The checklist section to send from – null when the dialog is closed.</summary>
+    [Parameter]
+    public ListSectionDto? Section { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private DateOnly ThisWeek => MealPlanRules.WeekStart(Clock.Today);
+
+    private IReadOnlyList<ChoiceOption<DateOnly>> WeekOptions =>
+        [new(ThisWeek, "Denne uge"), new(ThisWeek.AddDays(7), "Næste uge")];
+
+    private string WeekHelp => $"{MealPlanRules.WeekTitle(week)} · {DanishFormatHelper.DayRange(week, week.AddDays(6))}";
+
+    // The section's open items, in the section's order.
+    private IReadOnlyList<ListItemDto> Open =>
+        Section is { } section ? [.. ListLook.Ordered(section).Where(i => section.Kind.IsMissing(i.Status))] : [];
+
+    // What goes to the shopping list: picked, and not on the week's list already.
+    private IReadOnlyList<ListItemDto> Chosen => [.. Open.Where(i => selected.Contains(i.Id) && !OnList(i))];
+
+    private string SendText => Chosen.Count is var count and > 0 ? $"Send {ListLook.Count(count, "vare", "varer")}" : "Send";
+
+    protected override void OnInitialized() => Shopping.Changed += OnShoppingChanged;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Every time the dialog opens: this week, and everything open is picked.
+        if (Section is { } section && section.Id != shownSectionId)
+        {
+            shownSectionId = section.Id;
+            week = ThisWeek;
+            await LoadAsync(pickAll: true);
+        }
+        else if (Section is null)
+        {
+            shownSectionId = null;
+        }
+    }
+
+    private bool OnList(ListItemDto item) => FixedItemRules.IsOnList(shopping, item.Text);
+
+    private async Task ChooseWeekAsync(DateOnly value)
+    {
+        week = value;
+        await LoadAsync(pickAll: true);
+    }
+
+    private async Task LoadAsync(bool pickAll)
+    {
+        var version = ++loadVersion;
+        loading = true;
+        var read = ShoppingList.Empty;
+        var ok = await Toasts.TryAsync(async () => read = await Shopping.GetAsync(week, week, Recipes.Recipes), "Indkøbslisten kunne ikke hentes", Logger);
+        if (version != loadVersion)
+        {
+            return;
+        }
+
+        shopping = read;
+        loading = false;
+        if (!ok)
+        {
+            // The toast says what went wrong; without the week's list, nothing can be checked.
+            await CloseAsync();
+            return;
+        }
+
+        if (pickAll)
+        {
+            selected.Clear();
+            selected.UnionWith(Open.Where(i => !OnList(i)).Select(i => i.Id));
+        }
+    }
+
+    // Another screen changed the shopping list: "Står på listen" follows.
+    private void OnShoppingChanged() => _ = InvokeAsync(async () =>
+    {
+        if (Section is not null)
+        {
+            await LoadAsync(pickAll: false);
+            StateHasChanged();
+        }
+    });
+
+    private void Toggle(Guid itemId)
+    {
+        if (!selected.Remove(itemId))
+        {
+            selected.Add(itemId);
+        }
+    }
+
+    private async Task SendAsync()
+    {
+        var items = Chosen;
+        var sendWeek = week;
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        var sent = 0;
+        var ok = await Toasts.TryAsync(async () =>
+        {
+            foreach (var item in items)
+            {
+                await Shopping.AddItemAsync(new FixedItemDraft(item.Text, 0, "", sendWeek));
+                sent++;
+            }
+        }, "Varerne blev ikke sendt", Logger);
+
+        if (ok)
+        {
+            Toasts.Success("Sendt til indkøbslisten",
+                $"{ListLook.Count(sent, "vare", "varer")} · {MealPlanRules.WeekTitle(sendWeek).ToLower(DanishFormatHelper.Culture)}");
+            await CloseAsync();
+        }
+    }
+
+    private async Task OnOpenChanged(bool open)
+    {
+        if (!open)
+        {
+            await CloseAsync();
+        }
+    }
+
+    private Task CloseAsync()
+    {
+        shownSectionId = null;
+        loadVersion++;
+        loading = false;
+        return OnClose.InvokeAsync();
+    }
+
+    public void Dispose() => Shopping.Changed -= OnShoppingChanged;
+}

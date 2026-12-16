@@ -35,6 +35,8 @@ public static class AppMenu
         DashboardWidget.For<SchoolWidget>(),
         // "I aften" – today's dinner, from 06:00 until 19:00.
         DashboardWidget.For<TonightWidget>(),
+        // "Lister" – lists with a date in the next 14 days. A locked list only by name, date and a padlock.
+        DashboardWidget.For<ListsWidget>(),
         // "Blodsukker" – the reading right now, only while it is current (8 minutes).
         DashboardWidget.For<GlucoseWidget>(),
     ];
