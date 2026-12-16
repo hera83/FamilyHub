@@ -47,3 +47,29 @@
 .ll ::deep .hub-infobox {
     width: 100%;
 }
+
+/* Low screens (a laptop or a tablet): the padlock beside the title and a little less space, so the whole
+   card fits under the page header without scrolling, also at 1024x768. */
+@media (max-height: 50rem) {
+    .ll {
+        gap: var(--hub-space-3);
+        margin-top: 0;
+        padding: var(--hub-space-4);
+    }
+
+    .ll__head {
+        flex-flow: row wrap;
+        justify-content: center;
+        gap: var(--hub-space-2) var(--hub-space-3);
+    }
+
+    .ll__icon {
+        width: 2.5rem;
+        height: 2.5rem;
+        font-size: var(--hub-text-lg);
+    }
+
+    .ll__text {
+        flex-basis: 100%;
+    }
+}

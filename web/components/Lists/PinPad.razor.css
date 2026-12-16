@@ -84,10 +84,15 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* Low screens (a laptop): a little smaller keys, so the pad fits without scrolling. */
+/* Low screens (a laptop or a tablet): smaller keys and less space, so the pad fits without scrolling. */
 @media (max-height: 50rem) {
+    .pin-pad,
+    .pin-pad__keys {
+        gap: var(--hub-space-2);
+    }
+
     .pin-pad__keys ::deep .pin-pad__key {
-        height: var(--hub-control-md);
-        min-height: var(--hub-control-md);
+        height: var(--hub-control-sm);
+        min-height: var(--hub-control-sm);
     }
 }
