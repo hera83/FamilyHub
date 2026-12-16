@@ -5,21 +5,22 @@
 @*
     On the screen saver beside the clock: a ring for each family member shown, with their glucose – quiet like the
     clock: no status colours, no blinking. The screen saver places the rings and moves them; this draws them.
-    With several members the name stands small at the top of the ring. After 8 minutes without a new reading the number
-    gives way to a dash, like on the Dexcom page. A member without any reading gets no ring; not set up: nothing at all.
+    The member's first name stands small at the top of the ring, also with only one member, so the screen saver looks the
+    same when a second is switched on. After 8 minutes without a new reading the number gives way to a dash, like on the
+    Dexcom page. A member without any reading gets no ring; not set up: nothing at all.
 *@
 @if (Glucose.IsConfigured && Glucose.ShownMembers is { Count: > 0 } shown)
 {
     var rings = shown.Select(m => (Member: m, Reading: Glucose.GetLatest(m.Id))).Where(ring => ring.Reading is not null).ToList();
-    var named = shown.Count > 1;
     var style = ScreenSaverLayout.RingStyle(rings.Count);
     @foreach (var (member, reading) in rings)
     {
         var fresh = GlucoseRules.IsFresh(reading!, now);
+        var name = GlucoseLook.ShortName(member, shown);
         <div class="hub-saver__ring" style="@style">
-            @if (named)
+            @if (name.Length > 0)
             {
-                <span class="dx-saver__name">@member.Name</span>
+                <span class="dx-saver__name">@name</span>
             }
             <span class="dx-saver__value hub-numeric">@(fresh ? GlucoseRules.Format(reading!.MmolL) : "–")</span>
             <span class="dx-saver__detail">

@@ -34,4 +34,20 @@ public static class GlucoseLook
     public static MemberColor Color(GlucoseMember member, HouseholdDto household) =>
         household.Members.FirstOrDefault(m => string.Compare(m.Name.Trim(), member.Name.Trim(), DanishFormatHelper.Culture, CompareOptions.IgnoreCase) == 0)?.Color
         ?? MemberColor.Stone;
+
+    /// <summary>
+    /// The first name ("Emma" for "Emma Hansen") – the small name on the screen saver's ring. The whole name when another
+    /// of <paramref name="members"/> has the same first name (case ignored), so two rings never carry the same name.
+    /// </summary>
+    public static string ShortName(GlucoseMember member, IEnumerable<GlucoseMember> members)
+    {
+        var first = FirstName(member.Name);
+        return members.Any(m => m.Id != member.Id &&
+                                string.Compare(FirstName(m.Name), first, DanishFormatHelper.Culture, CompareOptions.IgnoreCase) == 0)
+            ? member.Name.Trim()
+            : first;
+    }
+
+    private static string FirstName(string name) =>
+        name.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) is [var first, ..] ? first : string.Empty;
 }
