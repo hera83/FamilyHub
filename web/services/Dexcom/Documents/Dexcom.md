@@ -36,7 +36,9 @@ Målingerne er helbredsdata, og medlemmernes Dexcom-login er personoplysninger. 
 | `DeleteFollowAsync(Guid familyMemberId, Guid contactId)` | `DELETE api/Follow/Delete/{familyMemberId}/{contactId}` | Familiens | Fjerner en følger eller en invitation. |
 | `GetHealthAsync()` | `GET api/Health/Get` | Ingen | Om API'et kører. Kræver kun `BaseUrl`. |
 
-Appen bruger i dag kun `IsConfiguredAsync`, `GetAllFamilyAsync` og `GetValuesFamilyAsync` (fra `GlucoseManager`). De andre er klar til brug.
+Appen bruger i dag `IsConfiguredAsync`, `GetAllFamilyAsync`, `GetValuesFamilyAsync`, `CreateFamilyAsync` og `DeleteFamilyAsync` (fra `GlucoseManager`). De andre er klar til brug.
+
+`CreateFamilyAsync` må tage tre gange `RequestTimeoutSeconds` (`DexcomService.CreateTimeoutFactor`), fordi API'et logger ind hos Dexcom og henter det seneste døgn, før det svarer. Ellers ville et langsomt login give `Offline`, mens API'et alligevel opretter medlemmet.
 
 ## Fejl
 

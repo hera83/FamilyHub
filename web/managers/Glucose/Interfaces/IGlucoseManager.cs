@@ -52,6 +52,20 @@ public interface IGlucoseManager
     Task SetShownAsync(Guid memberId, bool shown, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Creates a family member in the glucose API with the member's own Dexcom login (the API checks it at Dexcom and fetches the
+    /// last day of readings). The new member shows up on every screen at once, is switched on, and its readings are fetched at once.
+    /// A name in use and a login Dexcom refuses are returned; offline and a refused key are thrown as <c>DexcomException</c>.
+    /// The password is passed on and never kept or logged.
+    /// </summary>
+    Task<AddedGlucoseMember> AddMemberAsync(GlucoseMemberDraft draft, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes a family member in the glucose API – with every stored reading, which cannot be undone – and removes it from every
+    /// screen and from the members shown. A member the API no longer knows counts as removed. Failures are thrown as <c>DexcomException</c>.
+    /// </summary>
+    Task RemoveMemberAsync(Guid memberId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// One round: the family's members are looked up the first time, every half hour and when asked for; then, for every member
     /// shown, the whole history the first time (and until it succeeds), otherwise the last 3 hours, or the last day every half hour.
     /// Failures are kept in <see cref="Status"/> and <see cref="GetStatus"/> and logged once a round, not thrown.

@@ -67,11 +67,12 @@ public partial class DexcomService(
     }
 
     /// <summary>A call that answers with JSON.</summary>
-    private async Task<T> SendAsync<T>(HttpMethod method, string endpoint, object? body, DexcomKey key, CancellationToken cancellationToken)
+    private async Task<T> SendAsync<T>(HttpMethod method, string endpoint, object? body, DexcomKey key, CancellationToken cancellationToken,
+        int timeoutFactor = 1)
         where T : class
     {
         var settings = await configurationProvider.GetActiveConfigurationAsync(cancellationToken);
-        using var client = httpClientFactory.Create(settings, key);
+        using var client = httpClientFactory.Create(settings, key, timeoutFactor);
         using var message = CreateMessage(method, endpoint, body);
         using var response = await SendAsync(client, message, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);

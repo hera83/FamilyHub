@@ -20,12 +20,26 @@ public static class DexcomMapping
     {
         Id = member.Id,
         Name = member.Name.Trim(),
-        LoginRejected = IsPassive(member),
+        LoginRejected = IsPassive(member.Status),
     };
 
+    /// <summary>The member the glucose API just created.</summary>
+    public static GlucoseMember ToMember(CreateFamilyResponseDto member) => new()
+    {
+        Id = member.Id,
+        Name = member.Name.Trim(),
+        LoginRejected = IsPassive(member.Status),
+    };
+
+    /// <summary>The members with <paramref name="member"/> added (or replaced, by id), in the same order as <see cref="ToMembers"/>.</summary>
+    public static IReadOnlyList<GlucoseMember> WithMember(IReadOnlyList<GlucoseMember> members, GlucoseMember member) =>
+        [.. members.Where(m => m.Id != member.Id).Append(member).OrderBy(m => m.Name, NameOrder).ThenBy(m => m.Id)];
+
     /// <summary>Dexcom refuses the member's login, so no new readings arrive until the login is updated.</summary>
-    public static bool IsPassive(GetAllFamilyResponseDto member) =>
-        string.Equals(member.Status.Trim(), PassiveStatus, StringComparison.OrdinalIgnoreCase);
+    public static bool IsPassive(GetAllFamilyResponseDto member) => IsPassive(member.Status);
+
+    private static bool IsPassive(string status) =>
+        string.Equals(status.Trim(), PassiveStatus, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The readings, oldest first. A reading without time or value is skipped rather than failing the whole period.</summary>
     public static IReadOnlyList<GlucoseReading> ToReadings(GetValuesFamilyResponseDto response) =>

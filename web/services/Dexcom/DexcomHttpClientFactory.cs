@@ -9,7 +9,8 @@ public class DexcomHttpClientFactory(IHttpClientFactory httpClientFactory)
     public const string HttpClientName = "Dexcom";
     public const string ApiKeyHeader = "x-api-key";
 
-    public HttpClient Create(DexcomSettings settings, DexcomKey key)
+    /// <param name="timeoutFactor">Creating a member may take longer than ordinary calls: the API logs in at Dexcom first.</param>
+    public HttpClient Create(DexcomSettings settings, DexcomKey key, int timeoutFactor = 1)
     {
         var value = key == DexcomKey.Family ? settings.ApiKey : string.Empty;
         if (!settings.TryGetBaseUri(out var baseUri) || (key == DexcomKey.Family && value.Length == 0))
@@ -20,7 +21,7 @@ public class DexcomHttpClientFactory(IHttpClientFactory httpClientFactory)
 
         var client = httpClientFactory.CreateClient(HttpClientName);
         client.BaseAddress = baseUri;
-        client.Timeout = TimeSpan.FromSeconds(settings.RequestTimeoutSeconds);
+        client.Timeout = TimeSpan.FromSeconds(settings.RequestTimeoutSeconds * Math.Max(1, timeoutFactor));
         if (value.Length > 0)
         {
             client.DefaultRequestHeaders.Add(ApiKeyHeader, value);

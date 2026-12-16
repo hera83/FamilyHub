@@ -101,6 +101,94 @@ public sealed class GlucoseManager(
         return SaveSettingsAsync(Settings with { ShownMemberIds = ids }, cancellationToken);
     }
 
+    public async Task<AddedGlucoseMember> AddMemberAsync(GlucoseMemberDraft draft, CancellationToken cancellationToken = default)
+    {
+        if (GlucoseMemberRules.Cleaned(draft) is not { } cleaned)
+        {
+            return new AddedGlucoseMember { Result = AddGlucoseMemberResult.Invalid };
+        }
+
+        if (GlucoseMemberRules.IsNameTaken(cleaned.Name, Members))
+        {
+            return new AddedGlucoseMember { Result = AddGlucoseMemberResult.NameTaken };
+        }
+
+        CreateFamilyResponseDto created;
+        try
+        {
+            // Outside the lock: the API logs in at Dexcom first, and the rounds should not wait for that.
+            var request = new CreateFamilyRequestDto { Name = cleaned.Name, AccountName = cleaned.AccountName, Password = cleaned.Password };
+            created = await dexcomService.CreateFamilyAsync(request, cancellationToken);
+        }
+        catch (DexcomException ex) when (ex.Problem is DexcomProblem.Conflict or DexcomProblem.Invalid)
+        {
+            // Never the name, the user name or the password: only what went wrong.
+            logger.LogInformation("A glucose family member was not added ({Problem}, {StatusCode}): {Detail}",
+                ex.Problem, (int?)ex.UpstreamStatusCode, ex.UpstreamDetail);
+            return new AddedGlucoseMember
+            {
+                Result = ex.Problem == DexcomProblem.Conflict ? AddGlucoseMemberResult.NameTaken : AddGlucoseMemberResult.LoginRejected,
+            };
+        }
+
+        var member = DexcomMapping.ToMember(created);
+        await refreshLock.WaitAsync(cancellationToken);
+        try
+        {
+            Members = DexcomMapping.WithMember(Members, member);
+            NotifyChanged();
+        }
+        finally
+        {
+            refreshLock.Release();
+        }
+
+        logger.LogInformation("A glucose family member was added ({ImportedReadings} readings from the last day)", created.ImportedReadings);
+
+        // Switched on, also when the family has chosen members: a member just added should not be hidden. SaveSettingsAsync
+        // asks for a round when the members shown change; the lookup makes the whole list match the API again.
+        if (Settings.ShownMemberIds is { } ids && !ids.Contains(member.Id))
+        {
+            await SaveSettingsAsync(Settings with { ShownMemberIds = [.. ids, member.Id] }, cancellationToken);
+        }
+
+        RequestRefresh(lookUpMembers: true);
+        return new AddedGlucoseMember { Result = AddGlucoseMemberResult.Added, Member = member, ImportedReadings = created.ImportedReadings };
+    }
+
+    public async Task RemoveMemberAsync(Guid memberId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await dexcomService.DeleteFamilyAsync(memberId, cancellationToken);
+        }
+        catch (DexcomException ex) when (ex.Problem == DexcomProblem.NotFound)
+        {
+            // Already gone in the API (deleted elsewhere): it only has to leave the screens.
+        }
+
+        await refreshLock.WaitAsync(cancellationToken);
+        try
+        {
+            // The member and its readings (health data) leave memory at once.
+            Members = [.. Members.Where(m => m.Id != memberId)];
+            states = states.Where(s => s.Key != memberId).ToDictionary();
+            NotifyChanged();
+        }
+        finally
+        {
+            refreshLock.Release();
+        }
+
+        logger.LogInformation("A glucose family member was removed");
+        if (Settings.ShownMemberIds is { } ids && ids.Contains(memberId))
+        {
+            await SaveSettingsAsync(Settings with { ShownMemberIds = [.. ids.Where(id => id != memberId)] }, cancellationToken);
+        }
+
+        RequestRefresh(lookUpMembers: true);
+    }
+
     public async Task RefreshAsync(CancellationToken cancellationToken = default)
     {
         await refreshLock.WaitAsync(cancellationToken);

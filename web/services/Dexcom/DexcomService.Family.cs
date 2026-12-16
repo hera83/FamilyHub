@@ -6,6 +6,12 @@ namespace web.Services.Dexcom;
 // The family's members and their readings (/api/Family/*), with the family's key.
 public partial class DexcomService
 {
+    /// <summary>
+    /// <c>Create</c> logs in at Dexcom and fetches the last day of readings before it answers, so it gets three times
+    /// <c>Dexcom:RequestTimeoutSeconds</c> (45 seconds by default). A timeout could otherwise leave a member created behind a failed call.
+    /// </summary>
+    internal const int CreateTimeoutFactor = 3;
+
     public Task<List<GetAllFamilyResponseDto>> GetAllFamilyAsync(CancellationToken cancellationToken = default) =>
         SendAsync<List<GetAllFamilyResponseDto>>(HttpMethod.Get, "api/Family/GetAll", null, DexcomKey.Family, cancellationToken);
 
@@ -13,7 +19,7 @@ public partial class DexcomService
         SendAsync<GetByIdFamilyResponseDto>(HttpMethod.Get, $"api/Family/GetById/{id}", null, DexcomKey.Family, cancellationToken);
 
     public Task<CreateFamilyResponseDto> CreateFamilyAsync(CreateFamilyRequestDto request, CancellationToken cancellationToken = default) =>
-        SendAsync<CreateFamilyResponseDto>(HttpMethod.Post, "api/Family/Create", request, DexcomKey.Family, cancellationToken);
+        SendAsync<CreateFamilyResponseDto>(HttpMethod.Post, "api/Family/Create", request, DexcomKey.Family, cancellationToken, CreateTimeoutFactor);
 
     public Task<UpdateFamilyResponseDto> UpdateFamilyAsync(Guid id, UpdateFamilyRequestDto request, CancellationToken cancellationToken = default) =>
         SendAsync<UpdateFamilyResponseDto>(HttpMethod.Put, $"api/Family/Update/{id}", request, DexcomKey.Family, cancellationToken);
