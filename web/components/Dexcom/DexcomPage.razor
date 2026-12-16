@@ -50,15 +50,27 @@
         {
             var status = Glucose.GetStatus(member.Id);
             var stale = IsStale(status);
+            var followers = Glucose.GetFollowers(member.Id);
+            var bar = tabs.Count > 1 || followers is not null;
             @if (GlucoseSetupInfo.Shows(Glucose.Status.Problem))
             {
                 @* The key was refused: the readings already fetched stay below the box. *@
                 <GlucoseSetupInfo Problem="Glucose.Status.Problem" />
             }
 
-            @if (tabs.Count > 1)
+            @* The tabs and who follows the chosen member on Dexcom share a row (nothing about followers before they are fetched). *@
+            @if (bar)
             {
-                <GlucoseMemberTabs Tabs="tabs" Settings="settings" Now="now" SelectedId="member.Id" SelectedIdChanged="Select" />
+                <div class="dx-member-bar">
+                    @if (tabs.Count > 1)
+                    {
+                        <GlucoseMemberTabs Tabs="tabs" Settings="settings" Now="now" SelectedId="member.Id" SelectedIdChanged="Select" />
+                    }
+                    @if (followers is not null)
+                    {
+                        <GlucoseFollowersLine Followers="followers" MemberName="@member.Name" Beside="tabs.Count > 1" />
+                    }
+                </div>
             }
 
             @* A refused key is already said above the tabs: it is the key, not this member. *@
@@ -88,7 +100,7 @@
             }
             else
             {
-                <div class="dx-dashboard @(tabs.Count > 1 ? "dx-dashboard--tabs" : null)" role="@(tabs.Count > 1 ? "tabpanel" : null)" aria-label="@(tabs.Count > 1 ? $"Blodsukker for {member.Name}" : null)">
+                <div class="dx-dashboard @(bar ? "dx-dashboard--tabs" : null)" role="@(tabs.Count > 1 ? "tabpanel" : null)" aria-label="@(tabs.Count > 1 ? $"Blodsukker for {member.Name}" : null)">
                     <div class="dx-overview">
                         <CurrentGlucose Reading="Glucose.GetLatest(member.Id)" Settings="settings" Now="now" Zone="Clock.TimeZone" />
                         <HubCard Title="@GlucoseRules.HoursTitle(hours)" Class="dx-graph">
@@ -157,6 +169,9 @@
         Glucose.Changed += OnGlucoseChanged;
         Devices.Changed += OnGlucoseChanged;
         Household.Changed += OnHouseholdChanged;
+
+        // Who follows on Dexcom changes seldom, but the family opens the page to see it: fetched again if it is a while ago.
+        Glucose.RequestFollowers();
 
         // Every minute: "3 min siden" counts up, the graph moves along, after 8 minutes the number gives way to a dash, and the
         // time left on the sensor and the infusion set counts down.

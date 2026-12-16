@@ -1,0 +1,28 @@
+/* As tall as a tab at most: one line, and a smaller one under it when there are invitations or followers turned off. */
+.dx-followers {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--hub-space-1);
+    min-height: var(--hub-touch-min);
+    color: var(--hub-text-muted);
+}
+
+.dx-followers--beside {
+    align-items: flex-end;
+    margin-left: auto;
+    text-align: right;
+}
+
+.dx-followers__by {
+    display: flex;
+    align-items: center;
+    gap: var(--hub-space-2);
+    line-height: var(--hub-leading-tight);
+}
+
+.dx-followers__others {
+    color: var(--hub-text-subtle);
+    font-size: var(--hub-text-sm);
+    line-height: var(--hub-leading-tight);
+}

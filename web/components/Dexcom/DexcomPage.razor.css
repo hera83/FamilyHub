@@ -10,9 +10,17 @@
     gap: var(--hub-space-6);
 }
 
-/* With a tab per family member above, the graph gives up the tabs' row (a tab and the page's gap). */
+/* With the row above – a tab per family member and who follows – the graph gives up that row (a tab and the page's gap). */
 .dx-dashboard--tabs {
     --dx-reserved: 40.75rem;
+}
+
+/* The tabs to the left, who follows the chosen member to the right; on a narrow screen it wraps under the tabs. */
+.dx-member-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--hub-space-2) var(--hub-space-6);
 }
 
 /* "Lige nu" to the left, the graph to the right – one column on narrow screens. */

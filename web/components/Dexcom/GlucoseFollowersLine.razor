@@ -1,0 +1,29 @@
+@*
+    Who follows the member on Dexcom, in the row of the tabs: "Følges af Mor, Far og Mormor" – or "Ingen følger Emma på Dexcom" –
+    and below it, smaller, the invitations not accepted and the followers turned off. Names only, never e-mail addresses.
+    In the tabs' row it takes no height of its own, so the reading "Lige nu" keeps its size. Beside the tabs it stands to the right.
+*@
+<div class="dx-followers @(Beside ? "dx-followers--beside" : null)">
+    <p class="dx-followers__by">
+        <Icon Name="IconName.Users" />
+        <span>@GlucoseFollowerRules.FollowedByText(Followers, MemberName)</span>
+    </p>
+    @if (GlucoseFollowerRules.OthersText(Followers) is { } others)
+    {
+        <p class="dx-followers__others">@others</p>
+    }
+</div>
+
+@code {
+    /// <summary>The member's followers on Dexcom, as fetched (the page shows nothing before that).</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<GlucoseFollower> Followers { get; set; } = [];
+
+    /// <summary>The member's name, for "Ingen følger Emma på Dexcom".</summary>
+    [Parameter, EditorRequired]
+    public string MemberName { get; set; } = string.Empty;
+
+    /// <summary>Beside the tabs: to the right of them. Alone (one member): where the tabs would be.</summary>
+    [Parameter]
+    public bool Beside { get; set; }
+}

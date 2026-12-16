@@ -10,7 +10,7 @@ namespace web.Managers.Glucose.Interfaces;
 /// </summary>
 public interface IGlucoseManager
 {
-    /// <summary>Raised after anything changed (members, readings, status, settings). May come from any thread: use <c>InvokeAsync</c>.</summary>
+    /// <summary>Raised after anything changed (members, readings, followers, status, settings). May come from any thread: use <c>InvokeAsync</c>.</summary>
     event Action? Changed;
 
     /// <summary>The glucose API's key and address are in place. Checked at start-up and at every refresh.</summary>
@@ -38,6 +38,19 @@ public interface IGlucoseManager
 
     /// <summary>One member's readings from <paramref name="from"/> up to and including <paramref name="to"/>, oldest first.</summary>
     IReadOnlyList<GlucoseReading> GetReadings(Guid memberId, DateTimeOffset from, DateTimeOffset to);
+
+    /// <summary>
+    /// The followers and invitations on one member's Dexcom account, sorted by name, or null before they have been fetched (and for
+    /// a member that is not shown). Fetched with the readings: the first time, every half hour and when <see cref="RequestFollowers"/>
+    /// asks. A failed fetch keeps the last list. Kept in memory only: the names are personal data and are never stored or logged.
+    /// </summary>
+    IReadOnlyList<GlucoseFollower>? GetFollowers(Guid memberId);
+
+    /// <summary>
+    /// Called when the Dexcom page opens: a round now that also fetches the followers again – only for lists older than five
+    /// minutes, so opening the page again and again does not call Dexcom again and again.
+    /// </summary>
+    void RequestFollowers();
 
     /// <summary>Reads the settings from app.db and checks the configuration. Called once at start-up.</summary>
     Task LoadAsync(CancellationToken cancellationToken = default);
@@ -67,7 +80,8 @@ public interface IGlucoseManager
 
     /// <summary>
     /// One round: the family's members are looked up the first time, every half hour and when asked for; then, for every member
-    /// shown, the whole history the first time (and until it succeeds), otherwise the last 3 hours, or the last day every half hour.
+    /// shown, the whole history the first time (and until it succeeds), otherwise the last 3 hours, or the last day every half hour;
+    /// last, the followers of the members fetched, when due (see <see cref="GetFollowers"/>).
     /// Failures are kept in <see cref="Status"/> and <see cref="GetStatus"/> and logged once a round, not thrown.
     /// </summary>
     Task RefreshAsync(CancellationToken cancellationToken = default);

@@ -31,6 +31,12 @@ public sealed class GlucoseManager(
     /// <summary>The history is fetched in pieces, newest first, so the page fills before the old days arrive.</summary>
     internal static readonly TimeSpan HistoryChunk = TimeSpan.FromDays(30);
 
+    /// <summary>How often each member's followers are fetched again: they seldom change, and every call goes on to Dexcom.</summary>
+    internal static readonly TimeSpan FollowersInterval = TimeSpan.FromMinutes(30);
+
+    /// <summary>The followers are tried again this long after a failure, and the Dexcom page never asks for them more often.</summary>
+    internal static readonly TimeSpan FollowersRetryInterval = TimeSpan.FromMinutes(5);
+
     /// <summary>A reading stamped a moment ahead of our clock is not missed.</summary>
     private static readonly TimeSpan AheadOfNow = TimeSpan.FromMinutes(5);
 
@@ -43,6 +49,7 @@ public sealed class GlucoseManager(
 
     private DateTimeOffset? lastMemberLookup;
     private volatile bool memberLookupRequested;
+    private volatile bool followersRequested;
 
     public event Action? Changed;
 
@@ -62,6 +69,8 @@ public sealed class GlucoseManager(
 
     public IReadOnlyList<GlucoseReading> GetReadings(Guid memberId, DateTimeOffset from, DateTimeOffset to) =>
         states.TryGetValue(memberId, out var state) ? GlucoseHistory.Slice(state.Readings, from, to) : [];
+
+    public IReadOnlyList<GlucoseFollower>? GetFollowers(Guid memberId) => states.GetValueOrDefault(memberId)?.Followers;
 
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
@@ -260,6 +269,18 @@ public sealed class GlucoseManager(
 
     public Task WaitForRefreshRequestAsync(CancellationToken cancellationToken) => refreshRequested.WaitAsync(cancellationToken);
 
+    public void RequestFollowers()
+    {
+        // Only when a list is older than the retry interval: opening the page again and again does not call Dexcom again and again.
+        var now = clock.Now;
+        var current = states;
+        if (ShownMembers.Any(m => current.GetValueOrDefault(m.Id)?.FollowersAttempt is { } last && now - last >= FollowersRetryInterval))
+        {
+            followersRequested = true;
+            RequestRefresh();
+        }
+    }
+
     /// <summary>
     /// The members if a lookup is due, then every member shown. Offline, the key refused and a missing configuration hit every
     /// member and are thrown; anything else only fails that member, and the others are fetched.
@@ -311,7 +332,62 @@ public sealed class GlucoseManager(
             LastSuccess = allFailed ? Status.LastSuccess : now,
             Problem = allFailed ? GlucoseProblem.Failed : GlucoseProblem.None,
         });
+
+        // The followers of the members fetched this round. A member whose login Dexcom refuses keeps its last list: the API
+        // cannot reach its Dexcom account either.
+        var requested = followersRequested;
+        followersRequested = false;
+        var fetched = shown.Where(m => !m.LoginRejected && failures.All(f => f.MemberId != m.Id)).ToList();
+        await FetchFollowersAsync(fetched, now, requested, cancellationToken);
     }
+
+    /// <summary>
+    /// The followers of each member whose list is due: the first time, every half hour, when the Dexcom page asked for it, and
+    /// five minutes after a failure. A failure keeps the last list and never stops the readings; it is logged once a round,
+    /// without names. The list is only kept in memory.
+    /// </summary>
+    private async Task FetchFollowersAsync(IReadOnlyList<GlucoseMember> members, DateTimeOffset now, bool requested, CancellationToken cancellationToken)
+    {
+        var due = 0;
+        var failures = new List<DexcomException>();
+        foreach (var member in members)
+        {
+            if (!states.TryGetValue(member.Id, out var state) || !FollowersDue(state, now, requested))
+            {
+                continue;
+            }
+
+            due++;
+            state.FollowersAttempt = now;
+            try
+            {
+                var followers = DexcomMapping.ToFollowers(await dexcomService.GetFollowersFollowAsync(member.Id, cancellationToken), now);
+                state.FollowersDue = now + FollowersInterval;
+                if (state.Followers is not { } before || !before.SequenceEqual(followers))
+                {
+                    state.Followers = followers;
+                    NotifyChanged();
+                }
+            }
+            catch (DexcomException ex)
+            {
+                state.FollowersDue = now + FollowersRetryInterval;
+                failures.Add(ex);
+            }
+        }
+
+        if (failures is [var first, ..])
+        {
+            logger.Log(first.Problem == DexcomProblem.Offline ? LogLevel.Information : LogLevel.Warning, first,
+                "Could not fetch the Dexcom followers of {Failed} of {Due} glucose family members ({Problem}, {StatusCode}): {Detail}",
+                failures.Count, due, first.Problem, (int?)first.UpstreamStatusCode, first.UpstreamDetail);
+        }
+    }
+
+    private static bool FollowersDue(MemberState state, DateTimeOffset now, bool requested) =>
+        state.FollowersDue is not { } dueAt
+        || now >= dueAt
+        || (requested && state.FollowersAttempt is { } last && now - last >= FollowersRetryInterval);
 
     /// <summary>
     /// Fetches each member in turn. Offline, the key refused and a missing configuration are thrown (they hit every member); any
@@ -497,7 +573,10 @@ public sealed class GlucoseManager(
         refreshRequested.Dispose();
     }
 
-    /// <summary>One member's readings in memory (oldest first) and how fresh they are. The fields are replaced, never changed in place.</summary>
+    /// <summary>
+    /// One member's readings in memory (oldest first), how fresh they are, and the member's followers on Dexcom. The fields are
+    /// replaced, never changed in place. The followers leave memory with the member.
+    /// </summary>
     private sealed class MemberState
     {
         public GlucoseReading[] Readings { get; set; } = [];
@@ -505,5 +584,14 @@ public sealed class GlucoseManager(
         public GlucoseSyncStatus Status { get; set; } = GlucoseSyncStatus.Never;
 
         public DateTimeOffset? LastDayRefresh { get; set; }
+
+        /// <summary>The followers from the last fetch that succeeded, or null before the first.</summary>
+        public IReadOnlyList<GlucoseFollower>? Followers { get; set; }
+
+        /// <summary>When the followers were last asked for, whether it succeeded or not.</summary>
+        public DateTimeOffset? FollowersAttempt { get; set; }
+
+        /// <summary>When the followers are fetched again: half an hour after a success, five minutes after a failure.</summary>
+        public DateTimeOffset? FollowersDue { get; set; }
     }
 }
