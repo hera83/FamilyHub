@@ -59,10 +59,36 @@
     min-width: 0;
 }
 
-.fl-section__sum {
-    margin: 0;
+.fl-section__wishes {
+    display: flex;
+}
+
+/* The sums: per recipient (gifts) above the section's total. */
+.fl-section__sums {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-1);
     padding-top: var(--hub-space-2);
     border-top: 1px solid var(--hub-border);
+}
+
+.fl-section__recipient {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--hub-space-3);
+    margin: 0;
+    color: var(--hub-text-muted);
+    font-size: var(--hub-text-sm);
+}
+
+.fl-section__recipient span {
+    color: var(--hub-text);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.fl-section__sum {
+    margin: 0;
     color: var(--hub-text-muted);
     text-align: right;
 }

@@ -1,0 +1,172 @@
+@*
+    "Fra ønskeliste": the wishes on the family's lists without a PIN code (not archived), grouped by list. Tap the wishes to
+    give and "Tilføj" copies them into the gift section as ideas, with the wisher as recipient. The wish lists do not change.
+    A wish that is in the gift section already is shown, but cannot be picked again.
+*@
+@inject IFamilyListManager Manager
+@inject IToastService Toasts
+@inject ILogger<WishDialog> Logger
+
+<HubDialog Open="Section is not null" OpenChanged="OnOpenChanged" Title="Fra ønskeliste" Size="DialogSize.Large" CloseOnBackdrop="false">
+    <ChildContent>
+        @if (loading)
+        {
+            <p class="wd-help">Henter ønsker …</p>
+        }
+        else if (wishLists.Count == 0)
+        {
+            <EmptyState Icon="IconName.Star" Title="Ingen ønsker">
+                Ønsker står i afsnit af typen Ønsker. Lister med pinkode og arkiverede lister er ikke med.
+            </EmptyState>
+        }
+        else
+        {
+            <p class="wd-help">Ønskerne kopieres som idéer med ønskerens navn som modtager. Ønskelisten ændres ikke.</p>
+
+            @foreach (var wishList in wishLists)
+            {
+                <section class="wd-group" aria-label="@wishList.Name">
+                    <h3 class="wd-group__title">@wishList.Name</h3>
+                    <ul class="wd-wishes">
+                        @foreach (var wish in wishList.Wishes)
+                        {
+                            var gift = ListLook.GiftFromWish(wish, wishList.Name, Members);
+                            var added = Section is not null && ListLook.IsInSection(gift, Section);
+                            var chosen = !added && selected.Contains(wish.Id);
+                            <li class="wd-wish @(chosen ? "wd-wish--chosen" : null) @(added ? "wd-wish--added" : null)" @key="wish.Id">
+                                <HubPressable Class="wd-wish__button" OnClick="() => Toggle(wish.Id)" Disabled="added" aria-pressed="@(chosen ? "true" : "false")">
+                                    <span class="wd-wish__check"><Icon Name="@(chosen || added ? IconName.CheckCircle : IconName.Circle)" /></span>
+                                    <span class="wd-wish__body">
+                                        <span class="wd-wish__title">@wish.Text</span>
+                                        @if (Details(gift) is { Length: > 0 } details)
+                                        {
+                                            <span class="wd-wish__meta">@details</span>
+                                        }
+                                    </span>
+                                    @if (added)
+                                    {
+                                        <HubBadge Tone="HubTone.Neutral">Står på listen</HubBadge>
+                                    }
+                                </HubPressable>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        }
+    </ChildContent>
+    <Footer>
+        <HubButton Variant="ButtonVariant.Quiet" OnClick="CloseAsync">Annuller</HubButton>
+        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Plus" Disabled="ChosenGifts.Count == 0" OnClick="AddAsync"
+                   ErrorMessage="Gaverne blev ikke tilføjet">@AddText</HubButton>
+    </Footer>
+</HubDialog>
+
+@code {
+    private readonly HashSet<Guid> selected = [];
+    private IReadOnlyList<WishList> wishLists = [];
+    private bool loading;
+    private Guid? shownSectionId;
+    private int loadVersion;
+
+    /// <summary>The gift section to add to – null when the dialog is closed.</summary>
+    [Parameter]
+    public ListSectionDto? Section { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<FamilyMemberDto> Members { get; set; } = [];
+
+    /// <summary>The wishes chosen, as gift ideas.</summary>
+    [Parameter]
+    public EventCallback<IReadOnlyList<ListItemDraft>> OnAdd { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    // The gifts in the order they are shown, without the ones in the section already.
+    private IReadOnlyList<ListItemDraft> ChosenGifts =>
+    [
+        .. from wishList in wishLists
+           from wish in wishList.Wishes
+           where selected.Contains(wish.Id)
+           let gift = ListLook.GiftFromWish(wish, wishList.Name, Members)
+           where Section is null || !ListLook.IsInSection(gift, Section)
+           select gift,
+    ];
+
+    private string AddText => ChosenGifts.Count is var count and > 0 ? $"Tilføj {ListLook.Count(count, "gave", "gaver")}" : "Tilføj";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // The wishes are read every time the dialog opens, and what was picked last time is forgotten.
+        if (Section is { } section && section.Id != shownSectionId)
+        {
+            shownSectionId = section.Id;
+            selected.Clear();
+            wishLists = [];
+            loading = true;
+            var version = ++loadVersion;
+            IReadOnlyList<WishList> read = [];
+            var ok = await Toasts.TryAsync(async () => read = await Manager.GetWishListsAsync(), "Ønskerne kunne ikke hentes", Logger);
+            if (version != loadVersion)
+            {
+                return;
+            }
+
+            wishLists = read;
+            loading = false;
+            if (!ok)
+            {
+                // The toast says what went wrong; an empty dialog would say there are no wishes.
+                await CloseAsync();
+            }
+        }
+        else if (Section is null)
+        {
+            shownSectionId = null;
+        }
+    }
+
+    // "Til Emma · ca. 300 kr."
+    private string Details(ListItemDraft gift)
+    {
+        var recipient = Members.FirstOrDefault(m => m.Id == gift.MemberId)?.Name ?? gift.Person ?? "";
+        var parts = new[]
+        {
+            recipient.Length > 0 ? $"Til {recipient}" : null,
+            gift.Amount is { } amount ? ListLook.AmountText(ListSectionKind.Wishes, amount) : null,
+        };
+        return string.Join(" · ", parts.Where(p => p is not null));
+    }
+
+    private void Toggle(Guid wishId)
+    {
+        if (!selected.Remove(wishId))
+        {
+            selected.Add(wishId);
+        }
+    }
+
+    private async Task AddAsync()
+    {
+        if (ChosenGifts is { Count: > 0 } gifts)
+        {
+            await OnAdd.InvokeAsync(gifts);
+        }
+    }
+
+    private async Task OnOpenChanged(bool open)
+    {
+        if (!open)
+        {
+            await CloseAsync();
+        }
+    }
+
+    private Task CloseAsync()
+    {
+        shownSectionId = null;
+        loadVersion++;
+        return OnClose.InvokeAsync();
+    }
+}

@@ -50,6 +50,7 @@ public enum IconName
     // Status and feedback
     Info,
     CheckCircle,
+    XCircle,
     AlertTriangle,
     AlertCircle,
     WifiOff,

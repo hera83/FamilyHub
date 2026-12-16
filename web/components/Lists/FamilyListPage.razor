@@ -1,7 +1,8 @@
 @*
-    One list: its sections side by side (under each other on narrower screens), the items with a tick, "Tilføj punkt" in
-    every section and the sums. Changes on another screen show here at once. A list with one section has no heading
-    over it, so a plain list looks plain.
+    One list: its sections side by side (under each other on narrower screens), the items with a tick (or a status for
+    guests and gifts), "Tilføj punkt" in every section and the sums. Changes on another screen show here at once. A list
+    that is a single checklist has no heading over it, so a plain list looks plain. A gift section can fetch wishes from
+    the family's wish lists ("Fra ønskeliste").
 
     A list with a PIN code shows the lock screen until the code is typed. The access it gives is this page's alone, and the
     list locks again when the page leaves it (another list, the overview, the screen saver's way home), after
@@ -64,9 +65,11 @@
             <div class="fl-sections @(list.Sections.Count == 1 ? "fl-sections--single" : null)">
                 @foreach (var section in list.Sections)
                 {
-                    <ListSectionColumn @key="section.Id" Section="section" ShowHeading="list.Sections.Count > 1" Members="members"
+                    <ListSectionColumn @key="section.Id" Section="section" Members="members"
+                                       ShowHeading="list.Sections.Count > 1 || section.Kind != ListSectionKind.Checklist"
                                        AddItem="text => AddItemAsync(section.Id, text)" OnToggle="ToggleAsync"
-                                       OnOpen="item => OpenItem(section.Id, item)" OnEdit="() => OpenSection(section.Id)" />
+                                       OnOpen="item => OpenItem(section.Id, item)" OnEdit="() => OpenSection(section.Id)"
+                                       OnWishes="() => wishSectionId = section.Id" />
                 }
             </div>
 
@@ -91,6 +94,8 @@
                         OnSetPin="OpenPin" OnRemovePin="RemovePinAsync" OnClose="() => settingsOpen = false" />
 
     <PinDialog Open="pinOpen" IsLocked="list.IsLocked" OnSave="SetPinAsync" OnClose="() => pinOpen = false" />
+
+    <WishDialog Section="WishSection" Members="members" OnAdd="AddWishesAsync" OnClose="() => wishSectionId = null" />
 }
 
 @code {
@@ -117,6 +122,7 @@
     private Guid? editedSectionId;
     private bool settingsOpen;
     private bool pinOpen;
+    private Guid? wishSectionId;
 
     [Parameter]
     public Guid Id { get; set; }
@@ -138,6 +144,9 @@
         editedItemId is { } id && list?.FindItem(id) is { } found ? found.Item : null;
 
     private ListSectionDto? EditedSection => editedSectionId is { } id ? list?.FindSection(id) : null;
+
+    // The gift section "Fra ønskeliste" adds to. Gone (removed on another screen) closes the dialog.
+    private ListSectionDto? WishSection => wishSectionId is { } id ? list?.FindSection(id) : null;
 
     private int EditedSectionIndex =>
         list is not null && EditedSection is { } section ? list.Sections.ToList().FindIndex(s => s.Id == section.Id) : 0;
@@ -167,6 +176,7 @@
             editedSectionId = null;
             settingsOpen = false;
             pinOpen = false;
+            wishSectionId = null;
         }
 
         await LoadAsync();
@@ -209,6 +219,7 @@
             sectionOpen = false;
             settingsOpen = false;
             pinOpen = false;
+            wishSectionId = null;
         }
 
         if (state == FamilyListOpenState.Locked && access is not null)
@@ -395,6 +406,28 @@
         return ok && saved is not null;
     }
 
+    // "Fra ønskeliste": all the gifts chosen in one go, or none when they do not fit.
+    private async Task AddWishesAsync(IReadOnlyList<ListItemDraft> gifts)
+    {
+        if (wishSectionId is not { } sectionId || list is null)
+        {
+            return;
+        }
+
+        if (FamilyListRules.ItemCount(list) + gifts.Count > FamilyListRules.MaxItems)
+        {
+            Toasts.Warning("Der er ikke plads", $"En liste kan højst have {FamilyListRules.MaxItems} punkter.");
+            return;
+        }
+
+        FamilyListDto? saved = null;
+        if (await Toasts.TryAsync(async () => saved = await Lists.AddItemsAsync(Id, access, sectionId, gifts), "Gaverne blev ikke tilføjet", Logger))
+        {
+            Apply(saved);
+            wishSectionId = null;
+        }
+    }
+
     private async Task ToggleAsync(ListItemDto item)
     {
         if (list?.FindItem(item.Id) is not { } found)
@@ -462,11 +495,11 @@
         editedSectionId = null;
     }
 
-    private async Task SaveSectionAsync(string name)
+    private async Task SaveSectionAsync((string Name, ListSectionKind Kind) values)
     {
         Apply(editedSectionId is { } id
-            ? await Lists.RenameSectionAsync(Id, access, id, name)
-            : await Lists.AddSectionAsync(Id, access, name, ListSectionKind.Checklist));
+            ? await Lists.RenameSectionAsync(Id, access, id, values.Name)
+            : await Lists.AddSectionAsync(Id, access, values.Name, values.Kind));
         CloseSection();
     }
 

@@ -1,19 +1,28 @@
 @*
-    One item on a list. The ring on the left ticks it off (or moves it on, for other kinds than a checklist);
-    the rest of the row opens the item to change it. Done items are crossed out – the tick says it too, not only the colour.
+    One item on a list. The ring on the left ticks it off – or, for guests and gifts, moves it on to the next status (no
+    answer, coming, not coming; idea, bought, wrapped) – and the rest of the row opens the item to change it. A wish has no
+    status, only a star, so nothing on a wish list can give a gift away. Done items are crossed out, and every status is
+    written in a badge as well, not only shown by colour.
 *@
-<li class="fl-item @(Done ? "fl-item--done" : null)" data-item-id="@Item.Id">
-    <HubPressable Class="fl-item__check" OnClick="() => OnToggle.InvokeAsync()" AriaLabel="@ToggleLabel"
-                  aria-pressed="@(Done ? "true" : "false")">
-        <Icon Name="@(Done ? IconName.CheckCircle : IconName.Circle)" />
-    </HubPressable>
+<li class="fl-item @StatusClass" data-item-id="@Item.Id">
+    @if (Kind == ListSectionKind.Wishes)
+    {
+        <span class="fl-item__mark" aria-hidden="true"><Icon Name="IconName.Star" /></span>
+    }
+    else
+    {
+        <HubPressable Class="fl-item__check" OnClick="() => OnToggle.InvokeAsync()" AriaLabel="@ToggleLabel"
+                      aria-pressed="@(Kind == ListSectionKind.Checklist ? Done ? "true" : "false" : null)">
+            <Icon Name="ListLook.StatusIcon(Kind, Item.Status)" />
+        </HubPressable>
+    }
     <HubPressable Class="fl-item__main" OnClick="() => OnOpen.InvokeAsync()" AriaLabel="@($"Redigér {Item.Text}")">
         <span class="fl-item__text">
             <span class="fl-item__title">
                 @Item.Text
-                @if (Kind != ListSectionKind.Checklist)
+                @if (Kind is ListSectionKind.Guests or ListSectionKind.Gifts)
                 {
-                    <HubBadge Tone="HubTone.Neutral">@Item.Status.Label</HubBadge>
+                    <HubBadge Tone="ListLook.StatusTone(Status)">@Status.Label</HubBadge>
                 }
             </span>
             @if (Note.Length > 0)
@@ -21,6 +30,10 @@
                 <span class="fl-item__note">@Note</span>
             }
         </span>
+        @if (Kind == ListSectionKind.Guests && Item.Count > 1)
+        {
+            <span class="fl-item__count">@ListLook.Count(Item.Count, "person", "personer")</span>
+        }
         @if (Member is { } member)
         {
             <HubAvatar Member="member" Size="AvatarSize.Small" />
@@ -31,7 +44,7 @@
         }
         @if (Item.Amount is { } amount)
         {
-            <span class="fl-item__amount">@DanishFormatHelper.Kroner(amount)</span>
+            <span class="fl-item__amount">@ListLook.AmountText(Kind, amount)</span>
         }
     </HubPressable>
 </li>
@@ -53,11 +66,24 @@
     [Parameter]
     public EventCallback OnOpen { get; set; }
 
+    private ListItemStatus Status => Kind.StatusFor(Item.Status);
+
     private bool Done => ListLook.IsDone(Kind, Item.Status);
 
     private string Note => ListLook.NotePreview(Item.Note);
 
+    private string? StatusClass => Status switch
+    {
+        _ when Done => "fl-item--done",
+        ListItemStatus.Coming or ListItemStatus.Wrapped => "fl-item--settled",
+        ListItemStatus.Bought => "fl-item--bought",
+        ListItemStatus.NotComing => "fl-item--declined",
+        _ => null,
+    };
+
     private string ToggleLabel => Kind == ListSectionKind.Checklist
         ? Done ? $"{Item.Text}: klaret. Tryk for at gøre det åbent igen" : $"{Item.Text}: tryk for at sætte flueben"
-        : $"{Item.Text}: {Item.Status.Label.ToLower(DanishFormatHelper.Culture)}. Tryk for {ListLook.NextStatus(Kind, Item.Status).Label.ToLower(DanishFormatHelper.Culture)}";
+        : $"{Item.Text}: {Lower(Status.Label)}. Tryk for {Lower(ListLook.NextStatus(Kind, Item.Status).Label)}";
+
+    private static string Lower(string text) => text.ToLower(DanishFormatHelper.Culture);
 }

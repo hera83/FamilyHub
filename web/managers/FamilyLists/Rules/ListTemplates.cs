@@ -28,7 +28,7 @@ public static class ListTemplates
         {
             ListTemplate.Party => "Gæster, Menu og Indkøb",
             ListTemplate.Gifts => "Gaver med modtager, pris og status",
-            ListTemplate.Wishes => "Ønsker",
+            ListTemplate.Wishes => "Ønsker med hvis ønske og cirkapris",
             ListTemplate.Project => "Opgaver og Materialer",
             _ => "En tjekliste",
         };

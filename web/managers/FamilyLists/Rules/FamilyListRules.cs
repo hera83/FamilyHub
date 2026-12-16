@@ -108,7 +108,8 @@ public static partial class FamilyListRules
     /// <summary>Items and how many still need something (see <see cref="ListTally"/>).</summary>
     public static ListTally Tally(FamilyListDto list) => new(
         list.Sections.Sum(s => s.Items.Count),
-        list.Sections.Sum(s => s.Items.Count(i => s.Kind.IsMissing(i.Status))));
+        list.Sections.Sum(s => s.Items.Count(i => s.Kind.IsMissing(i.Status))),
+        list.Sections.Where(s => s.Kind == ListSectionKind.Wishes).Sum(s => s.Items.Count));
 
     /// <summary>All the list's items, all sections together.</summary>
     public static int ItemCount(FamilyListDto list) => list.Sections.Sum(s => s.Items.Count);
@@ -151,6 +152,23 @@ public static partial class FamilyListRules
         [
             .. all.Where(l => !l.IsArchived).OrderBy(l => l.Date is null).ThenBy(l => l.Date).ThenBy(l => l.Name, names),
             .. all.Where(l => l.IsArchived).OrderByDescending(l => l.ArchivedAt).ThenBy(l => l.Name, names),
+        ];
+    }
+
+    /// <summary>
+    /// "Fra ønskeliste": the wishes on the lists that are neither locked nor archived, in the overview's order. A locked list's
+    /// wishes never show, and lists without wishes are left out.
+    /// </summary>
+    public static IReadOnlyList<WishList> WishLists(IEnumerable<FamilyListDto> lists)
+    {
+        var names = StringComparer.Create(DanishFormatHelper.Culture, ignoreCase: true);
+        return
+        [
+            .. lists
+                .Where(l => !l.IsLocked && l.ArchivedAt is null)
+                .OrderBy(l => l.Date is null).ThenBy(l => l.Date).ThenBy(l => l.Name, names)
+                .Select(l => new WishList(l.Id, l.Name, [.. l.Sections.Where(s => s.Kind == ListSectionKind.Wishes).SelectMany(s => s.Items)]))
+                .Where(w => w.Wishes.Count > 0),
         ];
     }
 

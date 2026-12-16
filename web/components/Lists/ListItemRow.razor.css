@@ -23,8 +23,39 @@
     height: 1.75rem;
 }
 
-.fl-item--done ::deep .fl-item__check {
+.fl-item--done ::deep .fl-item__check,
+.fl-item--settled ::deep .fl-item__check {
     color: var(--hub-success);
+}
+
+.fl-item--bought ::deep .fl-item__check {
+    color: var(--hub-accent);
+}
+
+/* A wish's star: the same place as the ring, but nothing to tap. */
+.fl-item__mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    min-width: var(--hub-touch-min);
+    color: var(--hub-accent);
+}
+
+.fl-item__mark .hub-icon {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+/* A guest who is not coming: still on the list, but quieter. */
+.fl-item--declined .fl-item__title {
+    color: var(--hub-text-muted);
+}
+
+.fl-item__count {
+    flex: none;
+    color: var(--hub-text-muted);
+    font-size: var(--hub-text-sm);
+    white-space: nowrap;
 }
 
 /* The rest of the row opens the item. */

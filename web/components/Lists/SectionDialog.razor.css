@@ -8,3 +8,13 @@
 .sd-remove {
     margin-inline-end: auto;
 }
+
+/* An existing section's type: shown, not changed. */
+.sd-kind {
+    margin: 0;
+    color: var(--hub-text-muted);
+}
+
+.sd-kind strong {
+    color: var(--hub-text);
+}

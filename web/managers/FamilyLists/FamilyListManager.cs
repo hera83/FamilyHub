@@ -239,6 +239,34 @@ public sealed partial class FamilyListManager(
         }, cancellationToken);
     }
 
+    public Task<FamilyListDto?> AddItemsAsync(Guid listId, ListAccess? access, Guid sectionId, IReadOnlyList<ListItemDraft> drafts, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(drafts);
+        if (drafts.Count == 0)
+        {
+            throw new ArgumentException("Vælg mindst ét punkt.", nameof(drafts));
+        }
+
+        foreach (var draft in drafts)
+        {
+            RequireItem(draft);
+        }
+
+        return EditAsync(listId, access, list =>
+        {
+            if (list.FindSection(sectionId) is not { } section)
+            {
+                return null;
+            }
+
+            EnsureRoomForItems(list, drafts.Count);
+            return drafts.Aggregate(list, (changed, draft) => changed.InsertItem(sectionId, draft.ToItem(section.Kind)!)!);
+        }, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<WishList>> GetWishListsAsync(CancellationToken cancellationToken = default) =>
+        FamilyListRules.WishLists(await repository.GetAllAsync(cancellationToken));
+
     public Task<FamilyListDto?> UpdateItemAsync(Guid listId, ListAccess? access, Guid itemId, ListItemDraft draft, CancellationToken cancellationToken = default)
     {
         RequireItem(draft);

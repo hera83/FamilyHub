@@ -1,7 +1,7 @@
 @*
-    "Tilføj liste": a name, an optional date, and what the list starts with – an empty checklist or a copy of a list the
-    family already has (the copy keeps sections and items, with nothing ticked off).
-    The new list opens at once.
+    "Tilføj liste": a name, an optional date, and what the list starts with – a template (Tom liste, Fest, Julegaver,
+    Ønskeliste, Projekt) or a copy of a list the family already has (the copy keeps sections and items, with nothing ticked
+    off). The new list opens at once.
 *@
 @inject IFamilyListManager Manager
 @inject NavigationManager Navigation
@@ -13,11 +13,13 @@
 
         <ListDateField @bind-Value="date" Today="Today" />
 
-        @if (CopySources.Count > 0)
+        <HubChoice TValue="string" Label="Start med" Appearance="ChoiceAppearance.Chips" Options="StartOptions"
+                   Value="start" ValueChanged="OnStartChanged" Help="@StartHelp" />
+
+        @if (start == CopyKey && CopySources.Count > 0)
         {
-            <HubChoice TValue="Guid?" Label="Start med" Appearance="ChoiceAppearance.Chips" Options="StartOptions"
-                       Value="copyOf" ValueChanged="OnStartChanged"
-                       Help="@(copyOf is null ? "En tom liste, som du selv fylder ud." : "Afsnit og punkter kopieres. Intet er klaret i kopien.")" />
+            <HubChoice TValue="Guid" Label="Kopi af" Appearance="ChoiceAppearance.Chips" Options="CopyOptions"
+                       Value="copyOf ?? CopySources[0].Id" ValueChanged="OnCopySourceChanged" />
         }
     </ChildContent>
     <Footer>
@@ -27,7 +29,10 @@
 </HubDialog>
 
 @code {
+    private const string CopyKey = "kopi";
+
     private bool wasOpen;
+    private string start = ListTemplate.Empty.ToString();
     private string name = "";
     private string? nameError;
     private DateOnly? date;
@@ -50,8 +55,28 @@
     // A locked list is never offered: its content may not be seen, not even through a copy.
     private IReadOnlyList<FamilyListSummary> CopySources => [.. Lists.Where(l => !l.IsLocked)];
 
-    private IReadOnlyList<ChoiceOption<Guid?>> StartOptions =>
-        [new(null, "Tom liste", IconName.Clipboard), .. CopySources.Select(l => new ChoiceOption<Guid?>(l.Id, $"Kopi af {l.Name}", IconName.Copy))];
+    private IReadOnlyList<ChoiceOption<string>> StartOptions =>
+    [
+        .. ListTemplates.All.Select(t => new ChoiceOption<string>(t.ToString(), t.Label, TemplateIcon(t))),
+        .. CopySources.Count > 0 ? [new ChoiceOption<string>(CopyKey, "Kopi af en liste", IconName.Copy)] : Array.Empty<ChoiceOption<string>>(),
+    ];
+
+    private IReadOnlyList<ChoiceOption<Guid>> CopyOptions => [.. CopySources.Select(l => new ChoiceOption<Guid>(l.Id, l.Name))];
+
+    private string StartHelp => start == CopyKey
+        ? "Afsnit og punkter kopieres. Intet er klaret i kopien."
+        : Template.Detail + ".";
+
+    private ListTemplate Template => Enum.TryParse<ListTemplate>(start, out var template) ? template : ListTemplate.Empty;
+
+    private static IconName TemplateIcon(ListTemplate template) => template switch
+    {
+        ListTemplate.Party => IconName.Users,
+        ListTemplate.Gifts => IconName.Gift,
+        ListTemplate.Wishes => IconName.Star,
+        ListTemplate.Project => IconName.CheckSquare,
+        _ => IconName.Clipboard,
+    };
 
     protected override void OnParametersSet()
     {
@@ -62,17 +87,40 @@
             nameError = null;
             date = null;
             copyOf = null;
+            start = ListTemplate.Empty.ToString();
         }
 
         wasOpen = Open;
     }
 
+    // "Kopi af en liste" starts with the first list to copy. Going back to a template empties the name the copy filled in.
+    private void OnStartChanged(string value)
+    {
+        start = value;
+        if (value == CopyKey)
+        {
+            if (CopySources.Count > 0)
+            {
+                OnCopySourceChanged(copyOf ?? CopySources[0].Id);
+            }
+
+            return;
+        }
+
+        if (copyOf is { } previous && Lists.FirstOrDefault(l => l.Id == previous) is { } source && name == FamilyListRules.CopyName(source.Name))
+        {
+            name = "";
+        }
+
+        copyOf = null;
+    }
+
     // Picking a list to copy fills in its name with "(kopi)", unless something else is typed already.
-    private void OnStartChanged(Guid? id)
+    private void OnCopySourceChanged(Guid id)
     {
         var previous = copyOf is { } p ? Lists.FirstOrDefault(l => l.Id == p) : null;
         copyOf = id;
-        if (id is not { } chosen || Lists.FirstOrDefault(l => l.Id == chosen) is not { } source)
+        if (Lists.FirstOrDefault(l => l.Id == id) is not { } source)
         {
             return;
         }
@@ -100,7 +148,9 @@
         busy = true;
         try
         {
-            var id = copyOf is { } source ? await CopyAsync(source, clean) : (await Manager.CreateAsync(new FamilyListDraft(clean, date))).Id;
+            var id = start == CopyKey && copyOf is { } source
+                ? await CopyAsync(source, clean)
+                : (await Manager.CreateAsync(new FamilyListDraft(clean, date, Template))).Id;
             if (id is { } created)
             {
                 await CloseAsync();
@@ -119,6 +169,7 @@
         if (await Manager.CopyAsync(source, null) is not { } copy)
         {
             copyOf = null;
+            start = ListTemplate.Empty.ToString();
             nameError = "Listen, der skulle kopieres, findes ikke mere";
             return null;
         }

@@ -30,9 +30,11 @@
 | `DeleteAsync` / `RestoreAsync` | Sletter straks og lægger tilbage med samme id'er og kode. |
 | `AddSectionAsync`, `RenameSectionAsync`, `MoveSectionAsync`, `RemoveSectionAsync`, `RestoreSectionAsync` | Afsnit: tilføj sidst (tomt navn = typens navn), omdøb, flyt til venstre/højre, fjern med fortryd. Det sidste afsnit kan ikke fjernes. |
 | `AddItemAsync`, `UpdateItemAsync`, `SetItemStatusAsync`, `RemoveItemAsync`, `RestoreItemAsync` | Punkter: tilføj sidst, ret (og flyt til et andet afsnit), skift status, fjern med fortryd. |
+| `AddItemsAsync(Guid listId, ListAccess? access, Guid sectionId, IReadOnlyList<ListItemDraft> drafts)` | Flere punkter sidst i et afsnit i én gemning (**Fra ønskeliste**). Alle eller ingen: `ArgumentException` uden punkter, med et tomt punkt eller når listen ikke har plads. `null` uden adgang, eller når listen eller afsnittet er væk. |
+| `GetWishListsAsync()` | **Fra ønskeliste**: ønskerne fra afsnit af typen Ønsker på lister uden pinkode, der ikke er arkiveret (`FamilyListRules.WishLists`). Lister med dato først, så navn. Lister uden ønsker er ikke med. |
 
 ## Regler (`Rules/`)
-- `FamilyListRules`: grænserne (8 afsnit og 500 punkter pr. liste, beløb 0-10.000.000 kr., antal 1-99), rensning af navne, tekster, personer og noter, pinkoder (`IsValidPin`, `IsValidMasterPin`, `PinWait`, `AccessLifetime`), optælling (`Tally`), kopi (`Copy`, `CopyName`) og oversigtens rækkefølge (`OverviewOrder`).
+- `FamilyListRules`: grænserne (8 afsnit og 500 punkter pr. liste, beløb 0-10.000.000 kr., antal 1-99), rensning af navne, tekster, personer og noter, pinkoder (`IsValidPin`, `IsValidMasterPin`, `PinWait`, `AccessLifetime`), optælling (`Tally`, ønsker for sig, fordi de aldrig er klaret), kopi (`Copy`, `CopyName`), oversigtens rækkefølge (`OverviewOrder`) og ønskelisterne til **Fra ønskeliste** (`WishLists`).
 - `ListSectionKinds`: typernes navne (`Label`), statusser i rækkefølge (`Statuses`, `DefaultStatus`, `StatusFor`), hvad der mangler (`IsMissing`), om typen har antal (`HasCount`) og statussernes navne.
 - `ListTemplates`: skabelonerne **Tom liste**, **Fest**, **Julegaver**, **Ønskeliste** og **Projekt** med navn, beskrivelse og afsnit.
 - `ListEdits`: ændringer af en liste som rene funktioner (find, indsæt, erstat, flyt og fjern afsnit og punkter), `list.ToSummary()` og `draft.ToItem(kind, existing)`.
@@ -41,4 +43,5 @@
 - Skrivninger læser hele listen, ændrer den og gemmer den under én lås, så to skærme ikke overskriver hinandens punkter.
 - Forkert input (tomt navn, en kode, der ikke er 4 cifre, en fuld liste, en status, typen ikke har) giver `ArgumentException` med en dansk besked. Skærmene forhindrer det på forhånd.
 - Loggen skriver kun id'er og antal, aldrig navne, indhold eller koder.
+- `GetWishListsAsync` læser aldrig en låst liste: en ønskeliste med pinkode kan ikke hentes over på en gaveliste, og intet fra den vises.
 - `Changed` kan komme fra enhver tråd. Komponenter bruger `InvokeAsync`. En skærm med en låst liste åben skal tjekke sin adgang igen ved `Changed`, fordi en ny kode trækker adgangen tilbage.

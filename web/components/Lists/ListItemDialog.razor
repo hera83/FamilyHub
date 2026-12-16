@@ -1,24 +1,42 @@
 @*
-    An item on a list: the text, a note, who it is for (a household member, or a name typed by hand like "Mormor"),
-    an amount in kroner and the section it is in. "Fjern" removes it at once with "Fortryd".
+    An item on a list, with the fields its section's kind uses (the section chosen under "Afsnit", so they follow a move):
+    - a checklist item: text, note, who it is for (a household member, or a name typed by hand like "Mormor") and an amount,
+    - a guest: the name, how many people and the answer,
+    - a gift: what it is, the status (idé, købt, pakket ind), who it is for and the price,
+    - a wish: what it is, whose wish it is and roughly what it costs.
+    "Fjern" removes it at once with "Fortryd".
 *@
-<HubDialog Open="Item is not null" OpenChanged="OnOpenChanged" Title="Redigér punkt" CloseOnBackdrop="false">
+<HubDialog Open="Item is not null" OpenChanged="OnOpenChanged" Title="@($"Redigér {ListLook.ItemWord(Kind)}")" CloseOnBackdrop="false">
     <ChildContent>
-        <HubTextField Label="Punkt" Kind="InputKind.Text" MaxLength="web.Data.Models.ListItem.MaxTextLength"
-                      Error="@textError" @bind-Value="text" />
+        <HubTextField Label="@Capitalized(ListLook.ItemWord(Kind))" Kind="InputKind.Text" MaxLength="web.Data.Models.ListItem.MaxTextLength"
+                      Placeholder="@(Kind == ListSectionKind.Guests ? "Fx Familien Hansen" : null)" Error="@textError" @bind-Value="text" />
 
-        <HubTextField Label="Note" Kind="InputKind.Multiline" Rows="3" MaxLength="web.Data.Models.ListItem.MaxNoteLength"
-                      Placeholder="Fx størrelse, farve eller hvor den kan købes" @bind-Value="note" />
-
-        <HubChoice TValue="string" Label="Hvem" Appearance="ChoiceAppearance.Chips" Options="PersonOptions" @bind-Value="personKey" />
-        @if (personKey == OtherKey)
+        @if (Kind == ListSectionKind.Guests)
         {
-            <HubTextField Label="Navn" Kind="InputKind.Name" MaxLength="web.Data.Models.ListItem.MaxPersonLength"
-                          Placeholder="Fx Mormor" @bind-Value="person" />
+            <NumberStepper TValue="int" Label="Antal personer" Min="1" Max="FamilyListRules.MaxCount" @bind-Value="count" />
         }
 
-        <HubTextField Label="Beløb" Kind="InputKind.Decimal" Placeholder="Fx 299,95" Help="I kroner. Summen står nederst i afsnittet."
-                      Error="@amountError" @bind-Value="amount" />
+        @if (Kind is ListSectionKind.Guests or ListSectionKind.Gifts)
+        {
+            <HubChoice TValue="ListItemStatus" Label="@(Kind == ListSectionKind.Guests ? "Svar" : "Status")" Appearance="ChoiceAppearance.Chips"
+                       Options="StatusOptions" Value="Kind.StatusFor(status)" ValueChanged="v => status = v" />
+        }
+
+        <HubTextField Label="Note" Kind="InputKind.Multiline" Rows="3" MaxLength="web.Data.Models.ListItem.MaxNoteLength"
+                      Placeholder="@NotePlaceholder" @bind-Value="note" />
+
+        @if (Kind != ListSectionKind.Guests)
+        {
+            <HubChoice TValue="string" Label="@PersonLabel" Appearance="ChoiceAppearance.Chips" Options="PersonOptions" @bind-Value="personKey" />
+            @if (personKey == OtherKey)
+            {
+                <HubTextField Label="Navn" Kind="InputKind.Name" MaxLength="web.Data.Models.ListItem.MaxPersonLength"
+                              Placeholder="Fx Mormor" @bind-Value="person" />
+            }
+
+            <HubTextField Label="@AmountLabel" Kind="InputKind.Decimal" Placeholder="Fx 299,95" Help="@AmountHelp"
+                          Error="@amountError" @bind-Value="amount" />
+        }
 
         @if (Sections.Count > 1)
         {
@@ -27,10 +45,12 @@
     </ChildContent>
     <Footer>
         <div class="li-remove">
-            <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Trash" OnClick="RemoveAsync" ErrorMessage="Punktet blev ikke fjernet">Fjern</HubButton>
+            <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Trash" OnClick="RemoveAsync"
+                       ErrorMessage="@($"{Capitalized(ListLook.TheItemWord(Kind))} blev ikke fjernet")">Fjern</HubButton>
         </div>
         <HubButton Variant="ButtonVariant.Quiet" OnClick="CloseAsync">Annuller</HubButton>
-        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Check" OnClick="SaveAsync" ErrorMessage="Punktet blev ikke gemt">Gem</HubButton>
+        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Check" OnClick="SaveAsync"
+                   ErrorMessage="@($"{Capitalized(ListLook.TheItemWord(Kind))} blev ikke gemt")">Gem</HubButton>
     </Footer>
 </HubDialog>
 
@@ -47,6 +67,8 @@
     private string amount = "";
     private string? amountError;
     private Guid sectionId;
+    private int count = 1;
+    private ListItemStatus status;
 
     /// <summary>The item to change – null when the dialog is closed.</summary>
     [Parameter]
@@ -79,6 +101,42 @@
 
     private static string MemberKey(Guid id) => id.ToString("N");
 
+    /// <summary>The kind of the section chosen under "Afsnit" – the fields follow it.</summary>
+    private ListSectionKind Kind => Sections.FirstOrDefault(s => s.Id == sectionId)?.Kind ?? ListSectionKind.Checklist;
+
+    private IReadOnlyList<ChoiceOption<ListItemStatus>> StatusOptions =>
+        [.. Kind.Statuses.Select(s => new ChoiceOption<ListItemStatus>(s, s.Label, ListLook.StatusIcon(Kind, s)))];
+
+    private string PersonLabel => Kind switch
+    {
+        ListSectionKind.Gifts => "Til",
+        ListSectionKind.Wishes => "Hvis ønske",
+        _ => "Hvem",
+    };
+
+    private string AmountLabel => Kind switch
+    {
+        ListSectionKind.Gifts => "Pris",
+        ListSectionKind.Wishes => "Cirkapris",
+        _ => "Beløb",
+    };
+
+    private string AmountHelp => Kind switch
+    {
+        ListSectionKind.Gifts => "I kroner. Summen pr. modtager står nederst i afsnittet.",
+        ListSectionKind.Wishes => "I kroner. Et cirkabeløb er nok.",
+        _ => "I kroner. Summen står nederst i afsnittet.",
+    };
+
+    private string NotePlaceholder => Kind switch
+    {
+        ListSectionKind.Guests => "Fx allergier, eller hvad de tager med",
+        ListSectionKind.Wishes => "Fx størrelse, farve eller hvor det kan købes",
+        _ => "Fx størrelse, farve eller hvor den kan købes",
+    };
+
+    private static string Capitalized(string word) => word.Length == 0 ? word : char.ToUpperInvariant(word[0]) + word[1..];
+
     protected override void OnParametersSet()
     {
         // A fresh form for every item opened. While it is open, changes from other screens do not overwrite what is typed.
@@ -93,6 +151,8 @@
             amount = ListLook.AmountInput(item.Amount);
             amountError = null;
             sectionId = SectionId;
+            count = Math.Max(1, item.Count);
+            status = item.Status;
         }
 
         shownId = Item?.Id;
@@ -100,7 +160,7 @@
 
     private ListItemDraft? Draft()
     {
-        textError = FamilyListRules.CleanText(text) is null ? "Skriv punktet" : null;
+        textError = FamilyListRules.CleanText(text) is null ? $"Skriv {ListLook.TheItemWord(Kind)}" : null;
         amountError = !ListLook.TryParseAmount(amount, out var value)
             ? "Skriv et beløb i kroner, fx 299,95"
             : !FamilyListRules.IsValidAmount(value) ? "Beløbet skal være mellem 0 og 10.000.000 kr." : null;
@@ -116,7 +176,8 @@
             Person: personKey == OtherKey ? person : null,
             MemberId: memberId,
             Amount: value,
-            Count: Item?.Count ?? 1,
+            Count: count,
+            Status: Kind.StatusFor(status),
             SectionId: sectionId == SectionId ? null : sectionId);
     }
 

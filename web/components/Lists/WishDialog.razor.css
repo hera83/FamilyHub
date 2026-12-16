@@ -1,0 +1,84 @@
+.wd-help {
+    margin: 0;
+    color: var(--hub-text-muted);
+}
+
+.wd-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-2);
+}
+
+.wd-group__title {
+    margin: 0;
+    font-size: var(--hub-text-md);
+    font-weight: var(--hub-weight-bold);
+}
+
+.wd-wishes {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--hub-border);
+    border-radius: var(--hub-radius-md);
+    overflow: hidden;
+}
+
+.wd-wish + .wd-wish {
+    border-top: 1px solid var(--hub-border);
+}
+
+/* The whole row is the target: ring, text and price. */
+.wd-wish ::deep .wd-wish__button {
+    display: flex;
+    align-items: center;
+    gap: var(--hub-space-3);
+    min-height: var(--hub-touch-min);
+    padding: var(--hub-space-2) var(--hub-space-3);
+    text-align: start;
+}
+
+.wd-wish--chosen ::deep .wd-wish__button {
+    background: var(--hub-accent-softer);
+}
+
+.wd-wish__check {
+    display: grid;
+    flex: none;
+    place-items: center;
+    color: var(--hub-text-subtle);
+}
+
+.wd-wish__check ::deep .hub-icon {
+    width: 1.75rem;
+    height: 1.75rem;
+}
+
+.wd-wish--chosen .wd-wish__check {
+    color: var(--hub-accent);
+}
+
+.wd-wish--added .wd-wish__check {
+    color: var(--hub-success);
+}
+
+.wd-wish__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.wd-wish__title {
+    overflow-wrap: anywhere;
+}
+
+.wd-wish__meta {
+    color: var(--hub-text-muted);
+    font-size: var(--hub-text-sm);
+}
+
+/* Already a gift: still shown, so the list is complete, but quieter. */
+.wd-wish--added .wd-wish__title {
+    color: var(--hub-text-muted);
+}

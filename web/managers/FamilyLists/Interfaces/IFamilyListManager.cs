@@ -84,6 +84,12 @@ public interface IFamilyListManager
     /// <summary>A new item last in the section.</summary>
     Task<FamilyListDto?> AddItemAsync(Guid listId, ListAccess? access, Guid sectionId, ListItemDraft draft, CancellationToken cancellationToken = default);
 
+    /// <summary>Several new items last in the section in one save, in the given order (wishes copied as gift ideas). At least one.</summary>
+    Task<FamilyListDto?> AddItemsAsync(Guid listId, ListAccess? access, Guid sectionId, IReadOnlyList<ListItemDraft> drafts, CancellationToken cancellationToken = default);
+
+    /// <summary>"Fra ønskeliste": the wishes on lists without a PIN code that are not archived (see <see cref="Rules.FamilyListRules.WishLists"/>).</summary>
+    Task<IReadOnlyList<WishList>> GetWishListsAsync(CancellationToken cancellationToken = default);
+
     /// <summary>All the item's fields; <see cref="ListItemDraft.SectionId"/> moves it last in another section.</summary>
     Task<FamilyListDto?> UpdateItemAsync(Guid listId, ListAccess? access, Guid itemId, ListItemDraft draft, CancellationToken cancellationToken = default);
 

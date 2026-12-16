@@ -1,10 +1,21 @@
 @*
-    A section of a list: "Tilføj afsnit" (a name, e.g. "Menu"), or an existing section to rename, move left or right
-    (moved at once – the list behind shows it) or remove with "Fortryd". The last section cannot be removed.
+    A section of a list: "Tilføj afsnit" (the type – tjekliste, gæster, gaver or ønsker – and a name, e.g. "Menu"; an empty
+    name gives the type's name), or an existing section to rename, move left or right (moved at once – the list behind
+    shows it) or remove with "Fortryd". The type of an existing section cannot be changed. The last section cannot be removed.
 *@
 <HubDialog Open="Open" OpenChanged="OnOpenChanged" Title="@(Section is null ? "Tilføj afsnit" : "Redigér afsnit")" CloseOnBackdrop="false">
     <ChildContent>
-        <HubTextField Label="Navn" Kind="InputKind.Text" Placeholder="@(Section is null ? "Fx Menu" : null)" AutoFocus="@(Section is null)"
+        @if (Section is null)
+        {
+            <HubChoice TValue="ListSectionKind" Label="Type" Appearance="ChoiceAppearance.Chips" Options="KindOptions"
+                       Value="kind" ValueChanged="v => kind = v" Help="@KindHelp(kind)" />
+        }
+        else
+        {
+            <p class="sd-kind">Type: <strong>@Section.Kind.Label</strong></p>
+        }
+
+        <HubTextField Label="Navn" Kind="InputKind.Text" Placeholder="@(Section is null ? NamePlaceholder : null)" AutoFocus="@(Section is null)"
                       MaxLength="web.Data.Models.ListSection.MaxNameLength"
                       Error="@nameError" @bind-Value="name" OnEnter="SaveAsync" />
 
@@ -42,6 +53,10 @@
     private bool wasOpen;
     private string name = "";
     private string? nameError;
+    private ListSectionKind kind = ListSectionKind.Checklist;
+
+    private static readonly IReadOnlyList<ChoiceOption<ListSectionKind>> KindOptions =
+        [.. ListSectionKinds.All.Select(k => new ChoiceOption<ListSectionKind>(k, k.Label, KindIcon(k)))];
 
     [Parameter]
     public bool Open { get; set; }
@@ -57,9 +72,9 @@
     [Parameter]
     public int Count { get; set; }
 
-    /// <summary>The name typed (empty when adding gives the kind's name).</summary>
+    /// <summary>The name typed (empty when adding gives the kind's name) and the kind chosen (only used when adding).</summary>
     [Parameter]
-    public EventCallback<string> OnSave { get; set; }
+    public EventCallback<(string Name, ListSectionKind Kind)> OnSave { get; set; }
 
     /// <summary>-1 = one place to the left, 1 = to the right.</summary>
     [Parameter]
@@ -78,6 +93,7 @@
         {
             name = Section?.Name ?? "";
             nameError = null;
+            kind = Section?.Kind ?? ListSectionKind.Checklist;
         }
 
         wasOpen = Open;
@@ -92,8 +108,27 @@
         }
 
         nameError = null;
-        await OnSave.InvokeAsync(name);
+        await OnSave.InvokeAsync((name, kind));
     }
+
+    private string NamePlaceholder => kind == ListSectionKind.Checklist ? "Fx Menu" : kind.Label;
+
+    /// <summary>The icon the type has here and on a new list's templates.</summary>
+    public static IconName KindIcon(ListSectionKind kind) => kind switch
+    {
+        ListSectionKind.Guests => IconName.Users,
+        ListSectionKind.Gifts => IconName.Gift,
+        ListSectionKind.Wishes => IconName.Star,
+        _ => IconName.CheckSquare,
+    };
+
+    private static string KindHelp(ListSectionKind kind) => kind switch
+    {
+        ListSectionKind.Guests => "Gæster med antal personer og svar.",
+        ListSectionKind.Gifts => "Gaver med modtager, pris og status. Ønsker kan hentes fra en ønskeliste.",
+        ListSectionKind.Wishes => "Ønsker med hvis ønske og cirkapris. Ingen status, så intet afsløres.",
+        _ => "Punkter med flueben, fx Menu eller Indkøb.",
+    };
 
     private async Task OnOpenChanged(bool open)
     {

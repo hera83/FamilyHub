@@ -1,6 +1,7 @@
 @*
-    One section of a list: its heading (not when the list has only one section), the items with the done ones at the
-    bottom, "Tilføj punkt" for typing several items in a row, and the sum when an item has an amount.
+    One section of a list: its heading with a summary for its kind (not for a list that is a single checklist), the items
+    with the done ones at the bottom, "Tilføj punkt" (or gæst, gave, ønske) for typing several in a row, the sum when an
+    item has an amount, and for gifts the sum per recipient and "Fra ønskeliste".
 *@
 <section class="fl-section" aria-label="@(ShowHeading ? Section.Name : null)" data-section-id="@Section.Id">
     @if (ShowHeading)
@@ -10,7 +11,7 @@
                 <h2 class="fl-section__title">@Section.Name</h2>
                 @if (Section.Items.Count > 0)
                 {
-                    <span class="fl-section__tally">@TallyText</span>
+                    <span class="fl-section__tally">@ListLook.SectionSummary(Section)</span>
                 }
             </div>
             <HubButton Variant="ButtonVariant.Quiet" Size="ButtonSize.Small" Icon="IconName.Edit"
@@ -20,7 +21,7 @@
 
     @if (Section.Items.Count == 0)
     {
-        <p class="fl-section__empty">Ingen punkter endnu.</p>
+        <p class="fl-section__empty">@EmptyText</p>
     }
     else
     {
@@ -34,15 +35,28 @@
     }
 
     <div class="fl-section__add">
-        <HubTextField Placeholder="Tilføj punkt" aria-label="@($"Tilføj punkt til {Section.Name}")" Kind="InputKind.Text"
+        <HubTextField Placeholder="@AddLabel" aria-label="@($"{AddLabel} til {Section.Name}")" Kind="InputKind.Text"
                       MaxLength="web.Data.Models.ListItem.MaxTextLength" Value="@text" ValueChanged="v => text = v"
                       OnEnter="AddAsync" EnterLabel="Tilføj" KeepKeyboardOnEnter="true" Error="@error" Class="fl-section__field" />
-        <HubButton Icon="IconName.Plus" AriaLabel="@($"Tilføj punktet til {Section.Name}")" OnClick="AddAsync" />
+        <HubButton Icon="IconName.Plus" AriaLabel="@($"{AddLabel} til {Section.Name}")" OnClick="AddAsync" />
     </div>
+
+    @if (Section.Kind == ListSectionKind.Gifts)
+    {
+        <div class="fl-section__wishes">
+            <HubButton Variant="ButtonVariant.Quiet" Size="ButtonSize.Small" Icon="IconName.Star" OnClick="() => OnWishes.InvokeAsync()">Fra ønskeliste</HubButton>
+        </div>
+    }
 
     @if (ListLook.Sum(Section.Items) is { } sum)
     {
-        <p class="fl-section__sum">I alt <strong>@DanishFormatHelper.Kroner(sum)</strong></p>
+        <div class="fl-section__sums">
+            @foreach (var recipient in ListLook.SumsByRecipient(Section, Members))
+            {
+                <p class="fl-section__recipient">@recipient.Name <span>@DanishFormatHelper.Kroner(recipient.Sum)</span></p>
+            }
+            <p class="fl-section__sum">@(Section.Kind == ListSectionKind.Wishes ? "Cirka i alt" : "I alt") <strong>@DanishFormatHelper.Kroner(sum)</strong></p>
+        </div>
     }
 </section>
 
@@ -74,14 +88,21 @@
     [Parameter]
     public EventCallback OnEdit { get; set; }
 
-    private string TallyText
+    /// <summary>"Fra ønskeliste" in a gift section.</summary>
+    [Parameter]
+    public EventCallback OnWishes { get; set; }
+
+    private string AddLabel => ListLook.AddLabel(Section.Kind);
+
+    private string EmptyText => Section.Kind switch
     {
-        get
-        {
-            var missing = Section.Items.Count(i => Section.Kind.IsMissing(i.Status));
-            return missing == 0 ? ListLook.Count(Section.Items.Count, "punkt", "punkter") : $"{missing} af {Section.Items.Count} mangler";
-        }
-    }
+        ListSectionKind.Guests => "Ingen gæster endnu.",
+        ListSectionKind.Gifts => "Ingen gaver endnu.",
+        ListSectionKind.Wishes => "Ingen ønsker endnu.",
+        _ => "Ingen punkter endnu.",
+    };
+
+    private string MissingText => $"Skriv {ListLook.TheItemWord(Section.Kind)}";
 
     // Enter (or +) adds the item and keeps the field and the keyboard, so the next one can be typed straight away.
     private async Task AddAsync()
@@ -93,7 +114,7 @@
 
         if (FamilyListRules.CleanText(text) is null)
         {
-            error = text.Length > 0 ? "Skriv punktet" : null;
+            error = text.Length > 0 ? MissingText : null;
             return;
         }
 
