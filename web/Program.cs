@@ -23,6 +23,8 @@ using web.Managers.FamilyLists.Interfaces;
 using web.Managers.FamilyLists.Rules;
 using web.Managers.Glucose;
 using web.Managers.Glucose.Interfaces;
+using web.Managers.GlucoseDevices;
+using web.Managers.GlucoseDevices.Interfaces;
 using web.Managers.Households;
 using web.Managers.Households.Interfaces;
 using web.Managers.MealPlans;
@@ -47,6 +49,8 @@ using web.Repositories.FamilyLists;
 using web.Repositories.FamilyLists.Interfaces;
 using web.Repositories.FixedItems;
 using web.Repositories.FixedItems.Interfaces;
+using web.Repositories.GlucoseDevices;
+using web.Repositories.GlucoseDevices.Interfaces;
 using web.Repositories.GlucosePreferences;
 using web.Repositories.GlucosePreferences.Interfaces;
 using web.Repositories.GoogleAccounts;
@@ -175,6 +179,7 @@ builder.Services.AddSingleton<IGroceryRuleRepository, GroceryRuleRepository>();
 builder.Services.AddSingleton<IShoppingMarkRepository, ShoppingMarkRepository>();
 builder.Services.AddSingleton<IGlucosePreferenceRepository, GlucosePreferenceRepository>();
 builder.Services.AddSingleton<IFamilyListRepository, FamilyListRepository>();
+builder.Services.AddSingleton<IGlucoseDeviceRepository, GlucoseDeviceRepository>();
 
 // Import of the old data from before app.db (infrastructure/LegacyData). The imports run in this order: the keys first.
 builder.Services.AddSingleton<LegacyDataFolder>();
@@ -204,6 +209,7 @@ builder.Services.AddSingleton<IShoppingListManager, ShoppingListManager>();
 builder.Services.AddSingleton<IPrintJobManager, PrintJobManager>();
 builder.Services.AddSingleton<IGlucoseManager, GlucoseManager>();
 builder.Services.AddSingleton<IFamilyListManager, FamilyListManager>();
+builder.Services.AddSingleton<IGlucoseDeviceManager, GlucoseDeviceManager>();
 
 // Eksterne services
 builder.Services.AddSingleton<IGoogleConfigurationProvider, GoogleConfigurationProvider>();
@@ -280,14 +286,15 @@ await using (var scope = app.Services.CreateAsyncScope())
     await DataSeeder.SeedAsync(dbContext);
     await scope.ServiceProvider.GetRequiredService<LegacyDataImporter>().RunAsync();
 
-    // The household, the calendar, the school, the recipe book and the glucose settings are read once here, so every screen has them
-    // from the first request.
+    // The household, the calendar, the school, the recipe book, the glucose settings and the sensors and infusion sets are read once
+    // here, so every screen has them from the first request.
     await scope.ServiceProvider.GetRequiredService<IHouseholdManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<ICalendarManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<ISchoolScheduleManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<ISchoolCalendarManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<IRecipeManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<IGlucoseManager>().LoadAsync();
+    await scope.ServiceProvider.GetRequiredService<IGlucoseDeviceManager>().LoadAsync();
 }
 
 // The error page (/Error) in all environments. GlobalExceptionHandler logs, so the middleware must not log a second time.

@@ -39,6 +39,8 @@ public class WebDbContext(DbContextOptions<WebDbContext> options) : DbContext(op
 
     public DbSet<GlucosePreference> GlucosePreferences => Set<GlucosePreference>();
 
+    public DbSet<GlucoseDevice> GlucoseDevices => Set<GlucoseDevice>();
+
     public DbSet<FamilyList> FamilyLists => Set<FamilyList>();
 
     public DbSet<ListSection> ListSections => Set<ListSection>();
