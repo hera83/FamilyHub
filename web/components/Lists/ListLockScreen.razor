@@ -1,0 +1,232 @@
+@*
+    In place of a locked list: the padlock, the number pad and "Glemt koden?". Part of the page, not a dialog, so a tap
+    next to it or the screen saver can never close it and show the list.
+
+    "Glemt koden?": the master PIN first, then the new code twice. A wrong master PIN asks for it again, and the new code
+    typed is kept. Too many wrong codes make every screen wait; the pad counts down.
+*@
+@implements IDisposable
+@inject IFamilyListManager Lists
+@inject IHubClock Clock
+@inject TimeProvider Time
+@inject IToastService Toasts
+@inject ILogger<ListLockScreen> Logger
+
+<section class="ll" aria-labelledby="ll-title">
+    <div class="ll__head">
+        <span class="ll__icon" aria-hidden="true"><Icon Name="IconName.Lock" /></span>
+        <h2 class="ll__title" id="ll-title">@(step == Step.Unlock ? "Listen er låst" : "Glemt koden?")</h2>
+        <p class="ll__text">@Text</p>
+    </div>
+
+    @switch (step)
+    {
+        case Step.Unlock:
+            <PinPad Label="Tast pinkoden" @bind-Value="typed" OnComplete="UnlockAsync" Disabled="busy || IsWaiting"
+                    Error="@(IsWaiting ? WaitText : error)" ErrorCount="errors" />
+            <HubButton Variant="ButtonVariant.Quiet" Class="ll__link" OnClick="Forgot">Glemt koden?</HubButton>
+            break;
+
+        case Step.Master:
+            <PinPad Label="Tast masterkoden" @bind-Value="typed" MinLength="FamilyListRules.MinMasterPinLength"
+                    MaxLength="FamilyListRules.MaxMasterPinLength" SubmitLabel="Næste" OnComplete="MasterAsync"
+                    Disabled="busy || IsWaiting" Error="@(IsWaiting ? WaitText : error)" ErrorCount="errors"
+                    Help="@($"{FamilyListRules.MinMasterPinLength}-{FamilyListRules.MaxMasterPinLength} cifre.")" />
+            <HubButton Variant="ButtonVariant.Quiet" Class="ll__link" OnClick="Back">Annuller</HubButton>
+            break;
+
+        case Step.NewPin:
+            <NewPinEntry OnDone="ResetAsync" Disabled="busy" />
+            <HubButton Variant="ButtonVariant.Quiet" Class="ll__link" OnClick="Back">Annuller</HubButton>
+            break;
+
+        case Step.NoMaster:
+            <InfoBox Tone="HubTone.Warning" Title="Der er ingen masterkode">
+                En glemt pinkode kan kun skiftes med masterkoden, og den er ikke sat op på serveren. Hvordan det gøres,
+                står i manualen under Lister.
+            </InfoBox>
+            <HubButton Variant="ButtonVariant.Quiet" Class="ll__link" Icon="IconName.ChevronLeft" OnClick="Back">Tilbage</HubButton>
+            break;
+    }
+</section>
+
+@code {
+    private enum Step
+    {
+        Unlock,
+        Master,
+        NewPin,
+        NoMaster,
+    }
+
+    private Step step;
+    private string typed = "";
+    private string? error;
+    private int errors;
+    private bool busy;
+    private string master = "";
+    private string? newPin;
+    private DateTimeOffset? waitUntil;
+    private ITimer? waitTimer;
+
+    [Parameter, EditorRequired]
+    public Guid ListId { get; set; }
+
+    /// <summary>
+    /// The code was right (or the master PIN set a new one): the access opens the list on this screen. Null when the list
+    /// is gone or has no code any more – read it again.
+    /// </summary>
+    [Parameter]
+    public EventCallback<ListAccess?> OnUnlocked { get; set; }
+
+    private bool IsWaiting => waitUntil is { } until && until > Clock.Now;
+
+    private string WaitText => waitUntil is { } until ? ListLook.WaitText(until - Clock.Now) : "";
+
+    private string Text => step switch
+    {
+        Step.Unlock => "Tast pinkoden for at se listen.",
+        Step.Master => "Masterkoden sætter en ny pinkode på listen.",
+        Step.NewPin => "Den nye kode gælder på alle skærme.",
+        _ => "",
+    };
+
+    private async Task UnlockAsync(string pin)
+    {
+        PinAttempt? attempt = null;
+        busy = true;
+        try
+        {
+            await Toasts.TryAsync(async () => attempt = await Lists.UnlockAsync(ListId, pin), "Pinkoden blev ikke tjekket", Logger);
+        }
+        finally
+        {
+            busy = false;
+            typed = "";
+        }
+
+        if (attempt is not null)
+        {
+            await HandleAsync(attempt, "Forkert pinkode. Prøv igen.");
+        }
+    }
+
+    private void Forgot() => Show(Lists.IsMasterPinConfigured ? Step.Master : Step.NoMaster);
+
+    private async Task MasterAsync(string pin)
+    {
+        master = pin;
+        typed = "";
+        if (newPin is null)
+        {
+            Show(Step.NewPin);
+            return;
+        }
+
+        // The master PIN was wrong before: the new code is kept, so try again with it at once.
+        await ResetAsync(newPin);
+    }
+
+    private async Task ResetAsync(string pin)
+    {
+        newPin = pin;
+        PinAttempt? attempt = null;
+        busy = true;
+        try
+        {
+            await Toasts.TryAsync(async () => attempt = await Lists.ResetPinAsync(ListId, master, pin), "Pinkoden blev ikke skiftet", Logger);
+        }
+        finally
+        {
+            busy = false;
+            master = "";
+        }
+
+        if (attempt is null)
+        {
+            return;
+        }
+
+        if (attempt.Result == PinAttemptResult.Unlocked)
+        {
+            Toasts.Success("Pinkoden er skiftet", "Den nye kode gælder på alle skærme.");
+        }
+        else if (attempt.Result is PinAttemptResult.WrongPin or PinAttemptResult.Throttled)
+        {
+            Show(Step.Master);
+        }
+        else if (attempt.Result == PinAttemptResult.Unavailable)
+        {
+            Show(Step.NoMaster);
+            return;
+        }
+
+        await HandleAsync(attempt, "Forkert masterkode. Prøv igen.");
+    }
+
+    private async Task HandleAsync(PinAttempt attempt, string wrong)
+    {
+        switch (attempt.Result)
+        {
+            case PinAttemptResult.Unlocked:
+                await OnUnlocked.InvokeAsync(attempt.Access);
+                break;
+
+            case PinAttemptResult.WrongPin:
+                error = wrong;
+                errors++;
+                if (attempt.RetryAfter is { } wait)
+                {
+                    StartWait(wait);
+                }
+
+                break;
+
+            case PinAttemptResult.Throttled:
+                errors++;
+                StartWait(attempt.RetryAfter ?? FamilyListRules.FirstWait);
+                break;
+
+            case PinAttemptResult.NotFound or PinAttemptResult.NotLocked:
+                await OnUnlocked.InvokeAsync(null);
+                break;
+        }
+    }
+
+    private void Back()
+    {
+        newPin = null;
+        master = "";
+        Show(Step.Unlock);
+    }
+
+    private void Show(Step next)
+    {
+        step = next;
+        typed = "";
+        error = null;
+    }
+
+    // The pad counts down every second and opens again when the wait is over.
+    private void StartWait(TimeSpan wait)
+    {
+        waitUntil = Clock.Now + wait;
+        waitTimer?.Dispose();
+        waitTimer = Time.CreateTimer(_ => InvokeAsync(Tick), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+    }
+
+    private void Tick()
+    {
+        if (!IsWaiting)
+        {
+            waitTimer?.Dispose();
+            waitTimer = null;
+            waitUntil = null;
+            error = null;
+        }
+
+        StateHasChanged();
+    }
+
+    public void Dispose() => waitTimer?.Dispose();
+}

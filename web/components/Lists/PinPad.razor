@@ -1,0 +1,180 @@
+@*
+    The number pad for a list's PIN code: big keys 0-9 and "Slet", dots instead of the digits. It never brings up the
+    screen keyboard. On a pc the digits, Backspace and Enter work too while the pad has focus (it takes it when it appears,
+    which only happens when somebody opens a locked list or chooses a code).
+
+    A code of a fixed length (MinLength = MaxLength) is done at the last digit. A longer one (the master PIN, 4-8 digits)
+    is done with the button under the pad, Enter or the last possible digit.
+*@
+@inject ILogger<PinPad> Logger
+
+<div class="pin-pad" role="group" aria-labelledby="@labelId" tabindex="-1" @ref="root" @onkeydown="OnKeyDownAsync">
+    <p class="pin-pad__label" id="@labelId">@Label</p>
+
+    <div class="pin-pad__dots @(Error is not null ? "pin-pad__dots--error" : null)" @key="ErrorCount" aria-hidden="true">
+        @for (var i = 0; i < DotCount; i++)
+        {
+            <span class="pin-pad__dot @(i < Value.Length ? "pin-pad__dot--filled" : null)"></span>
+        }
+    </div>
+
+    <p class="pin-pad__message @(Error is not null ? "pin-pad__message--error" : null)" role="status">
+        @if (Error is not null)
+        {
+            @Error
+        }
+        else if (Help is not null)
+        {
+            @Help
+        }
+        else
+        {
+            <span class="visually-hidden">@Value.Length af @MaxLength cifre</span>
+        }
+    </p>
+
+    <div class="pin-pad__keys">
+        @foreach (var digit in "123456789")
+        {
+            <HubButton Size="ButtonSize.Large" Class="pin-pad__key" Disabled="Disabled" OnClick="() => PressAsync(digit)">@digit</HubButton>
+        }
+        <span class="pin-pad__gap" aria-hidden="true"></span>
+        <HubButton Size="ButtonSize.Large" Class="pin-pad__key" Disabled="Disabled" OnClick="() => PressAsync('0')">0</HubButton>
+        <HubButton Size="ButtonSize.Large" Variant="ButtonVariant.Quiet" Class="pin-pad__key" Icon="IconName.Backspace"
+                   AriaLabel="Slet et ciffer" Disabled="Disabled || Value.Length == 0" OnClick="DeleteAsync" />
+    </div>
+
+    @if (SubmitLabel is not null && MinLength < MaxLength)
+    {
+        <HubButton Variant="ButtonVariant.Primary" Block="true" Disabled="Disabled || Value.Length < MinLength"
+                   OnClick="SubmitAsync">@SubmitLabel</HubButton>
+    }
+</div>
+
+@code {
+    private readonly string labelId = $"pin-{Guid.NewGuid():N}";
+    private ElementReference root;
+    private bool focusPending = true;
+
+    /// <summary>What to type, e.g. "Tast pinkoden".</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    /// <summary>The digits typed so far.</summary>
+    [Parameter]
+    public string Value { get; set; } = "";
+
+    [Parameter]
+    public EventCallback<string> ValueChanged { get; set; }
+
+    [Parameter]
+    public int MinLength { get; set; } = FamilyListRules.PinLength;
+
+    [Parameter]
+    public int MaxLength { get; set; } = FamilyListRules.PinLength;
+
+    /// <summary>The code is typed: at the last digit, or with the button or Enter once MinLength digits are typed.</summary>
+    [Parameter]
+    public EventCallback<string> OnComplete { get; set; }
+
+    /// <summary>The button under the pad for a code without a fixed length ("Næste"). Not shown otherwise.</summary>
+    [Parameter]
+    public string? SubmitLabel { get; set; }
+
+    /// <summary>Shown under the dots in red, and the dots shake.</summary>
+    [Parameter]
+    public string? Error { get; set; }
+
+    /// <summary>Count it up with every new error, so the dots shake again when the text is the same.</summary>
+    [Parameter]
+    public int ErrorCount { get; set; }
+
+    /// <summary>Shown under the dots when there is no error.</summary>
+    [Parameter]
+    public string? Help { get; set; }
+
+    /// <summary>While a code is checked, or while the screens must wait after wrong codes.</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    // A fixed code shows all its dots; a longer one shows the ones typed, at least MinLength.
+    private int DotCount => MinLength == MaxLength ? MaxLength : Math.Max(MinLength, Value.Length);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focusPending)
+        {
+            return;
+        }
+
+        focusPending = false;
+        try
+        {
+            // The pad itself, not a key: a pc can type at once, and Enter never presses the last key tapped again.
+            await root.FocusAsync(preventScroll: true);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            Logger.LogDebug(ex, "The PIN pad could not take focus");
+        }
+    }
+
+    private async Task PressAsync(char digit)
+    {
+        focusPending = true;
+        if (Disabled || Value.Length >= MaxLength)
+        {
+            return;
+        }
+
+        var value = Value + digit;
+        Value = value;
+        await ValueChanged.InvokeAsync(value);
+        if (value.Length == MaxLength)
+        {
+            await OnComplete.InvokeAsync(value);
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        focusPending = true;
+        if (Disabled || Value.Length == 0)
+        {
+            return;
+        }
+
+        Value = Value[..^1];
+        await ValueChanged.InvokeAsync(Value);
+    }
+
+    private async Task SubmitAsync()
+    {
+        focusPending = true;
+        if (!Disabled && Value.Length >= MinLength)
+        {
+            await OnComplete.InvokeAsync(Value);
+        }
+    }
+
+    private async Task OnKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (e.CtrlKey || e.AltKey || e.MetaKey)
+        {
+            return;
+        }
+
+        if (e.Key is { Length: 1 } key && char.IsAsciiDigit(key[0]))
+        {
+            await PressAsync(key[0]);
+        }
+        else if (e.Key == "Backspace")
+        {
+            await DeleteAsync();
+        }
+        else if (e.Key == "Enter" && MinLength < MaxLength)
+        {
+            await SubmitAsync();
+        }
+    }
+}

@@ -1,0 +1,93 @@
+.pin-pad {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--hub-space-3);
+    width: 100%;
+    max-width: 20rem;
+    margin-inline: auto;
+    border-radius: var(--hub-radius-lg);
+}
+
+/* The pad only takes focus so a pc can type the code. The dots show what is typed, so the pad itself
+   has no outline (Chrome would draw one after a fresh page load). The keys keep their own focus ring. */
+.pin-pad:focus,
+.pin-pad:focus-visible {
+    outline: none;
+}
+
+.pin-pad__label {
+    margin: 0;
+    font-size: var(--hub-text-lg);
+    font-weight: var(--hub-weight-medium);
+    text-align: center;
+}
+
+.pin-pad__dots {
+    display: flex;
+    gap: var(--hub-space-3);
+    padding-block: var(--hub-space-1);
+}
+
+.pin-pad__dot {
+    width: 1.125rem;
+    height: 1.125rem;
+    border: 2px solid var(--hub-border-strong);
+    border-radius: var(--hub-radius-pill);
+    transition: background-color var(--hub-duration-fast) var(--hub-ease), border-color var(--hub-duration-fast) var(--hub-ease);
+}
+
+.pin-pad__dot--filled {
+    background: var(--hub-text);
+    border-color: var(--hub-text);
+}
+
+/* A wrong code: the dots shake once (not at all with reduced motion, see base.css). */
+.pin-pad__dots--error {
+    animation: pin-pad-shake var(--hub-duration-slow) var(--hub-ease);
+}
+
+.pin-pad__dots--error .pin-pad__dot {
+    border-color: var(--hub-danger);
+}
+
+@keyframes pin-pad-shake {
+    0%, 100% { translate: 0; }
+    20% { translate: -0.5rem; }
+    40% { translate: 0.5rem; }
+    60% { translate: -0.3rem; }
+    80% { translate: 0.3rem; }
+}
+
+.pin-pad__message {
+    margin: 0;
+    min-height: calc(var(--hub-text-sm) * var(--hub-leading));
+    font-size: var(--hub-text-sm);
+    color: var(--hub-text-muted);
+    text-align: center;
+}
+
+.pin-pad__message--error {
+    color: var(--hub-danger);
+}
+
+.pin-pad__keys {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--hub-space-3);
+    width: 100%;
+}
+
+.pin-pad__keys ::deep .pin-pad__key {
+    width: 100%;
+    font-size: var(--hub-text-xl);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Low screens (a laptop): a little smaller keys, so the pad fits without scrolling. */
+@media (max-height: 50rem) {
+    .pin-pad__keys ::deep .pin-pad__key {
+        height: var(--hub-control-md);
+        min-height: var(--hub-control-md);
+    }
+}

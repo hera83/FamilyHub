@@ -1,0 +1,49 @@
+.ll {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--hub-space-4);
+    /* A fixed width, so the card stays still when the text changes between the steps. */
+    width: min(100%, 26rem);
+    margin: var(--hub-space-2) auto 0;
+    padding: var(--hub-space-6);
+    background: var(--hub-surface);
+    border: 1px solid var(--hub-border);
+    border-radius: var(--hub-radius-xl);
+    box-shadow: var(--hub-shadow-sm);
+}
+
+.ll__head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--hub-space-2);
+    text-align: center;
+}
+
+.ll__icon {
+    display: grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: var(--hub-radius-pill);
+    background: var(--hub-accent-soft);
+    color: var(--hub-accent-strong);
+    font-size: var(--hub-text-xl);
+}
+
+.ll__title {
+    margin: 0;
+    font-size: var(--hub-text-xl);
+    line-height: var(--hub-leading-tight);
+}
+
+.ll__text {
+    margin: 0;
+    color: var(--hub-text-muted);
+}
+
+/* The box about the master PIN fills the card's width. */
+.ll ::deep .hub-infobox {
+    width: 100%;
+}

@@ -37,6 +37,19 @@ public static class ListLook
     /// <summary>"1 punkt", "3 punkter".</summary>
     public static string Count(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
 
+    /// <summary>
+    /// After too many wrong codes: "For mange forkerte koder. Prøv igen om 25 sekunder." Rounded up to whole seconds;
+    /// "1 minut", "4:30 minutter".
+    /// </summary>
+    public static string WaitText(TimeSpan wait)
+    {
+        var seconds = Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds));
+        var when = seconds < 60 ? Count(seconds, "sekund", "sekunder")
+            : seconds % 60 == 0 ? Count(seconds / 60, "minut", "minutter")
+            : $"{seconds / 60}:{seconds % 60:00} minutter";
+        return $"For mange forkerte koder. Prøv igen om {when}.";
+    }
+
     /// <summary>The section's items to show: as they were added, with the ones that are done sinking to the bottom.</summary>
     public static IReadOnlyList<ListItemDto> Ordered(ListSectionDto section) =>
         [.. section.Items.OrderBy(i => IsDone(section.Kind, i.Status))];

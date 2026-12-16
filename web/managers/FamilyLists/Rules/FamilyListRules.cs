@@ -41,6 +41,9 @@ public static partial class FamilyListRules
     /// <summary>An unlocked list locks again after this at the latest, even if the screen never leaves it.</summary>
     public static readonly TimeSpan AccessLifetime = TimeSpan.FromHours(12);
 
+    /// <summary>A screen locks an unlocked list again after this long without a touch, a key or the mouse on that screen.</summary>
+    public static readonly TimeSpan IdleLock = TimeSpan.FromMinutes(2);
+
     /// <summary>Added to a copy's name.</summary>
     public const string CopySuffix = " (kopi)";
 

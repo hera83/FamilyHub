@@ -1,6 +1,7 @@
 @*
     "Redigér liste": the list's name and date, and what can be done with the whole list – copy it, put it in the archive
-    (or take it back) and delete it. Archiving and deleting go back to the overview with "Fortryd".
+    (or take it back), lock it with a PIN code (change or remove the code) and delete it. Archiving and deleting go back
+    to the overview with "Fortryd".
 *@
 <HubDialog Open="Open" OpenChanged="OnOpenChanged" Title="Redigér liste" CloseOnBackdrop="false">
     <ChildContent>
@@ -18,6 +19,15 @@
             else
             {
                 <HubButton Icon="IconName.Archive" OnClick="() => OnArchive.InvokeAsync(true)" ErrorMessage="Listen blev ikke arkiveret">Arkivér</HubButton>
+            }
+            @if (IsLocked)
+            {
+                <HubButton Icon="IconName.Lock" OnClick="() => OnSetPin.InvokeAsync()">Skift pinkode</HubButton>
+                <HubButton Icon="IconName.Unlock" OnClick="() => OnRemovePin.InvokeAsync()" ErrorMessage="Pinkoden blev ikke fjernet">Fjern pinkode</HubButton>
+            }
+            else
+            {
+                <HubButton Icon="IconName.Lock" OnClick="() => OnSetPin.InvokeAsync()">Lås med pinkode</HubButton>
             }
         </div>
     </ChildContent>
@@ -48,6 +58,10 @@
     [Parameter]
     public bool IsArchived { get; set; }
 
+    /// <summary>The list has a PIN code.</summary>
+    [Parameter]
+    public bool IsLocked { get; set; }
+
     [Parameter, EditorRequired]
     public DateOnly Today { get; set; }
 
@@ -64,6 +78,14 @@
 
     [Parameter]
     public EventCallback OnDelete { get; set; }
+
+    /// <summary>"Lås med pinkode" or "Skift pinkode": the dialog for the new code.</summary>
+    [Parameter]
+    public EventCallback OnSetPin { get; set; }
+
+    /// <summary>"Fjern pinkode", with "Fortryd".</summary>
+    [Parameter]
+    public EventCallback OnRemovePin { get; set; }
 
     [Parameter]
     public EventCallback OnClose { get; set; }

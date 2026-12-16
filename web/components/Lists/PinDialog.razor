@@ -1,0 +1,55 @@
+@*
+    "Lås med pinkode" and "Skift pinkode": the new code twice on the number pad. Changing it does not ask for the old
+    code: the list is already open on this screen.
+*@
+
+<HubDialog Open="Open" OpenChanged="OnOpenChanged" Title="@(IsLocked ? "Skift pinkode" : "Lås med pinkode")" CloseOnBackdrop="false">
+    <ChildContent>
+        @if (Open)
+        {
+            <p class="pd-text">
+                @(IsLocked
+                    ? "Den gamle kode holder op med at virke med det samme, også på de andre skærme."
+                    : "Listen kan kun ses med koden. Den låses igen, når man forlader den, og efter 2 minutter uden brug.")
+            </p>
+            <NewPinEntry OnDone="SaveAsync" Disabled="saving" />
+        }
+    </ChildContent>
+    <Footer>
+        <HubButton Variant="ButtonVariant.Quiet" OnClick="CloseAsync">Annuller</HubButton>
+    </Footer>
+</HubDialog>
+
+@code {
+    private bool saving;
+
+    [Parameter]
+    public bool Open { get; set; }
+
+    /// <summary>The list has a code already: "Skift pinkode".</summary>
+    [Parameter]
+    public bool IsLocked { get; set; }
+
+    [Parameter]
+    public EventCallback<string> OnSave { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private async Task SaveAsync(string pin)
+    {
+        saving = true;
+        try
+        {
+            await OnSave.InvokeAsync(pin);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private Task OnOpenChanged(bool open) => open ? Task.CompletedTask : CloseAsync();
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+}

@@ -2,20 +2,29 @@
     One list: its sections side by side (under each other on narrower screens), the items with a tick, "Tilføj punkt" in
     every section and the sums. Changes on another screen show here at once. A list with one section has no heading
     over it, so a plain list looks plain.
+
+    A list with a PIN code shows the lock screen until the code is typed. The access it gives is this page's alone, and the
+    list locks again when the page leaves it (another list, the overview, the screen saver's way home), after
+    FamilyListRules.IdleLock without use on this screen, with "Lås", and when another screen sets a new code.
 *@
 @attribute [Microsoft.AspNetCore.Components.Route(ListsRoutes.ListPath)]
-@implements IDisposable
+@implements IAsyncDisposable
 @inject IFamilyListManager Lists
 @inject IHouseholdManager Household
 @inject IHubClock Clock
 @inject NavigationManager Navigation
 @inject IToastService Toasts
 @inject ILogger<FamilyListPage> Logger
+@inject IJSRuntime JS
 
 <HubPage Title="@Title" Subtitle="@Subtitle" BackHref="@ListsRoutes.Path" BackLabel="Lister" Width="PageWidth.Full">
     <Actions>
         @if (list is not null)
         {
+            @if (list.IsLocked)
+            {
+                <HubButton Icon="IconName.Lock" OnClick="LockAsync" Title="Lås listen på denne skærm">Lås</HubButton>
+            }
             <HubButton Icon="IconName.Plus" OnClick="OpenNewSection" Disabled="!FamilyListRules.CanAddSection(list)"
                        Title="@(FamilyListRules.CanAddSection(list) ? null : $"En liste kan højst have {FamilyListRules.MaxSections} afsnit")">Tilføj afsnit</HubButton>
             <HubButton Icon="IconName.Edit" OnClick="() => settingsOpen = true">Redigér liste</HubButton>
@@ -38,9 +47,7 @@
         }
         else if (state == FamilyListOpenState.Locked)
         {
-            <EmptyState Icon="IconName.Lock" Title="Listen er låst">
-                Den er låst med en pinkode.
-            </EmptyState>
+            <ListLockScreen @key="Id" ListId="Id" OnUnlocked="OnUnlockedAsync" />
         }
         else if (list is not null)
         {
@@ -80,8 +87,10 @@
                    OnSave="SaveSectionAsync" OnMove="MoveSectionAsync" OnRemove="RemoveSectionAsync" OnClose="CloseSection" />
 
     <ListSettingsDialog Open="settingsOpen" Name="@list.Name" Date="list.Date" IsArchived="list.ArchivedAt is not null" Today="today"
-                        OnSave="SaveListAsync" OnCopy="CopyAsync" OnArchive="SetArchivedAsync" OnDelete="DeleteAsync"
-                        OnClose="() => settingsOpen = false" />
+                        IsLocked="list.IsLocked" OnSave="SaveListAsync" OnCopy="CopyAsync" OnArchive="SetArchivedAsync" OnDelete="DeleteAsync"
+                        OnSetPin="OpenPin" OnRemovePin="RemovePinAsync" OnClose="() => settingsOpen = false" />
+
+    <PinDialog Open="pinOpen" IsLocked="list.IsLocked" OnSave="SetPinAsync" OnClose="() => pinOpen = false" />
 }
 
 @code {
@@ -89,6 +98,12 @@
     private FamilyListSummary? summary;
     private FamilyListDto? list;
     private ListAccess? access;
+    private ListAccess? pendingAccess;   // a copy's access, handed on to the copy's page
+    private bool pinBusy;                // a code is being set: the Changed it raises is read after the new access is kept
+    private bool disposed;
+    private IJSObjectReference? module;
+    private IJSObjectReference? idleWatch;
+    private DotNetObjectReference<FamilyListPage>? self;
     private IReadOnlyList<FamilyMemberDto> members = [];
     private DateOnly today;
     private bool loading = true;
@@ -101,6 +116,7 @@
     private bool sectionOpen;
     private Guid? editedSectionId;
     private bool settingsOpen;
+    private bool pinOpen;
 
     [Parameter]
     public Guid Id { get; set; }
@@ -138,16 +154,19 @@
         today = Clock.Today;
         if (Id != shownId)
         {
-            // Another list: nothing from the one before is kept.
+            // Another list: nothing from the one before is kept, and that one locks again. A copy just made here opens.
             shownId = Id;
             list = null;
             summary = null;
-            access = null;
+            Lists.Lock(access);
+            access = pendingAccess?.ListId == Id ? pendingAccess : null;
+            pendingAccess = null;
             loading = true;
             editedItemId = null;
             sectionOpen = false;
             editedSectionId = null;
             settingsOpen = false;
+            pinOpen = false;
         }
 
         await LoadAsync();
@@ -189,6 +208,14 @@
             editedItemId = null;
             sectionOpen = false;
             settingsOpen = false;
+            pinOpen = false;
+        }
+
+        if (state == FamilyListOpenState.Locked && access is not null)
+        {
+            // Locked on another screen with a new code, or expired: the access is no good any more.
+            Lists.Lock(access);
+            access = null;
         }
     }
 
@@ -204,7 +231,7 @@
 
     private void OnListChanged(Guid id)
     {
-        if (id != Id)
+        if (id != Id || pinBusy)
         {
             return;
         }
@@ -221,6 +248,135 @@
         members = household.Members;
         StateHasChanged();
     });
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            module = await JS.InvokeAsync<IJSObjectReference>("import", "./components/Lists/FamilyListPage.razor.js");
+            self = DotNetObjectReference.Create(this);
+            idleWatch = await module.InvokeAsync<IJSObjectReference>("watchIdle", self, (int)FamilyListRules.IdleLock.TotalMilliseconds);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The screen went away while starting.
+        }
+    }
+
+    // The PIN code
+
+    private async Task OnUnlockedAsync(ListAccess? granted)
+    {
+        access = granted;
+        await LoadAsync();
+    }
+
+    /// <summary>Nobody has used this screen for FamilyListRules.IdleLock: a list with a code locks again.</summary>
+    [JSInvokable]
+    public Task LockAfterIdle() => InvokeAsync(async () =>
+    {
+        if (!disposed && access is not null)
+        {
+            await LockAsync();
+            StateHasChanged();
+        }
+    });
+
+    private async Task LockAsync()
+    {
+        if (access is null)
+        {
+            return;
+        }
+
+        Lists.Lock(access);
+        access = null;
+        await LoadAsync();
+    }
+
+    private void OpenPin()
+    {
+        settingsOpen = false;
+        pinOpen = true;
+    }
+
+    // "Lås med pinkode" and "Skift pinkode": every other screen locks; this one keeps the list open with the new access.
+    private async Task SetPinAsync(string pin)
+    {
+        var hadCode = list?.IsLocked == true;
+        ListAccess? granted = null;
+        pinBusy = true;
+        try
+        {
+            await Toasts.TryAsync(async () => granted = await Lists.SetPinAsync(Id, access, pin), "Pinkoden blev ikke sat", Logger);
+        }
+        finally
+        {
+            pinBusy = false;
+        }
+
+        pinOpen = false;
+        if (granted is not null)
+        {
+            access = granted;
+            Toasts.Success(hadCode ? "Pinkoden er skiftet" : "Listen er låst med pinkode",
+                "Den låses igen, når du forlader den, og efter 2 minutter uden brug.");
+        }
+
+        await LoadAsync();
+    }
+
+    // Removed at once, with "Fortryd" (the feedback standard).
+    private async Task RemovePinAsync()
+    {
+        var removed = await Lists.RemovePinAsync(Id, access);
+        settingsOpen = false;
+        if (removed is not null)
+        {
+            access = null;
+            Toasts.Undoable("Pinkoden er fjernet", () => RestorePinAsync(removed));
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task RestorePinAsync(RemovedListPin removed)
+    {
+        ListAccess? granted;
+        pinBusy = true;
+        try
+        {
+            granted = await Lists.RestorePinAsync(removed);
+        }
+        finally
+        {
+            pinBusy = false;
+        }
+
+        if (granted is null)
+        {
+            return;
+        }
+
+        if (disposed || granted.ListId != Id)
+        {
+            // The page has moved on: the list is locked again, as when leaving it.
+            Lists.Lock(granted);
+            return;
+        }
+
+        await InvokeAsync(async () =>
+        {
+            access = granted;
+            await LoadAsync();
+            StateHasChanged();
+        });
+    }
 
     // Items
 
@@ -353,6 +509,8 @@
         settingsOpen = false;
         if (copy is not null)
         {
+            // A copy of a locked list keeps the code; this screen gets in without typing it again.
+            pendingAccess = copy.Access;
             Navigation.NavigateTo(ListsRoutes.For(copy.List.Id));
         }
     }
@@ -365,10 +523,16 @@
         Apply(saved);
         if (saved is not null && archived)
         {
+            // "Fortryd" needs the access to a locked list, so it goes with the message and locks right after.
             var id = Id;
             var keep = access;
+            access = null;
             Navigation.NavigateTo(ListsRoutes.Path);
-            Toasts.Undoable($"{saved.Name} er arkiveret", async () => await Lists.SetArchivedAsync(id, keep, false));
+            Toasts.Undoable($"{saved.Name} er arkiveret", async () =>
+            {
+                await Lists.SetArchivedAsync(id, keep, false);
+                Lists.Lock(keep);
+            });
         }
     }
 
@@ -384,9 +548,33 @@
         }
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
+        // Leaving the list locks it on this screen.
+        disposed = true;
+        Lists.Lock(access);
+        access = null;
         Lists.Changed -= OnListChanged;
         Household.Changed -= OnHouseholdChanged;
+
+        try
+        {
+            if (idleWatch is not null)
+            {
+                await idleWatch.InvokeVoidAsync("dispose");
+                await idleWatch.DisposeAsync();
+            }
+
+            if (module is not null)
+            {
+                await module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit is gone – nothing to clean up in the browser.
+        }
+
+        self?.Dispose();
     }
 }
