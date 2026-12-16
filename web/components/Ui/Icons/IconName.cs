@@ -76,6 +76,10 @@ public enum IconName
     Unlock,
     Gift,
 
+    // Glucose: drawn for Family Hub in the same style (the skin as a line at the bottom)
+    Sensor,
+    InfusionSet,
+
     // Keyboard
     Keyboard,
     KeyboardOff,

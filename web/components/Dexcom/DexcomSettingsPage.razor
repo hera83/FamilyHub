@@ -1,6 +1,7 @@
 @attribute [Microsoft.AspNetCore.Components.Route(DexcomRoutes.SettingsPath)]
 @implements IDisposable
 @inject IGlucoseManager Glucose
+@inject IGlucoseDeviceManager Devices
 @inject IHubClock Clock
 @inject IToastService Toasts
 @inject DialogService Dialogs
@@ -45,6 +46,45 @@
             else
             {
                 <HubSkeleton Lines="2" />
+            }
+        </HubCard>
+    </HubSection>
+
+    <HubSection Title="Sensor og indstik" Description="Vælg, hvad hvert familiemedlem bruger, og hvor mange dage der går mellem skift. Dexcom-siden viser, hvor lang tid der er tilbage. Gælder med det samme på alle skærme.">
+        <HubCard>
+            @if (!Glucose.IsConfigured || Glucose.Members.Count == 0)
+            {
+                <p class="hub-muted">Sensor og indstik vælges her, når familiemedlemmerne er sat op.</p>
+            }
+            else if (Glucose.ShownMembers.Count == 0)
+            {
+                <p class="hub-muted">Slå et familiemedlem til under <strong>Familiemedlemmer</strong> for at vælge sensor og indstik.</p>
+            }
+            else
+            {
+                <div class="dx-settings__devices">
+                    @foreach (var member in Glucose.ShownMembers)
+                    {
+                        <div class="dx-settings__device-member" role="group" aria-labelledby="@($"dx-devices-{member.Id:N}")">
+                            <h3 class="dx-settings__member-name" id="@($"dx-devices-{member.Id:N}")">@member.Name</h3>
+                            @foreach (var kind in GlucoseDeviceRules.All)
+                            {
+                                var device = Devices.GetDevice(member.Id, kind);
+                                <div class="dx-settings__device">
+                                    <HubSwitch Label="@kind.Label" Description="@DeviceDescription(device)" Value="device is not null"
+                                               ValueChanged="used => SetUsedAsync(member, kind, used)" />
+                                    @if (device is not null)
+                                    {
+                                        <NumberStepper TValue="int" Label="Skiftes hver" Value="device.IntervalDays" ValueChanged="days => SetIntervalAsync(member, kind, days)"
+                                                       Min="GlucoseDeviceRules.MinIntervalDays" Max="GlucoseDeviceRules.MaxIntervalDays" Size="ButtonSize.Small"
+                                                       Format="DaysText" DecreaseLabel="Færre dage" IncreaseLabel="Flere dage"
+                                                       Help="@($"Typisk {DaysText(kind.DefaultIntervalDays)}.")" Class="dx-settings__interval" />
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
             }
         </HubCard>
     </HubSection>
@@ -134,6 +174,7 @@
     {
         settings = Glucose.Settings;
         Glucose.Changed += OnGlucoseChanged;
+        Devices.Changed += OnGlucoseChanged;
         tick = Clock.SubscribeMinuteTick(time => _ = InvokeAsync(StateHasChanged));
 
         // A member just created in the glucose API shows up here at once, not only at the next half-hourly lookup.
@@ -141,6 +182,30 @@
     }
 
     private bool IsShown(GlucoseMember member) => Glucose.ShownMembers.Any(m => m.Id == member.Id);
+
+    private static string DaysText(int days) => GlucoseDeviceRules.Count(days, "dag", "dage");
+
+    // Under the switch: when the device is due, or how to start the count.
+    private string? DeviceDescription(GlucoseDeviceDto? device) => device is null
+        ? null
+        : device.DueText(Clock.Now, Clock.TimeZone) is { } due
+            ? DanishFormatHelper.Capitalize(due) + "."
+            : "Tryk på Skiftet på Dexcom-siden, når det skiftes næste gang.";
+
+    // The switch moves at once – no message. Switched off, the last change is forgotten, so that can be undone.
+    private async Task SetUsedAsync(GlucoseMember member, GlucoseDeviceKind kind, bool used)
+    {
+        GlucoseDeviceDto? removed = null;
+        await Toasts.TryAsync(async () => removed = await Devices.SetUsedAsync(member.Id, kind, used), "Valget blev ikke gemt", Logger);
+        if (removed?.ChangedAt is not null)
+        {
+            Toasts.Undoable($"{kind.Label} er slået fra for {member.Name}", () => Devices.RestoreAsync(removed));
+        }
+    }
+
+    // The new number is visible at once – no message.
+    private Task SetIntervalAsync(GlucoseMember member, GlucoseDeviceKind kind, int days) =>
+        Toasts.TryAsync(() => Devices.SetIntervalAsync(member.Id, kind, days), "Indstillingen blev ikke gemt", Logger);
 
     // The switch moves at once – no message. Only a failure gets a toast.
     private Task SetShownAsync(GlucoseMember member, bool shown) =>
@@ -173,8 +238,12 @@
 
         if (confirmed)
         {
-            // The member leaves the list at once – no message. Only a failure gets a toast.
-            await Toasts.TryAsync(() => Glucose.RemoveMemberAsync(member.Id), "Familiemedlemmet blev ikke fjernet", Logger);
+            // The member leaves the list at once – no message. Only a failure gets a toast. Its sensor and infusion set go too.
+            await Toasts.TryAsync(async () =>
+            {
+                await Glucose.RemoveMemberAsync(member.Id);
+                await Devices.RemoveMemberAsync(member.Id);
+            }, "Familiemedlemmet blev ikke fjernet", Logger);
         }
     }
 
@@ -202,6 +271,7 @@
     public void Dispose()
     {
         Glucose.Changed -= OnGlucoseChanged;
+        Devices.Changed -= OnGlucoseChanged;
         tick?.Dispose();
     }
 }

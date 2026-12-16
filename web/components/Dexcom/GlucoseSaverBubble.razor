@@ -1,5 +1,6 @@
 @implements IDisposable
 @inject IGlucoseManager Glucose
+@inject IGlucoseDeviceManager Devices
 @inject IHubClock Clock
 
 @*
@@ -8,6 +9,8 @@
     The member's first name stands small at the top of the ring, also with only one member, so the screen saver looks the
     same when a second is switched on. After 8 minutes without a new reading the number gives way to a dash, like on the
     Dexcom page. A member without any reading gets no ring; not set up: nothing at all.
+    At the bottom of the ring: the time left on the member's sensor and infusion set with their icons ("4 d", "9 t"), "nu" when
+    the time is up – also without colours. A device without a registered change is left out.
 *@
 @if (Glucose.IsConfigured && Glucose.ShownMembers is { Count: > 0 } shown)
 {
@@ -30,6 +33,18 @@
                 }
                 <span>mmol/L</span>
             </span>
+            @if (Devices.GetDevices(member.Id).Where(d => d.ChangedAt is not null).ToList() is { Count: > 0 } devices)
+            {
+                <span class="dx-saver__extras">
+                    @foreach (var device in devices)
+                    {
+                        <span class="dx-saver__extra hub-numeric" title="@GlucoseDeviceLook.Label(device, now)">
+                            <Icon Name="@GlucoseDeviceLook.Icon(device.Kind)" />
+                            <span>@device.ShortLeftText(now)</span>
+                        </span>
+                    }
+                </span>
+            }
         </div>
     }
 }
@@ -42,8 +57,9 @@
     {
         now = Clock.Now;
         Glucose.Changed += OnChanged;
+        Devices.Changed += OnChanged;
 
-        // Every minute: after 8 minutes without a new reading the number gives way to a dash.
+        // Every minute: after 8 minutes without a new reading the number gives way to a dash, and the devices count down.
         tick = Clock.SubscribeMinuteTick(time => OnChanged());
     }
 
@@ -56,6 +72,7 @@
     public void Dispose()
     {
         Glucose.Changed -= OnChanged;
+        Devices.Changed -= OnChanged;
         tick?.Dispose();
     }
 }

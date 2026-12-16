@@ -38,6 +38,13 @@
     padding-top: var(--hub-space-3);
 }
 
+/* With a sensor or an infusion set: their card under "Lige nu" and time in range under the graph. */
+.dx-bottom--devices {
+    display: grid;
+    grid-template-columns: minmax(20rem, 1fr) minmax(0, 2fr);
+    gap: var(--hub-space-6);
+}
+
 .dx-graph__chart ::deep .dx-chart {
     flex: 1;
     height: auto;
@@ -45,7 +52,8 @@
 }
 
 @media (max-width: 64rem) {
-    .dx-overview {
+    .dx-overview,
+    .dx-bottom--devices {
         grid-template-columns: minmax(0, 1fr);
     }
 

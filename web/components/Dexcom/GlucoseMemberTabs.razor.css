@@ -59,6 +59,32 @@
     font-size: var(--hub-text-md);
 }
 
+/* The time left on the sensor and the infusion set: quiet when there is time, yellow under a day, red when it is up. */
+.dx-tab__device {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--hub-space-1) / 2);
+    color: var(--hub-text-muted);
+    font-size: var(--hub-text-sm);
+    font-weight: var(--hub-weight-medium);
+    white-space: nowrap;
+}
+
+.dx-tab__device ::deep .hub-icon {
+    width: 1.15em;
+    height: 1.15em;
+}
+
+.dx-tab__device--soon {
+    color: var(--hub-warning);
+    font-weight: var(--hub-weight-bold);
+}
+
+.dx-tab__device--due {
+    color: var(--hub-danger);
+    font-weight: var(--hub-weight-bold);
+}
+
 @media (hover: hover) {
     .dx-tabs ::deep .dx-tab:not(.dx-tab--selected):hover {
         border-color: var(--hub-border-strong);

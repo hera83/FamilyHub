@@ -33,3 +33,36 @@
 .dx-settings__add {
     margin-top: var(--hub-space-4);
 }
+
+/* A block per family member shown: the name, then a switch for each device with its interval under it when it is on. */
+.dx-settings__devices {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-6);
+}
+
+.dx-settings__device-member {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-3);
+}
+
+.dx-settings__device-member + .dx-settings__device-member {
+    padding-top: var(--hub-space-6);
+    border-top: 1px solid var(--hub-border);
+}
+
+.dx-settings__member-name {
+    font-size: var(--hub-text-lg);
+    font-weight: var(--hub-weight-bold);
+}
+
+.dx-settings__device {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-2);
+}
+
+.dx-settings__device ::deep .dx-settings__interval {
+    padding-left: var(--hub-space-4);
+}

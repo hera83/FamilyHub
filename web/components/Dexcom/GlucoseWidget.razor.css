@@ -163,3 +163,36 @@
 .dx-widget__row--high .dx-widget__row-status {
     color: var(--hub-warning);
 }
+
+/* A sensor or an infusion set to change soon (yellow) or now (red): icon and words, under the reading. */
+.dx-widget__reminders {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-1);
+    margin: var(--hub-space-3) 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dx-widget__reminders:first-child {
+    margin-top: 0;
+}
+
+.dx-widget__reminder {
+    display: flex;
+    align-items: center;
+    gap: var(--hub-space-2);
+    font-weight: var(--hub-weight-bold);
+}
+
+.dx-widget__reminder ::deep .hub-icon {
+    flex: none;
+}
+
+.dx-widget__reminder--soon {
+    color: var(--hub-warning);
+}
+
+.dx-widget__reminder--due {
+    color: var(--hub-danger);
+}

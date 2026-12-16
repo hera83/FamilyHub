@@ -1,5 +1,6 @@
 @implements IDisposable
 @inject IGlucoseManager Glucose
+@inject IGlucoseDeviceManager Devices
 @inject IHubClock Clock
 
 @*
@@ -8,9 +9,12 @@
     renders nothing, so the home screen never shows an old value as if it were now. No sound, no blinking.
     One family member shown: the big number, and low and high tint the card. Several: a row per member with a current
     reading – name and word, number and arrow, how old it is – and low and high tint only that row. Always an icon and a word with the colour.
+    Under the reading: a line for a sensor or an infusion set with less than a day left or the time up ("Emma: skift indstik i morgen
+    kl. 07:00") – also when there is no current reading, because an expired sensor is exactly when the readings stop.
 *@
 @if (Glucose.IsConfigured && Glucose.ShownMembers is { Count: > 0 } shown)
 {
+    var reminders = Reminders(shown);
     @if (shown.Count == 1)
     {
         @if (Current(shown[0]) is { } reading)
@@ -28,6 +32,15 @@
                         <span>@level.Label()</span>
                         <span class="dx-widget__age">· @GlucoseRules.Age(reading.Time, now).ToLower(DanishFormatHelper.Culture)</span>
                     </p>
+                    @RenderReminders(reminders, false)
+                </HubCard>
+            </div>
+        }
+        else if (reminders.Count > 0)
+        {
+            <div class="dx-widget">
+                <HubCard Title="Blodsukker" Icon="IconName.Droplet" Href="@DexcomRoutes.Path.TrimStart('/')">
+                    @RenderReminders(reminders, false)
                 </HubCard>
             </div>
         }
@@ -35,28 +48,32 @@
     else
     {
         var rows = shown.Select(m => (Member: m, Reading: Current(m))).Where(row => row.Reading is not null).ToList();
-        @if (rows.Count > 0)
+        @if (rows.Count > 0 || reminders.Count > 0)
         {
             <div class="dx-widget">
                 <HubCard Title="Blodsukker" Icon="IconName.Droplet" Href="@DexcomRoutes.Path.TrimStart('/')">
-                    <ul class="dx-widget__rows">
-                        @foreach (var (member, reading) in rows)
-                        {
-                            var level = GlucoseRules.Classify(reading!.MmolL, Glucose.Settings);
-                            <li class="dx-widget__row dx-widget__row--@GlucoseLook.CssName(level)">
-                                <span class="dx-widget__name">@member.Name</span>
-                                <span class="dx-widget__row-reading">
-                                    <span class="dx-widget__row-value hub-numeric">@GlucoseRules.Format(reading.MmolL)</span>
-                                    <TrendArrow Trend="reading.Trend" Class="dx-widget__row-arrow" />
-                                </span>
-                                <span class="dx-widget__row-status">
-                                    <Icon Name="@GlucoseLook.Icon(level)" />
-                                    <span>@level.Label()</span>
-                                </span>
-                                <span class="dx-widget__row-age">@GlucoseRules.Age(reading.Time, now).ToLower(DanishFormatHelper.Culture)</span>
-                            </li>
-                        }
-                    </ul>
+                    @if (rows.Count > 0)
+                    {
+                        <ul class="dx-widget__rows">
+                            @foreach (var (member, reading) in rows)
+                            {
+                                var level = GlucoseRules.Classify(reading!.MmolL, Glucose.Settings);
+                                <li class="dx-widget__row dx-widget__row--@GlucoseLook.CssName(level)">
+                                    <span class="dx-widget__name">@member.Name</span>
+                                    <span class="dx-widget__row-reading">
+                                        <span class="dx-widget__row-value hub-numeric">@GlucoseRules.Format(reading.MmolL)</span>
+                                        <TrendArrow Trend="reading.Trend" Class="dx-widget__row-arrow" />
+                                    </span>
+                                    <span class="dx-widget__row-status">
+                                        <Icon Name="@GlucoseLook.Icon(level)" />
+                                        <span>@level.Label()</span>
+                                    </span>
+                                    <span class="dx-widget__row-age">@GlucoseRules.Age(reading.Time, now).ToLower(DanishFormatHelper.Culture)</span>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    @RenderReminders(reminders, true)
                 </HubCard>
             </div>
         }
@@ -67,14 +84,46 @@
     private DateTimeOffset now;
     private IDisposable? tick;
 
+    /// <summary>A sensor or an infusion set with less than a day left or the time up, with its line for the card.</summary>
+    private sealed record Reminder(GlucoseMember Member, GlucoseDeviceDto Device, string Text);
+
     protected override void OnInitialized()
     {
         now = Clock.Now;
         Glucose.Changed += OnChanged;
+        Devices.Changed += OnChanged;
 
-        // Every minute: "3 min siden" counts up, and after 8 minutes without a new reading the number steps aside.
+        // Every minute: "3 min siden" counts up, after 8 minutes without a new reading the number steps aside, and a sensor or an
+        // infusion set that gets close to its change speaks up.
         tick = Clock.SubscribeMinuteTick(time => OnChanged());
     }
+
+    private List<Reminder> Reminders(IReadOnlyList<GlucoseMember> shown) =>
+    [
+        .. from m in shown
+           from device in Devices.GetDevices(m.Id)
+           let text = device.ReminderText(now, Clock.TimeZone)
+           where text is not null
+           select new Reminder(m, device, text),
+    ];
+
+    // One member: "Skift indstik i morgen kl. 07:00". Several: "Emma: skift indstik i morgen kl. 07:00".
+    private RenderFragment RenderReminders(List<Reminder> reminders, bool withNames) => __builder =>
+    {
+        @if (reminders.Count > 0)
+        {
+            <ul class="dx-widget__reminders">
+                @foreach (var reminder in reminders)
+                {
+                    var status = reminder.Device.Status(now);
+                    <li class="dx-widget__reminder dx-widget__reminder--@GlucoseDeviceLook.CssName(status)">
+                        <Icon Name="@GlucoseDeviceLook.Icon(reminder.Device.Kind)" />
+                        <span>@(withNames ? $"{reminder.Member.Name}: {reminder.Text}" : DanishFormatHelper.Capitalize(reminder.Text))</span>
+                    </li>
+                }
+            </ul>
+        }
+    };
 
     /// <summary>The member's reading now, or null when there is none from the last 8 minutes.</summary>
     private GlucoseReading? Current(GlucoseMember member) =>
@@ -89,6 +138,7 @@
     public void Dispose()
     {
         Glucose.Changed -= OnChanged;
+        Devices.Changed -= OnChanged;
         tick?.Dispose();
     }
 }

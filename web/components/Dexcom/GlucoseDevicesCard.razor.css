@@ -1,0 +1,131 @@
+/* Fills the height of the row beside "Tid i målområdet", with the rows in the middle. */
+.dx-devices {
+    height: 100%;
+}
+
+.dx-devices ::deep .hub-card {
+    min-height: 100%;
+}
+
+.dx-devices ::deep .hub-card__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.dx-devices__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dx-device {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--hub-space-3);
+}
+
+.dx-device__icon {
+    display: grid;
+    place-items: center;
+    width: var(--hub-touch-min);
+    height: var(--hub-touch-min);
+    border-radius: var(--hub-radius-md);
+    background: var(--hub-surface-sunken);
+    color: var(--hub-text-muted);
+}
+
+.dx-device__icon ::deep .hub-icon {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+.dx-device__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-1);
+    min-width: 0;
+}
+
+/* Centred, not on the baseline: the warning icon in front of the time left has no baseline and would lift the words. */
+.dx-device__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--hub-space-2);
+    line-height: var(--hub-leading-tight);
+}
+
+.dx-device__name {
+    font-weight: var(--hub-weight-bold);
+}
+
+.dx-device__left {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--hub-space-1);
+    font-weight: var(--hub-weight-medium);
+}
+
+.dx-device__left ::deep .hub-icon {
+    align-self: center;
+    width: 1.1em;
+    height: 1.1em;
+}
+
+/* The bar empties as the days go: full just after a change, empty when it is due. */
+.dx-device__bar {
+    display: block;
+    height: var(--hub-space-2);
+    overflow: hidden;
+    border-radius: var(--hub-radius-pill);
+    background: var(--hub-surface-sunken);
+}
+
+.dx-device__fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--hub-success);
+    transition: width var(--hub-duration-slow) var(--hub-ease);
+}
+
+.dx-device__due {
+    overflow: hidden;
+    color: var(--hub-text-muted);
+    font-size: var(--hub-text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Less than a day left: yellow. The time is up: red. Always with the icon and the words. */
+.dx-device--soon .dx-device__left,
+.dx-device--soon .dx-device__icon {
+    color: var(--hub-warning);
+}
+
+.dx-device--soon .dx-device__icon {
+    background: var(--hub-warning-soft);
+}
+
+.dx-device--soon .dx-device__fill {
+    background: var(--hub-warning);
+}
+
+.dx-device--due .dx-device__left,
+.dx-device--due .dx-device__icon {
+    color: var(--hub-danger);
+}
+
+.dx-device--due .dx-device__icon {
+    background: var(--hub-danger-soft);
+}
+
+.dx-device--unknown .dx-device__left {
+    color: var(--hub-text-muted);
+}

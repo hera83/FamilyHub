@@ -29,3 +29,25 @@
     font-size: 0.2em;
     text-overflow: ellipsis;
 }
+
+/* The sensor and the infusion set at the bottom of the ring: icon and time left, muted like the unit – no colours. */
+.dx-saver__extras {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    margin-top: 0.5em;
+    color: var(--hub-saver-text-muted);
+    font-size: 0.2em;
+}
+
+.dx-saver__extra {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2em;
+    white-space: nowrap;
+}
+
+.dx-saver__extra ::deep .hub-icon {
+    width: 1.2em;
+    height: 1.2em;
+}

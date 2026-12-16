@@ -35,6 +35,9 @@ public static class GlucoseDeviceRules
         /// <summary>"sensor", "indstik" – inside a sentence.</summary>
         public string Noun => kind == GlucoseDeviceKind.InfusionSet ? "indstik" : "sensor";
 
+        /// <summary>"sensoren", "indstikket" – "Hvornår blev indstikket skiftet?".</summary>
+        public string Definite => kind == GlucoseDeviceKind.InfusionSet ? "indstikket" : "sensoren";
+
         /// <summary>10 days for a sensor, 3 days for an infusion set.</summary>
         public int DefaultIntervalDays => kind == GlucoseDeviceKind.InfusionSet ? 3 : 10;
     }
@@ -55,6 +58,11 @@ public static class GlucoseDeviceRules
             _ => GlucoseDeviceStatus.Ok,
         };
 
+        /// <summary>How much of the interval is left, from 1 (just changed) to 0 (due), or null when no change is registered.</summary>
+        public double? LeftFraction(DateTimeOffset now) => device.TimeLeft(now) is { } left
+            ? Math.Clamp(left / TimeSpan.FromDays(Math.Max(1, device.IntervalDays)), 0, 1)
+            : null;
+
         /// <summary>"4 d", "9 t", "35 min", "nu", or null when no change is registered. For tabs and the screen saver.</summary>
         public string? ShortLeftText(DateTimeOffset now) => device.TimeLeft(now) switch
         {
@@ -65,17 +73,51 @@ public static class GlucoseDeviceRules
             { } left => $"{Math.Max(1, (int)left.TotalMinutes)} min",
         };
 
+        /// <summary>"4 dage tilbage", "1 time tilbage", "35 minutter tilbage", "skal skiftes nu", or null when no change is registered.</summary>
+        public string? LeftWords(DateTimeOffset now) => device.TimeLeft(now) switch
+        {
+            null => null,
+            { } left when left <= TimeSpan.Zero => "skal skiftes nu",
+            { } left when left >= TimeSpan.FromDays(1) => Count((int)left.TotalDays, "dag", "dage") + " tilbage",
+            { } left when left >= TimeSpan.FromHours(1) => Count((int)left.TotalHours, "time", "timer") + " tilbage",
+            { } left => Count(Math.Max(1, (int)left.TotalMinutes), "minut", "minutter") + " tilbage",
+        };
+
         /// <summary>
-        /// "skiftes i morgen kl. 07:00", "skiftes fredag kl. 07:00", "skulle have været skiftet i dag kl. 07:00", or null when no change
+        /// "skiftes i morgen kl. 07:00", "skiftes fredag kl. 07:00", "skulle skiftes i dag kl. 07:00", or null when no change
         /// is registered. In the household's time zone.
         /// </summary>
         public string? DueText(DateTimeOffset now, TimeZoneInfo timeZone) => device.DueAt is { } due
-            ? (due <= now ? "skulle have været skiftet " : "skiftes ") + When(due, now, timeZone)
+            ? (due <= now ? "skulle skiftes " : "skiftes ") + When(due, now, timeZone)
             : null;
+
+        /// <summary>
+        /// "skift indstik i morgen kl. 07:00" (soon) or "skift indstik nu" (due), otherwise null. For the home screen card, which only
+        /// speaks up when it is time.
+        /// </summary>
+        public string? ReminderText(DateTimeOffset now, TimeZoneInfo timeZone) => device.Status(now) switch
+        {
+            GlucoseDeviceStatus.Soon => $"skift {device.Kind.Noun} {When(device.DueAt!.Value, now, timeZone)}",
+            GlucoseDeviceStatus.Due => $"skift {device.Kind.Noun} nu",
+            _ => null,
+        };
 
         /// <summary>"skiftet i går kl. 19:30", or null when no change is registered.</summary>
         public string? ChangedText(DateTimeOffset now, TimeZoneInfo timeZone) =>
             device.ChangedAt is { } changed ? "skiftet " + When(changed, now, timeZone) : null;
+    }
+
+    /// <summary>"1 dag", "4 dage".</summary>
+    public static string Count(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
+
+    /// <summary>
+    /// The moment a local day and clock time (minutes after midnight) is in <paramref name="timeZone"/>. A time that does not exist
+    /// (when summer time starts) gets the offset from before the change.
+    /// </summary>
+    public static DateTimeOffset LocalTime(DateOnly date, int minutes, TimeZoneInfo timeZone)
+    {
+        var local = date.ToDateTime(TimeOnly.MinValue).AddMinutes(Math.Clamp(minutes, 0, 24 * 60 - 1));
+        return new DateTimeOffset(local, timeZone.GetUtcOffset(local));
     }
 
     /// <summary>"i dag kl. 07:00", "i morgen kl. 07:00", "i går kl. 07:00", "fredag kl. 07:00" (the coming week), "ons. 23. dec. kl. 07:00".</summary>

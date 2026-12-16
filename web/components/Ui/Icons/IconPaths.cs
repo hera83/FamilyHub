@@ -96,6 +96,10 @@ internal static class IconPaths
         IconName.Lock => """<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>""",
         IconName.Unlock => """<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>""",
         IconName.Gift => """<polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>""",
+        // A sensor on the skin with its wireless signal (drawn for Family Hub).
+        IconName.Sensor => """<path d="M2 20h20"/><path d="M5 20a7 7 0 0 1 14 0"/><path d="M9.5 9a3.5 3.5 0 0 1 5 0"/><path d="M7 6a7 7 0 0 1 10 0"/>""",
+        // An infusion set: the patch on the skin, the cannula under it and the tube up to the pump (drawn for Family Hub).
+        IconName.InfusionSet => """<path d="M2 20h20"/><path d="M7 20v-3a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v3"/><path d="M12 20v3"/><path d="M12 15v-4a4 4 0 0 1 4-4h5"/>""",
         IconName.Keyboard => """<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12.5h.01M10 12.5h.01M14 12.5h.01M18 12.5h.01M8 16h8"/>""",
         IconName.KeyboardOff => """<path d="M9 5h11a2 2 0 0 1 2 2v10M19 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2"/><path d="M6 9h.01M14 9h.01M18 9h.01M6 12.5h.01M18 12.5h.01M8 16h6"/><line x1="3" y1="3" x2="21" y2="21"/>""",
         IconName.Backspace => """<path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/>""",

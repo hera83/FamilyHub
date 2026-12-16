@@ -3,6 +3,8 @@
     colour when the name matches a member of the household, the name and the reading now with its trend – so the family
     sees everybody's glucose without switching tab. "–" when the reading is not current (8 minutes, as everywhere).
     Low and high colour the number, always together with an icon and a word (for screen readers in the label).
+    After the reading: the time left on the member's sensor and infusion set with their icons ("4 d", "9 t") – yellow under a
+    day and red when the time is up, with the words for screen readers. A device without a registered change is left out.
 *@
 <div class="dx-tabs" role="tablist" aria-label="Familiemedlemmer">
     @foreach (var tab in Tabs)
@@ -26,19 +28,35 @@
                 }
                 <span class="visually-hidden">@ReadingLabel(tab.Reading, level)</span>
             </span>
+            @foreach (var device in tab.Devices.Where(d => d.ChangedAt is not null))
+            {
+                var status = device.Status(Now);
+                <span class="dx-tab__device dx-tab__device--@GlucoseDeviceLook.CssName(status) hub-numeric">
+                    <Icon Name="@GlucoseDeviceLook.Icon(device.Kind)" />
+                    <span aria-hidden="true">@device.ShortLeftText(Now)</span>
+                    <span class="visually-hidden">@GlucoseDeviceLook.Label(device, Now)</span>
+                </span>
+            }
         </HubPressable>
     }
 </div>
 
 @code {
-    /// <summary>A tab: the member, its colour from the household and the reading now – null when it is not current.</summary>
-    public sealed record Tab(GlucoseMember Member, MemberColor Color, GlucoseReading? Reading);
+    /// <summary>
+    /// A tab: the member, its colour from the household, the reading now – null when it is not current – and the sensor and
+    /// infusion set the member uses.
+    /// </summary>
+    public sealed record Tab(GlucoseMember Member, MemberColor Color, GlucoseReading? Reading, IReadOnlyList<GlucoseDeviceDto> Devices);
 
     [Parameter, EditorRequired]
     public IReadOnlyList<Tab> Tabs { get; set; } = [];
 
     [Parameter, EditorRequired]
     public GlucoseSettings Settings { get; set; } = new();
+
+    /// <summary>Now, for the time left on the devices.</summary>
+    [Parameter]
+    public DateTimeOffset Now { get; set; }
 
     [Parameter]
     public Guid SelectedId { get; set; }

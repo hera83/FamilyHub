@@ -21,7 +21,7 @@
 - Typerne i rækkefølge: **Sensor (CGM)** med 10 dage og **Indstik (pumpe)** med 3 dage som standard. Intervallet er hele dage fra 1 til 30.
 - Skal skiftes (`DueAt`) = skiftetidspunktet + intervallet. Tiden regnes i timer (udstyrets levetid), så over sommertid flytter klokkeslættet en time.
 - Status: `NotRegistered` uden skiftetidspunkt, `Soon` under et døgn tilbage, `Due` når tiden er gået, ellers `Ok`.
-- Tekster: `ShortLeftText` ("4 d", "9 t", "35 min", "nu"), `DueText` ("skiftes i morgen kl. 07:00", "skulle have været skiftet i dag kl. 07:00") og `ChangedText` ("skiftet i går kl. 19:30") i husstandens tidszone med i dag, i morgen, i går, ugedagen den kommende uge og ellers datoen.
+- Tekster: `ShortLeftText` ("4 d", "9 t", "35 min", "nu"), `DueText` ("skiftes i morgen kl. 07:00", "skulle skiftes i dag kl. 07:00") og `ChangedText` ("skiftet i går kl. 19:30") i husstandens tidszone med i dag, i morgen, i går, ugedagen den kommende uge og ellers datoen.
 
 ## Faldgruber
 - Medlemmet kendes på sit id i blodsukker-API'et. Et medlem, der fjernes og tilføjes igen, får et nyt id og starter forfra. Fjernes et medlem uden om appen, bliver dets udstyr liggende uden at blive vist.

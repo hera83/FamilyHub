@@ -1,0 +1,142 @@
+@inject IGlucoseDeviceManager Devices
+@inject IHubClock Clock
+@inject IToastService Toasts
+
+@*
+    "Skiftet" on the Dexcom page: when was the sensor or the infusion set changed? Today and the clock now (to the quarter of an
+    hour) are chosen already, so a change just made is one tap on "Gem". The day and the time can be moved back, which is also how
+    a change that was forgotten is put right. "Gem" starts the count again. One extra tap, so a brush against the kitchen
+    screen never resets the count.
+*@
+<HubDialog Open="Device is not null" OpenChanged="OnOpenChanged" Title="@Title" Size="DialogSize.Small">
+    <ChildContent>
+        @if (Device is { } device)
+        {
+            <p class="dcd-intro">@MemberName · @device.Kind.Label</p>
+            <div class="dcd-fields">
+                <NumberStepper TValue="int" Label="Dag" Value="dayOffset" ValueChanged="ChangeDay" Min="-GlucoseDeviceRules.MaxIntervalDays" Max="0"
+                               Format="DayText" Help="@DanishFormatHelper.LongDate(today.AddDays(dayOffset))"
+                               DecreaseLabel="Dagen før" IncreaseLabel="Dagen efter" />
+                <div class="dcd-time">
+                    <NumberStepper TValue="int" Label="Klokken" @bind-Value="minutes" Min="0" Max="LastMinutes" Step="15"
+                                   Format="ClockText" DecreaseLabel="Tidligere" IncreaseLabel="Senere"
+                                   Help="@(error is null ? NextText(device) : null)" />
+                    @if (error is not null)
+                    {
+                        <p class="hub-field__error"><Icon Name="IconName.AlertCircle" /><span>@error</span></p>
+                    }
+                </div>
+            </div>
+        }
+    </ChildContent>
+    <Footer>
+        <HubButton Variant="ButtonVariant.Quiet" OnClick="CloseAsync">Annuller</HubButton>
+        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Check" OnClick="SaveAsync" ErrorMessage="Skiftet blev ikke gemt">Gem</HubButton>
+    </Footer>
+</HubDialog>
+
+@code {
+    private const int MinutesPerDay = 24 * 60;
+    private const int Quarter = 15;
+
+    private GlucoseDeviceDto? shownFor;
+    private DateOnly today;
+    private int nowMinutes;
+    private int dayOffset;
+    private int minutes;
+    private string? error;
+
+    /// <summary>The device that was changed; null = the dialog is closed.</summary>
+    [Parameter]
+    public GlucoseDeviceDto? Device { get; set; }
+
+    [Parameter, EditorRequired]
+    public Guid MemberId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string MemberName { get; set; } = "";
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private string Title => Device is { } device ? $"Hvornår blev {device.Kind.Definite} skiftet?" : "";
+
+    /// <summary>Today the clock stops at now (to the quarter of an hour); a day before, any time.</summary>
+    private int LastMinutes => dayOffset == 0 ? nowMinutes : MinutesPerDay - Quarter;
+
+    private DateTimeOffset ChangedAt => GlucoseDeviceRules.LocalTime(today.AddDays(dayOffset), minutes, Clock.TimeZone);
+
+    protected override void OnParametersSet()
+    {
+        // Every time the dialog opens: today and the clock now, rounded down to the quarter of an hour.
+        if (Device is not null && shownFor is null)
+        {
+            var now = Clock.Now;
+            today = Clock.Today;
+            nowMinutes = (int)now.TimeOfDay.TotalMinutes / Quarter * Quarter;
+            dayOffset = 0;
+            minutes = nowMinutes;
+            error = null;
+        }
+
+        shownFor = Device;
+    }
+
+    private void ChangeDay(int value)
+    {
+        dayOffset = value;
+        minutes = Math.Min(minutes, LastMinutes);
+        error = null;
+    }
+
+    private string DayText(int offset) => DanishFormatHelper.RelativeDay(today.AddDays(offset), today);
+
+    private static string ClockText(int value) => $"{value / 60:00}:{value % 60:00}";
+
+    // "Næste skift fredag kl. 07:00." – what the count will say after "Gem".
+    private string NextText(GlucoseDeviceDto device)
+    {
+        var now = Clock.Now;
+        var changed = device with { ChangedAt = ChangedAt };
+        return changed.DueAt is { } due && due > now
+            ? $"Næste skift {GlucoseDeviceRules.When(due, now, Clock.TimeZone)}."
+            : DanishFormatHelper.Capitalize(changed.DueText(now, Clock.TimeZone) ?? "") + ".";
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Device is not { } device)
+        {
+            return;
+        }
+
+        switch (await Devices.RegisterChangeAsync(MemberId, device.Kind, ChangedAt))
+        {
+            case DeviceChangeResult.InFuture:
+                error = "Tidspunktet er ikke kommet endnu";
+                return;
+            case DeviceChangeResult.NotUsed:
+                // Switched off on another screen while the dialog was open.
+                Toasts.Warning($"{DanishFormatHelper.Capitalize(device.Kind.Noun)} er slået fra for {MemberName}",
+                    "Slå det til igen under Dexcom-indstillinger.");
+                break;
+        }
+
+        // The card shows the new count at once – no message.
+        await CloseAsync();
+    }
+
+    private async Task OnOpenChanged(bool open)
+    {
+        if (!open)
+        {
+            await CloseAsync();
+        }
+    }
+
+    private Task CloseAsync()
+    {
+        error = null;
+        return OnClose.InvokeAsync();
+    }
+}
