@@ -3,6 +3,7 @@
 @inject IGlucoseManager Glucose
 @inject IHubClock Clock
 @inject IToastService Toasts
+@inject DialogService Dialogs
 @inject ILogger<DexcomSettingsPage> Logger
 
 <HubPage Title="Dexcom-indstillinger" BackHref="@DexcomRoutes.Path.TrimStart('/')" BackLabel="Dexcom" Width="PageWidth.Narrow">
@@ -17,14 +18,25 @@
                 <div class="dx-settings__members">
                     @foreach (var member in Glucose.Members)
                     {
-                        <HubSwitch Label="@member.Name" Description="@(member.LoginRejected ? "Dexcom afviser login. Der kommer ingen nye målinger." : null)"
-                                   Value="IsShown(member)" ValueChanged="shown => SetShownAsync(member, shown)" />
+                        <div class="dx-settings__member">
+                            <HubSwitch Class="dx-settings__switch" Label="@member.Name"
+                                       Description="@(member.LoginRejected ? "Dexcom afviser login. Der kommer ingen nye målinger." : null)"
+                                       Value="IsShown(member)" ValueChanged="shown => SetShownAsync(member, shown)" />
+                            <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Trash" AriaLabel="@($"Fjern {member.Name}")"
+                                       OnClick="() => AskToRemove(member)">Fjern</HubButton>
+                        </div>
                     }
+                </div>
+                <div class="dx-settings__add">
+                    <HubButton Icon="IconName.Plus" OnClick="() => adding = true">Tilføj familiemedlem</HubButton>
                 </div>
             }
             else if (Glucose.Status.Problem == GlucoseProblem.NoMembers)
             {
-                <p>Ingen i familien er sat op i blodsukker-API'et endnu.</p>
+                <p>Ingen i familien er sat op endnu. Tilføj dem med deres Dexcom-login.</p>
+                <div class="dx-settings__add">
+                    <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Plus" OnClick="() => adding = true">Tilføj familiemedlem</HubButton>
+                </div>
             }
             else if (Glucose.Status.Problem is GlucoseProblem.Offline or GlucoseProblem.Failed or GlucoseProblem.Unauthorized)
             {
@@ -97,12 +109,15 @@
     </HubSection>
 </HubPage>
 
+<AddGlucoseMemberDialog Open="adding" OnAdded="OnAdded" OnClose="() => adding = false" />
+
 @code {
     private static readonly IReadOnlyList<ChoiceOption<int>> HourOptions =
         [.. GlucoseSettings.ChartHourOptions.Select(h => new ChoiceOption<int>(h, GlucoseRules.HoursLabel(h)))];
 
     private GlucoseSettings settings = new();
     private IDisposable? tick;
+    private bool adding;
 
     private bool IsDefaultRange => settings.LowMmolL == GlucoseSettings.DefaultLow && settings.HighMmolL == GlucoseSettings.DefaultHigh;
 
@@ -130,6 +145,38 @@
     // The switch moves at once – no message. Only a failure gets a toast.
     private Task SetShownAsync(GlucoseMember member, bool shown) =>
         Toasts.TryAsync(() => Glucose.SetShownAsync(member.Id, shown), "Valget blev ikke gemt", Logger);
+
+    // The member is on the list at once – no message. A member Dexcom sent no readings for may not share its data.
+    private void OnAdded(AddedGlucoseMember added)
+    {
+        if (added.ImportedReadings == 0 && added.Member is { } member)
+        {
+            Toasts.Warning($"Ingen målinger for {member.Name} endnu",
+                "Tjek, at deling er slået til i Dexcom-appen. Nye målinger kommer, så snart Dexcom sender dem.");
+        }
+    }
+
+    // The question is asked without keeping the button busy, so no spinner turns behind the dialog.
+    private void AskToRemove(GlucoseMember member) => _ = InvokeAsync(() => RemoveAsync(member));
+
+    // Cannot be undone: the glucose API deletes every reading. Hence "Er du sikker?" here and not "Fortryd" (feedback.md).
+    private async Task RemoveAsync(GlucoseMember member)
+    {
+        var confirmed = await Dialogs.ConfirmAsync(new ConfirmOptions
+        {
+            Title = $"Fjern {member.Name} for altid?",
+            Message = $"Alle målinger og al statistik for {member.Name} slettes og kan ikke hentes igen. Tilføjes {member.Name} igen, " +
+                      $"kommer kun de sidste 24 timer med. Vil du bare skjule {member.Name}, så slå kontakten fra i stedet.",
+            ConfirmText = "Fjern for altid",
+            Destructive = true,
+        });
+
+        if (confirmed)
+        {
+            // The member leaves the list at once – no message. Only a failure gets a toast.
+            await Toasts.TryAsync(() => Glucose.RemoveMemberAsync(member.Id), "Familiemedlemmet blev ikke fjernet", Logger);
+        }
+    }
 
     private void OnGlucoseChanged() => _ = InvokeAsync(() =>
     {

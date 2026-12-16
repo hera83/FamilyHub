@@ -21,4 +21,7 @@ public enum InputKind
 
     /// <summary>Several lines – notes. Enter makes a new line.</summary>
     Multiline,
+
+    /// <summary>A password – hidden while typed, with an eye button that shows it. No capital letter, nothing remembered.</summary>
+    Password,
 }

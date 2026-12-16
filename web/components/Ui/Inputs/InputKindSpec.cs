@@ -23,6 +23,7 @@ internal sealed record InputKindSpec(
         InputKind.Number => new("text", "numeric", "none", "off", "numeric", "[0-9]*", EnterKey.Done),
         InputKind.Decimal => new("text", "decimal", "none", "off", "decimal", null, EnterKey.Done),
         InputKind.Multiline => new("textarea", "text", "sentences", "off", "text", null, EnterKey.Enter),
+        InputKind.Password => new("password", "text", "none", "off", "text", null, EnterKey.Done),
         _ => new("text", "text", "sentences", "off", "text", null, EnterKey.Done),
     };
 

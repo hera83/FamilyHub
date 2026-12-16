@@ -73,6 +73,7 @@
                     <HubTextField Label="Antal" Kind="InputKind.Number" @bind-Value="numberValue" Help="Taltastatur – til små tal er en stepper bedre." />
                     <HubTextField Label="Pris" Kind="InputKind.Decimal" Placeholder="0,00" @bind-Value="decimalValue" />
                     <HubTextField Label="Telefon" Kind="InputKind.Phone" @bind-Value="phoneValue" />
+                    <HubTextField Label="Adgangskode" Kind="InputKind.Password" @bind-Value="passwordValue" Help="Øjet viser og skjuler det skrevne." />
                     <HubTextField Label="Med fejl" @bind-Value="errorValue" Error="Skriv mindst tre tegn" />
                 </div>
                 <HubTextField Label="Note" Kind="InputKind.Multiline" Rows="3" Placeholder="Enter giver ny linje" @bind-Value="noteValue" />
@@ -296,7 +297,7 @@
     private string category = "frugt";
     private bool reminder = true;
 
-    private string? textValue, nameValue, searchValue, emailValue, numberValue, decimalValue, phoneValue, noteValue;
+    private string? textValue, nameValue, searchValue, emailValue, numberValue, decimalValue, phoneValue, passwordValue, noteValue;
     private string? errorValue = "ab";
 
     private string quickItem = "";

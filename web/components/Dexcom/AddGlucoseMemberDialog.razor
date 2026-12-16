@@ -1,0 +1,116 @@
+@using web.Services.Dexcom
+@inject IGlucoseManager Glucose
+@inject IToastService Toasts
+@inject ILogger<AddGlucoseMemberDialog> Logger
+
+@*
+    "Tilføj familiemedlem" on Dexcom-indstillinger: only the name, the Dexcom user name and the password – the same login as
+    in the Dexcom app. The glucose API checks the login at Dexcom and fetches the last day before it answers, so the button
+    spins for a few seconds. A field the family must fix gets its error under the field; the API being away gets a toast,
+    and what was typed stays. The password is never kept: the fields are emptied every time the dialog closes.
+*@
+<HubDialog Open="Open" OpenChanged="OnOpenChanged" Title="Tilføj familiemedlem" CloseOnBackdrop="false">
+    <ChildContent>
+        <p class="agm-intro">Brug samme login som i Dexcom-appen. Målingerne fra det seneste døgn hentes med det samme.</p>
+        <div class="agm-fields">
+            <HubTextField Label="Navn" Kind="InputKind.Name" AutoFocus="true" MaxLength="GlucoseMemberRules.MaxLength" EnterKey="EnterKey.Next"
+                          Help="Samme navn som under Husstand giver samme farve." Error="@nameError" @bind-Value="name" />
+            <HubTextField Label="Dexcom-brugernavn" Kind="InputKind.Email" MaxLength="GlucoseMemberRules.MaxLength" EnterKey="EnterKey.Next"
+                          Help="Brugernavn, e-mail eller telefonnummer med +45 foran." Error="@accountError" @bind-Value="accountName" />
+            <HubTextField Label="Adgangskode" Kind="InputKind.Password" MaxLength="GlucoseMemberRules.MaxLength" EnterLabel="Tilføj"
+                          Error="@passwordError" @bind-Value="password" OnEnter="AddFromKeyboardAsync" />
+        </div>
+    </ChildContent>
+    <Footer>
+        <HubButton Variant="ButtonVariant.Quiet" OnClick="CloseAsync">Annuller</HubButton>
+        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Plus" OnClick="AddAsync" ErrorMessage="Familiemedlemmet blev ikke tilføjet">Tilføj</HubButton>
+    </Footer>
+</HubDialog>
+
+@code {
+    private string? name;
+    private string? accountName;
+    private string? password;
+    private string? nameError;
+    private string? accountError;
+    private string? passwordError;
+    private bool adding;
+
+    [Parameter]
+    public bool Open { get; set; }
+
+    /// <summary>The member is on the list and switched on – the dialog has closed itself.</summary>
+    [Parameter]
+    public EventCallback<AddedGlucoseMember> OnAdded { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    // Enter on the password field: the button is not pressed, so a failure needs its own toast.
+    private Task AddFromKeyboardAsync() => Toasts.TryAsync(AddAsync, "Familiemedlemmet blev ikke tilføjet", Logger);
+
+    private async Task AddAsync()
+    {
+        if (adding || !Validate())
+        {
+            return;
+        }
+
+        adding = true;
+        try
+        {
+            var draft = new GlucoseMemberDraft { Name = name ?? "", AccountName = accountName ?? "", Password = password ?? "" };
+            var added = await Glucose.AddMemberAsync(draft);
+            switch (added.Result)
+            {
+                case AddGlucoseMemberResult.Added:
+                    await CloseAsync();
+                    await OnAdded.InvokeAsync(added);
+                    break;
+                case AddGlucoseMemberResult.NameTaken:
+                    nameError = "Navnet er allerede i brug";
+                    break;
+                case AddGlucoseMemberResult.LoginRejected:
+                    passwordError = "Dexcom afviste brugernavnet eller adgangskoden";
+                    break;
+                default:
+                    Validate();
+                    break;
+            }
+        }
+        catch (DexcomException ex)
+        {
+            // The API is away or refused the family's key – nothing the fields can fix. What was typed stays.
+            Logger.LogWarning("A glucose family member was not added: {Problem}", ex.Problem);
+            Toasts.Error("Familiemedlemmet blev ikke tilføjet", ex.Message);
+        }
+        finally
+        {
+            adding = false;
+        }
+    }
+
+    private bool Validate()
+    {
+        nameError = GlucoseMemberRules.CleanName(name ?? "") is null ? "Skriv et navn" : null;
+        accountError = GlucoseMemberRules.CleanAccountName(accountName ?? "") is null ? "Skriv Dexcom-brugernavnet" : null;
+        passwordError = GlucoseMemberRules.IsValidPassword(password ?? "") ? null : "Skriv adgangskoden";
+        return nameError is null && accountError is null && passwordError is null;
+    }
+
+    private async Task OnOpenChanged(bool open)
+    {
+        if (!open)
+        {
+            await CloseAsync();
+        }
+    }
+
+    private Task CloseAsync()
+    {
+        // Nothing typed survives the dialog – least of all the password.
+        name = accountName = password = null;
+        nameError = accountError = passwordError = null;
+        return OnClose.InvokeAsync();
+    }
+}
