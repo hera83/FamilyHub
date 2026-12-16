@@ -1,0 +1,10 @@
+.sd-move {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--hub-space-2);
+}
+
+/* "Fjern" stands alone on the left of the footer; Annuller and Gem stay on the right. */
+.sd-remove {
+    margin-inline-end: auto;
+}

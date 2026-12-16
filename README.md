@@ -1,10 +1,11 @@
 # Family Hub
 
-Family Hub er en køkkenskærm til familien. Den samler dagens aftaler, børnenes skoleskemaer, ugens aftensmad med indkøbsliste og blodsukkeret på én touchskærm, og alle skærme i huset ser de samme data med det samme. Appen er skrevet i C# med .NET 10 og Blazor Server, kører i Docker på en server i hjemmet og vises i en browser i fuld skærm, fx på en Raspberry Pi med touchskærm. Brugerfladen er på dansk.
+Family Hub er en køkkenskærm til familien. Den samler dagens aftaler, børnenes skoleskemaer, ugens aftensmad med indkøbsliste, familiens lister og blodsukkeret på én touchskærm, og alle skærme i huset ser de samme data med det samme. Appen er skrevet i C# med .NET 10 og Blazor Server, kører i Docker på en server i hjemmet og vises i en browser i fuld skærm, fx på en Raspberry Pi med touchskærm. Brugerfladen er på dansk.
 
 - **Kalender:** aftaler fra Google Kalender for hele familien med farve pr. person. Aftaler kan oprettes, rettes og slettes fra skærmen.
 - **Skole:** skoleskemaer, som kan følge skolens kalender-link (iCal, fx Moodle) og vise ugens ændringer.
 - **Madplan:** aftensmad pr. dag fra familiens opskriftsbog, inspiration fra Mambeno og en indkøbsliste. Opskrifter og indkøbslisten kan printes.
+- **Lister:** fælles lister, som kan have flere afsnit, fx en fest med gæster, menu og indkøb. Punkter med flueben, person, note og beløb, arkiv og kopi.
 - **Dexcom:** blodsukkeret lige nu, en graf for op til 24 timer og tid i målområdet.
 - **Indstillinger:** hver skærm har sit eget skærmtastatur, tema med nattilstand, visningsstørrelse og pauseskærm.
 

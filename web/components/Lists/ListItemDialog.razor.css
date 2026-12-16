@@ -1,0 +1,4 @@
+/* "Fjern" stands alone on the left of the footer; Annuller and Gem stay on the right. */
+.li-remove {
+    margin-inline-end: auto;
+}

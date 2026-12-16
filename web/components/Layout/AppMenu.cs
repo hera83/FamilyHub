@@ -1,5 +1,6 @@
 using web.Components.Calendar;
 using web.Components.Dexcom;
+using web.Components.Lists;
 using web.Components.MealPlan;
 using web.Components.School;
 using web.Components.Ui;
@@ -21,6 +22,7 @@ public static class AppMenu
         new("Kalender", IconName.Calendar, CalendarRoutes.Path),
         new("Skole", IconName.GraduationCap, SchoolRoutes.Path),
         new("Madplan", IconName.Utensils, MealPlanRoutes.Path),
+        new("Lister", IconName.Clipboard, ListsRoutes.Path),
         new("Dexcom", IconName.Droplet, DexcomRoutes.Path),
     ];
 

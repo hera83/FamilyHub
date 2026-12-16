@@ -1,0 +1,109 @@
+@*
+    "Redigér liste": the list's name and date, and what can be done with the whole list – copy it, put it in the archive
+    (or take it back) and delete it. Archiving and deleting go back to the overview with "Fortryd".
+*@
+<HubDialog Open="Open" OpenChanged="OnOpenChanged" Title="Redigér liste" CloseOnBackdrop="false">
+    <ChildContent>
+        <HubTextField Label="Navn" Kind="InputKind.Text" MaxLength="web.Data.Models.FamilyList.MaxNameLength"
+                      Error="@nameError" @bind-Value="name" OnEnter="SaveAsync" />
+
+        <ListDateField @bind-Value="date" Today="Today" />
+
+        <div class="ls-actions" role="group" aria-label="Hele listen">
+            <HubButton Icon="IconName.Copy" OnClick="() => OnCopy.InvokeAsync()" ErrorMessage="Listen blev ikke kopieret">Kopiér listen</HubButton>
+            @if (IsArchived)
+            {
+                <HubButton Icon="IconName.Archive" OnClick="() => OnArchive.InvokeAsync(false)" ErrorMessage="Listen blev ikke hentet tilbage">Hent tilbage</HubButton>
+            }
+            else
+            {
+                <HubButton Icon="IconName.Archive" OnClick="() => OnArchive.InvokeAsync(true)" ErrorMessage="Listen blev ikke arkiveret">Arkivér</HubButton>
+            }
+        </div>
+    </ChildContent>
+    <Footer>
+        <div class="ls-delete">
+            <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Trash" OnClick="() => OnDelete.InvokeAsync()" ErrorMessage="Listen blev ikke slettet">Slet listen</HubButton>
+        </div>
+        <HubButton Variant="ButtonVariant.Quiet" OnClick="CloseAsync">Annuller</HubButton>
+        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Check" OnClick="SaveAsync" ErrorMessage="Listen blev ikke gemt">Gem</HubButton>
+    </Footer>
+</HubDialog>
+
+@code {
+    private bool wasOpen;
+    private string name = "";
+    private string? nameError;
+    private DateOnly? date;
+
+    [Parameter]
+    public bool Open { get; set; }
+
+    [Parameter]
+    public string Name { get; set; } = "";
+
+    [Parameter]
+    public DateOnly? Date { get; set; }
+
+    [Parameter]
+    public bool IsArchived { get; set; }
+
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    /// <summary>The name and date typed.</summary>
+    [Parameter]
+    public EventCallback<(string Name, DateOnly? Date)> OnSave { get; set; }
+
+    [Parameter]
+    public EventCallback OnCopy { get; set; }
+
+    /// <summary>True = to the archive, false = back from it.</summary>
+    [Parameter]
+    public EventCallback<bool> OnArchive { get; set; }
+
+    [Parameter]
+    public EventCallback OnDelete { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        // A fresh form every time the dialog opens.
+        if (Open && !wasOpen)
+        {
+            name = Name;
+            nameError = null;
+            date = Date;
+        }
+
+        wasOpen = Open;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (FamilyListRules.CleanName(name) is null)
+        {
+            nameError = "Skriv et navn på listen";
+            return;
+        }
+
+        nameError = null;
+        await OnSave.InvokeAsync((name, date));
+    }
+
+    private async Task OnOpenChanged(bool open)
+    {
+        if (!open)
+        {
+            await CloseAsync();
+        }
+    }
+
+    private Task CloseAsync()
+    {
+        wasOpen = false;
+        return OnClose.InvokeAsync();
+    }
+}

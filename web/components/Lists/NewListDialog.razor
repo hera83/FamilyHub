@@ -1,0 +1,144 @@
+@*
+    "Tilføj liste": a name, an optional date, and what the list starts with – an empty checklist or a copy of a list the
+    family already has (the copy keeps sections and items, with nothing ticked off).
+    The new list opens at once.
+*@
+@inject IFamilyListManager Manager
+@inject NavigationManager Navigation
+
+<HubDialog Open="Open" OpenChanged="OnOpenChanged" Title="Tilføj liste" CloseOnBackdrop="false">
+    <ChildContent>
+        <HubTextField Label="Navn" Placeholder="Fx Julefrokost 2026" Kind="InputKind.Text" AutoFocus="true"
+                      MaxLength="web.Data.Models.FamilyList.MaxNameLength" Error="@nameError" @bind-Value="name" OnEnter="CreateAsync" />
+
+        <ListDateField @bind-Value="date" Today="Today" />
+
+        @if (CopySources.Count > 0)
+        {
+            <HubChoice TValue="Guid?" Label="Start med" Appearance="ChoiceAppearance.Chips" Options="StartOptions"
+                       Value="copyOf" ValueChanged="OnStartChanged"
+                       Help="@(copyOf is null ? "En tom liste, som du selv fylder ud." : "Afsnit og punkter kopieres. Intet er klaret i kopien.")" />
+        }
+    </ChildContent>
+    <Footer>
+        <HubButton Variant="ButtonVariant.Quiet" OnClick="CloseAsync">Annuller</HubButton>
+        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Plus" OnClick="CreateAsync" ErrorMessage="Listen blev ikke oprettet">Tilføj</HubButton>
+    </Footer>
+</HubDialog>
+
+@code {
+    private bool wasOpen;
+    private string name = "";
+    private string? nameError;
+    private DateOnly? date;
+    private Guid? copyOf;
+    private bool busy;
+
+    [Parameter]
+    public bool Open { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> OpenChanged { get; set; }
+
+    /// <summary>The family's lists – the ones that are not locked can be copied.</summary>
+    [Parameter]
+    public IReadOnlyList<FamilyListSummary> Lists { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    // A locked list is never offered: its content may not be seen, not even through a copy.
+    private IReadOnlyList<FamilyListSummary> CopySources => [.. Lists.Where(l => !l.IsLocked)];
+
+    private IReadOnlyList<ChoiceOption<Guid?>> StartOptions =>
+        [new(null, "Tom liste", IconName.Clipboard), .. CopySources.Select(l => new ChoiceOption<Guid?>(l.Id, $"Kopi af {l.Name}", IconName.Copy))];
+
+    protected override void OnParametersSet()
+    {
+        // A fresh form every time the dialog opens.
+        if (Open && !wasOpen)
+        {
+            name = "";
+            nameError = null;
+            date = null;
+            copyOf = null;
+        }
+
+        wasOpen = Open;
+    }
+
+    // Picking a list to copy fills in its name with "(kopi)", unless something else is typed already.
+    private void OnStartChanged(Guid? id)
+    {
+        var previous = copyOf is { } p ? Lists.FirstOrDefault(l => l.Id == p) : null;
+        copyOf = id;
+        if (id is not { } chosen || Lists.FirstOrDefault(l => l.Id == chosen) is not { } source)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(name) || (previous is not null && name == FamilyListRules.CopyName(previous.Name)))
+        {
+            name = FamilyListRules.CopyName(source.Name);
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        if (busy)
+        {
+            return;
+        }
+
+        if (FamilyListRules.CleanName(name) is not { } clean)
+        {
+            nameError = "Skriv et navn på listen";
+            return;
+        }
+
+        nameError = null;
+        busy = true;
+        try
+        {
+            var id = copyOf is { } source ? await CopyAsync(source, clean) : (await Manager.CreateAsync(new FamilyListDraft(clean, date))).Id;
+            if (id is { } created)
+            {
+                await CloseAsync();
+                Navigation.NavigateTo(ListsRoutes.For(created));
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    // The copy gets the name and date from the form. Null when the list to copy is gone (deleted on another screen).
+    private async Task<Guid?> CopyAsync(Guid source, string clean)
+    {
+        if (await Manager.CopyAsync(source, null) is not { } copy)
+        {
+            copyOf = null;
+            nameError = "Listen, der skulle kopieres, findes ikke mere";
+            return null;
+        }
+
+        await Manager.UpdateAsync(copy.List.Id, copy.Access, clean, date);
+        return copy.List.Id;
+    }
+
+    private async Task OnOpenChanged(bool open)
+    {
+        if (!open)
+        {
+            await CloseAsync();
+        }
+    }
+
+    private async Task CloseAsync()
+    {
+        Open = false;
+        wasOpen = false;
+        await OpenChanged.InvokeAsync(false);
+    }
+}

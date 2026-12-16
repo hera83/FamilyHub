@@ -1,0 +1,146 @@
+@*
+    An item on a list: the text, a note, who it is for (a household member, or a name typed by hand like "Mormor"),
+    an amount in kroner and the section it is in. "Fjern" removes it at once with "Fortryd".
+*@
+<HubDialog Open="Item is not null" OpenChanged="OnOpenChanged" Title="Redigér punkt" CloseOnBackdrop="false">
+    <ChildContent>
+        <HubTextField Label="Punkt" Kind="InputKind.Text" MaxLength="web.Data.Models.ListItem.MaxTextLength"
+                      Error="@textError" @bind-Value="text" />
+
+        <HubTextField Label="Note" Kind="InputKind.Multiline" Rows="3" MaxLength="web.Data.Models.ListItem.MaxNoteLength"
+                      Placeholder="Fx størrelse, farve eller hvor den kan købes" @bind-Value="note" />
+
+        <HubChoice TValue="string" Label="Hvem" Appearance="ChoiceAppearance.Chips" Options="PersonOptions" @bind-Value="personKey" />
+        @if (personKey == OtherKey)
+        {
+            <HubTextField Label="Navn" Kind="InputKind.Name" MaxLength="web.Data.Models.ListItem.MaxPersonLength"
+                          Placeholder="Fx Mormor" @bind-Value="person" />
+        }
+
+        <HubTextField Label="Beløb" Kind="InputKind.Decimal" Placeholder="Fx 299,95" Help="I kroner. Summen står nederst i afsnittet."
+                      Error="@amountError" @bind-Value="amount" />
+
+        @if (Sections.Count > 1)
+        {
+            <HubChoice TValue="Guid" Label="Afsnit" Appearance="ChoiceAppearance.Chips" Options="SectionOptions" @bind-Value="sectionId" />
+        }
+    </ChildContent>
+    <Footer>
+        <div class="li-remove">
+            <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Trash" OnClick="RemoveAsync" ErrorMessage="Punktet blev ikke fjernet">Fjern</HubButton>
+        </div>
+        <HubButton Variant="ButtonVariant.Quiet" OnClick="CloseAsync">Annuller</HubButton>
+        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Check" OnClick="SaveAsync" ErrorMessage="Punktet blev ikke gemt">Gem</HubButton>
+    </Footer>
+</HubDialog>
+
+@code {
+    private const string NobodyKey = "";
+    private const string OtherKey = "andet";
+
+    private Guid? shownId;
+    private string text = "";
+    private string? textError;
+    private string note = "";
+    private string personKey = NobodyKey;
+    private string person = "";
+    private string amount = "";
+    private string? amountError;
+    private Guid sectionId;
+
+    /// <summary>The item to change – null when the dialog is closed.</summary>
+    [Parameter]
+    public ListItemDto? Item { get; set; }
+
+    /// <summary>The section the item is in now.</summary>
+    [Parameter]
+    public Guid SectionId { get; set; }
+
+    /// <summary>The list's sections, for moving the item to another one.</summary>
+    [Parameter]
+    public IReadOnlyList<ListSectionDto> Sections { get; set; } = [];
+
+    [Parameter]
+    public IReadOnlyList<FamilyMemberDto> Members { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<ListItemDraft> OnSave { get; set; }
+
+    [Parameter]
+    public EventCallback OnRemove { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private IReadOnlyList<ChoiceOption<string>> PersonOptions =>
+        [new(NobodyKey, "Ingen"), .. Members.Select(m => new ChoiceOption<string>(MemberKey(m.Id), m.Name)), new(OtherKey, "Andet")];
+
+    private IReadOnlyList<ChoiceOption<Guid>> SectionOptions => [.. Sections.Select(s => new ChoiceOption<Guid>(s.Id, s.Name))];
+
+    private static string MemberKey(Guid id) => id.ToString("N");
+
+    protected override void OnParametersSet()
+    {
+        // A fresh form for every item opened. While it is open, changes from other screens do not overwrite what is typed.
+        if (Item is { } item && item.Id != shownId)
+        {
+            text = item.Text;
+            textError = null;
+            note = item.Note;
+            var member = ListLook.Member(item, Members);
+            personKey = member is not null ? MemberKey(member.Id) : item.Person.Length > 0 ? OtherKey : NobodyKey;
+            person = member is null ? item.Person : "";
+            amount = ListLook.AmountInput(item.Amount);
+            amountError = null;
+            sectionId = SectionId;
+        }
+
+        shownId = Item?.Id;
+    }
+
+    private ListItemDraft? Draft()
+    {
+        textError = FamilyListRules.CleanText(text) is null ? "Skriv punktet" : null;
+        amountError = !ListLook.TryParseAmount(amount, out var value)
+            ? "Skriv et beløb i kroner, fx 299,95"
+            : !FamilyListRules.IsValidAmount(value) ? "Beløbet skal være mellem 0 og 10.000.000 kr." : null;
+        if (textError is not null || amountError is not null)
+        {
+            return null;
+        }
+
+        var memberId = Members.FirstOrDefault(m => MemberKey(m.Id) == personKey)?.Id;
+        return new ListItemDraft(
+            text,
+            note,
+            Person: personKey == OtherKey ? person : null,
+            MemberId: memberId,
+            Amount: value,
+            Count: Item?.Count ?? 1,
+            SectionId: sectionId == SectionId ? null : sectionId);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Draft() is { } draft)
+        {
+            await OnSave.InvokeAsync(draft);
+        }
+    }
+
+    private Task RemoveAsync() => OnRemove.InvokeAsync();
+
+    private async Task OnOpenChanged(bool open)
+    {
+        if (!open)
+        {
+            await CloseAsync();
+        }
+    }
+
+    private Task CloseAsync()
+    {
+        shownId = null;
+        return OnClose.InvokeAsync();
+    }
+}

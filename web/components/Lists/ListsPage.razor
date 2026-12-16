@@ -1,0 +1,118 @@
+@*
+    "Lister": a card for every list with its name, date and how far it has come. Archived lists are under "Arkiv".
+    A locked list shows only its name and date, never anything about its content.
+*@
+@attribute [Microsoft.AspNetCore.Components.Route(ListsRoutes.Path)]
+@implements IDisposable
+@inject IFamilyListManager Lists
+@inject IHubClock Clock
+@inject ILogger<ListsPage> Logger
+
+<HubPage Title="Lister" Width="PageWidth.Full">
+    <Actions>
+        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Plus" OnClick="() => newOpen = true">Tilføj liste</HubButton>
+    </Actions>
+    <ChildContent>
+        @if (loadFailed)
+        {
+            <InfoBox Tone="HubTone.Danger" Title="Listerne kunne ikke vises">Prøv igen om lidt.</InfoBox>
+        }
+
+        @if (ArchivedCount > 0 || showArchive)
+        {
+            <HubChoice TValue="bool" Options="ViewOptions" @bind-Value="showArchive" Class="ls-view" />
+        }
+
+        @if (loading)
+        {
+        }
+        else if (Shown.Count == 0 && showArchive)
+        {
+            <EmptyState Icon="IconName.Archive" Title="Arkivet er tomt">
+                Lister, der er færdige, kan arkiveres inde på listen. Så står de her og kan hentes tilbage.
+            </EmptyState>
+        }
+        else if (Shown.Count == 0 && !loadFailed)
+        {
+            <EmptyState Icon="IconName.Clipboard" Title="Ingen lister endnu">
+                Tryk på <strong>Tilføj liste</strong> for at lave en liste til julegaverne, festen eller projektet i haven.
+                En liste kan have flere afsnit, fx gæster, menu og indkøb.
+            </EmptyState>
+        }
+        else
+        {
+            <HubGrid MinItemWidth="20rem">
+                @foreach (var list in Shown)
+                {
+                    <HubCard Title="@list.Name" Subtitle="@ListLook.DateText(list.Date, today)" Href="@ListsRoutes.For(list.Id)"
+                             Icon="@(list.IsLocked ? IconName.Lock : IconName.Clipboard)" Class="ls-card" data-list-id="@list.Id">
+                        <p class="ls-card__tally @(list.Tally is { Missing: > 0 } ? "ls-card__tally--missing" : null)">@ListLook.TallyText(list)</p>
+                    </HubCard>
+                }
+            </HubGrid>
+        }
+    </ChildContent>
+</HubPage>
+
+<NewListDialog @bind-Open="newOpen" Lists="summaries" Today="today" />
+
+@code {
+    private IReadOnlyList<FamilyListSummary> summaries = [];
+    private DateOnly today;
+    private bool showArchive;
+    private bool newOpen;
+    private bool loading = true;
+    private bool loadFailed;
+    private int loadVersion;
+
+    private int ArchivedCount => summaries.Count(l => l.IsArchived);
+
+    private IReadOnlyList<FamilyListSummary> Shown => [.. summaries.Where(l => l.IsArchived == showArchive)];
+
+    private IReadOnlyList<ChoiceOption<bool>> ViewOptions =>
+        [new(false, $"Aktive ({summaries.Count - ArchivedCount})"), new(true, $"Arkiv ({ArchivedCount})")];
+
+    protected override void OnInitialized() => Lists.Changed += OnListsChanged;
+
+    protected override async Task OnInitializedAsync()
+    {
+        today = Clock.Today;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var version = ++loadVersion;
+        try
+        {
+            var result = await Lists.GetSummariesAsync();
+            if (version == loadVersion)
+            {
+                summaries = result;
+                loadFailed = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Could not read the lists");
+            loadFailed = version == loadVersion;
+        }
+        finally
+        {
+            if (version == loadVersion)
+            {
+                loading = false;
+            }
+        }
+    }
+
+    // Any list changed on any screen: the overview follows.
+    private void OnListsChanged(Guid id) => _ = InvokeAsync(async () =>
+    {
+        today = Clock.Today;
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose() => Lists.Changed -= OnListsChanged;
+}

@@ -1,0 +1,15 @@
+/* "Aktive | Arkiv" above the cards, as wide as it needs. */
+::deep .ls-view {
+    align-self: flex-start;
+}
+
+.ls-card__tally {
+    margin: 0;
+    color: var(--hub-text-muted);
+}
+
+/* Something still missing: easy to spot from across the kitchen. */
+.ls-card__tally--missing {
+    color: var(--hub-text);
+    font-weight: var(--hub-weight-medium);
+}

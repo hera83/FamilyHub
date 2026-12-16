@@ -83,6 +83,10 @@ public static class DanishFormatHelper
         };
     }
 
+    /// <summary>"1.299 kr." – øre only when there are any ("49,95 kr.").</summary>
+    public static string Kroner(decimal amount) =>
+        amount.ToString(amount == decimal.Truncate(amount) ? "N0" : "N2", Culture) + " kr.";
+
     public static string Capitalize(string text) =>
         string.IsNullOrEmpty(text) ? text : char.ToUpper(text[0], Culture) + text[1..];
 }

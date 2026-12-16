@@ -1,0 +1,114 @@
+@*
+    One section of a list: its heading (not when the list has only one section), the items with the done ones at the
+    bottom, "Tilføj punkt" for typing several items in a row, and the sum when an item has an amount.
+*@
+<section class="fl-section" aria-label="@(ShowHeading ? Section.Name : null)" data-section-id="@Section.Id">
+    @if (ShowHeading)
+    {
+        <header class="fl-section__header">
+            <div class="fl-section__heading">
+                <h2 class="fl-section__title">@Section.Name</h2>
+                @if (Section.Items.Count > 0)
+                {
+                    <span class="fl-section__tally">@TallyText</span>
+                }
+            </div>
+            <HubButton Variant="ButtonVariant.Quiet" Size="ButtonSize.Small" Icon="IconName.Edit"
+                       AriaLabel="@($"Redigér afsnittet {Section.Name}")" OnClick="() => OnEdit.InvokeAsync()" />
+        </header>
+    }
+
+    @if (Section.Items.Count == 0)
+    {
+        <p class="fl-section__empty">Ingen punkter endnu.</p>
+    }
+    else
+    {
+        <ul class="fl-section__items">
+            @foreach (var item in ListLook.Ordered(Section))
+            {
+                <ListItemRow @key="item.Id" Item="item" Kind="Section.Kind" Member="ListLook.Member(item, Members)"
+                             OnToggle="() => OnToggle.InvokeAsync(item)" OnOpen="() => OnOpen.InvokeAsync(item)" />
+            }
+        </ul>
+    }
+
+    <div class="fl-section__add">
+        <HubTextField Placeholder="Tilføj punkt" aria-label="@($"Tilføj punkt til {Section.Name}")" Kind="InputKind.Text"
+                      MaxLength="web.Data.Models.ListItem.MaxTextLength" Value="@text" ValueChanged="v => text = v"
+                      OnEnter="AddAsync" EnterLabel="Tilføj" KeepKeyboardOnEnter="true" Error="@error" Class="fl-section__field" />
+        <HubButton Icon="IconName.Plus" AriaLabel="@($"Tilføj punktet til {Section.Name}")" OnClick="AddAsync" />
+    </div>
+
+    @if (ListLook.Sum(Section.Items) is { } sum)
+    {
+        <p class="fl-section__sum">I alt <strong>@DanishFormatHelper.Kroner(sum)</strong></p>
+    }
+</section>
+
+@code {
+    private string text = "";
+    private string? error;
+    private bool adding;
+
+    [Parameter, EditorRequired]
+    public ListSectionDto Section { get; set; } = null!;
+
+    /// <summary>False when the list has only this section: then it looks like an ordinary list.</summary>
+    [Parameter]
+    public bool ShowHeading { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<FamilyMemberDto> Members { get; set; } = [];
+
+    /// <summary>Adds an item with the text typed. True when it was added, so the field is emptied for the next one.</summary>
+    [Parameter, EditorRequired]
+    public Func<string, Task<bool>> AddItem { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback<ListItemDto> OnToggle { get; set; }
+
+    [Parameter]
+    public EventCallback<ListItemDto> OnOpen { get; set; }
+
+    [Parameter]
+    public EventCallback OnEdit { get; set; }
+
+    private string TallyText
+    {
+        get
+        {
+            var missing = Section.Items.Count(i => Section.Kind.IsMissing(i.Status));
+            return missing == 0 ? ListLook.Count(Section.Items.Count, "punkt", "punkter") : $"{missing} af {Section.Items.Count} mangler";
+        }
+    }
+
+    // Enter (or +) adds the item and keeps the field and the keyboard, so the next one can be typed straight away.
+    private async Task AddAsync()
+    {
+        if (adding)
+        {
+            return;
+        }
+
+        if (FamilyListRules.CleanText(text) is null)
+        {
+            error = text.Length > 0 ? "Skriv punktet" : null;
+            return;
+        }
+
+        error = null;
+        adding = true;
+        try
+        {
+            if (await AddItem(text))
+            {
+                text = "";
+            }
+        }
+        finally
+        {
+            adding = false;
+        }
+    }
+}

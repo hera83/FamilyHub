@@ -1,0 +1,71 @@
+@*
+    A list's date, picked without the keyboard: "Ingen dato" or a month and a day. Two steppers instead of one with days,
+    so next Christmas is a dozen taps on the month away and not hundreds of days.
+*@
+<div class="ld-field">
+    <HubChoice TValue="bool" Label="Dato" Options="Options" Value="Value is not null" ValueChanged="OnHasDateChanged" />
+
+    @if (Value is { } date)
+    {
+        <div class="ld-field__steppers">
+            <NumberStepper TValue="int" Label="Måned" Value="MonthIndex(date)" ValueChanged="OnMonthChanged"
+                           Min="minMonth" Max="maxMonth" Format="MonthText" DecreaseLabel="Måneden før" IncreaseLabel="Måneden efter" />
+            <NumberStepper TValue="int" Label="Dag" Value="date.Day" ValueChanged="OnDayChanged"
+                           Min="1" Max="DateTime.DaysInMonth(date.Year, date.Month)" Format="DayText"
+                           Help="@ListLook.DateText(date, Today)" DecreaseLabel="Dagen før" IncreaseLabel="Dagen efter" />
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>Months back and ahead of today's month that can be picked.</summary>
+    private const int MonthsBack = 12;
+    private const int MonthsAhead = 36;
+
+    private static readonly IReadOnlyList<ChoiceOption<bool>> Options = [new(false, "Ingen dato"), new(true, "Vælg dato")];
+
+    private int minMonth;
+    private int maxMonth;
+    private DateOnly? lastDate;
+
+    [Parameter]
+    public DateOnly? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<DateOnly?> ValueChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        // A date from long ago (an old list) can still be kept and changed.
+        var today = MonthIndex(Today);
+        minMonth = Math.Min(today - MonthsBack, Value is { } v ? MonthIndex(v) : today);
+        maxMonth = Math.Max(today + MonthsAhead, Value is { } w ? MonthIndex(w) : today);
+        lastDate = Value ?? lastDate;
+    }
+
+    private static int MonthIndex(DateOnly date) => date.Year * 12 + date.Month - 1;
+
+    private static string MonthText(int index) => DanishFormatHelper.MonthYear(new DateOnly(index / 12, index % 12 + 1, 1));
+
+    private string DayText(int day) => Value is { } date
+        ? DanishFormatHelper.Capitalize(new DateOnly(date.Year, date.Month, day).ToString("dddd d.", DanishFormatHelper.Culture))
+        : day.ToString(DanishFormatHelper.Culture);
+
+    // "Vælg dato" starts at the date chosen before on this form, otherwise today.
+    private Task OnHasDateChanged(bool hasDate) => ValueChanged.InvokeAsync(hasDate ? lastDate ?? Today : null);
+
+    // The day stays where it was, as far as the new month goes (31 January → 28 February).
+    private Task OnMonthChanged(int index)
+    {
+        var year = index / 12;
+        var month = index % 12 + 1;
+        var day = Math.Min(Value?.Day ?? 1, DateTime.DaysInMonth(year, month));
+        return ValueChanged.InvokeAsync(new DateOnly(year, month, day));
+    }
+
+    private Task OnDayChanged(int day) =>
+        Value is { } date ? ValueChanged.InvokeAsync(new DateOnly(date.Year, date.Month, day)) : Task.CompletedTask;
+}

@@ -1,0 +1,63 @@
+@*
+    One item on a list. The ring on the left ticks it off (or moves it on, for other kinds than a checklist);
+    the rest of the row opens the item to change it. Done items are crossed out – the tick says it too, not only the colour.
+*@
+<li class="fl-item @(Done ? "fl-item--done" : null)" data-item-id="@Item.Id">
+    <HubPressable Class="fl-item__check" OnClick="() => OnToggle.InvokeAsync()" AriaLabel="@ToggleLabel"
+                  aria-pressed="@(Done ? "true" : "false")">
+        <Icon Name="@(Done ? IconName.CheckCircle : IconName.Circle)" />
+    </HubPressable>
+    <HubPressable Class="fl-item__main" OnClick="() => OnOpen.InvokeAsync()" AriaLabel="@($"Redigér {Item.Text}")">
+        <span class="fl-item__text">
+            <span class="fl-item__title">
+                @Item.Text
+                @if (Kind != ListSectionKind.Checklist)
+                {
+                    <HubBadge Tone="HubTone.Neutral">@Item.Status.Label</HubBadge>
+                }
+            </span>
+            @if (Note.Length > 0)
+            {
+                <span class="fl-item__note">@Note</span>
+            }
+        </span>
+        @if (Member is { } member)
+        {
+            <HubAvatar Member="member" Size="AvatarSize.Small" />
+        }
+        else if (Item.Person.Length > 0)
+        {
+            <span class="fl-item__person">@Item.Person</span>
+        }
+        @if (Item.Amount is { } amount)
+        {
+            <span class="fl-item__amount">@DanishFormatHelper.Kroner(amount)</span>
+        }
+    </HubPressable>
+</li>
+
+@code {
+    [Parameter, EditorRequired]
+    public ListItemDto Item { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public ListSectionKind Kind { get; set; }
+
+    /// <summary>The household member the item is for, when it is for one.</summary>
+    [Parameter]
+    public FamilyMemberDto? Member { get; set; }
+
+    [Parameter]
+    public EventCallback OnToggle { get; set; }
+
+    [Parameter]
+    public EventCallback OnOpen { get; set; }
+
+    private bool Done => ListLook.IsDone(Kind, Item.Status);
+
+    private string Note => ListLook.NotePreview(Item.Note);
+
+    private string ToggleLabel => Kind == ListSectionKind.Checklist
+        ? Done ? $"{Item.Text}: klaret. Tryk for at gøre det åbent igen" : $"{Item.Text}: tryk for at sætte flueben"
+        : $"{Item.Text}: {Item.Status.Label.ToLower(DanishFormatHelper.Culture)}. Tryk for {ListLook.NextStatus(Kind, Item.Status).Label.ToLower(DanishFormatHelper.Culture)}";
+}

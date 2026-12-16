@@ -1,0 +1,392 @@
+@*
+    One list: its sections side by side (under each other on narrower screens), the items with a tick, "Tilføj punkt" in
+    every section and the sums. Changes on another screen show here at once. A list with one section has no heading
+    over it, so a plain list looks plain.
+*@
+@attribute [Microsoft.AspNetCore.Components.Route(ListsRoutes.ListPath)]
+@implements IDisposable
+@inject IFamilyListManager Lists
+@inject IHouseholdManager Household
+@inject IHubClock Clock
+@inject NavigationManager Navigation
+@inject IToastService Toasts
+@inject ILogger<FamilyListPage> Logger
+
+<HubPage Title="@Title" Subtitle="@Subtitle" BackHref="@ListsRoutes.Path" BackLabel="Lister" Width="PageWidth.Full">
+    <Actions>
+        @if (list is not null)
+        {
+            <HubButton Icon="IconName.Plus" OnClick="OpenNewSection" Disabled="!FamilyListRules.CanAddSection(list)"
+                       Title="@(FamilyListRules.CanAddSection(list) ? null : $"En liste kan højst have {FamilyListRules.MaxSections} afsnit")">Tilføj afsnit</HubButton>
+            <HubButton Icon="IconName.Edit" OnClick="() => settingsOpen = true">Redigér liste</HubButton>
+        }
+    </Actions>
+    <ChildContent>
+        @if (loadFailed)
+        {
+            <InfoBox Tone="HubTone.Danger" Title="Listen kunne ikke vises">Prøv igen om lidt.</InfoBox>
+        }
+
+        @if (loading)
+        {
+        }
+        else if (state == FamilyListOpenState.NotFound && !loadFailed)
+        {
+            <EmptyState Icon="IconName.Clipboard" Title="Listen findes ikke">
+                Den er måske slettet på en anden skærm.
+            </EmptyState>
+        }
+        else if (state == FamilyListOpenState.Locked)
+        {
+            <EmptyState Icon="IconName.Lock" Title="Listen er låst">
+                Den er låst med en pinkode.
+            </EmptyState>
+        }
+        else if (list is not null)
+        {
+            @if (list.ArchivedAt is not null)
+            {
+                <InfoBox Tone="HubTone.Neutral" Title="Listen er arkiveret" Icon="IconName.Archive">
+                    <ChildContent>Den står under <strong>Arkiv</strong> på oversigten. Den kan stadig rettes.</ChildContent>
+                    <Actions>
+                        <HubButton Icon="IconName.Archive" OnClick="() => SetArchivedAsync(false)" ErrorMessage="Listen blev ikke hentet tilbage">Hent tilbage</HubButton>
+                    </Actions>
+                </InfoBox>
+            }
+
+            <div class="fl-sections @(list.Sections.Count == 1 ? "fl-sections--single" : null)">
+                @foreach (var section in list.Sections)
+                {
+                    <ListSectionColumn @key="section.Id" Section="section" ShowHeading="list.Sections.Count > 1" Members="members"
+                                       AddItem="text => AddItemAsync(section.Id, text)" OnToggle="ToggleAsync"
+                                       OnOpen="item => OpenItem(section.Id, item)" OnEdit="() => OpenSection(section.Id)" />
+                }
+            </div>
+
+            @if (list.Sections.Count > 1 && list.Sections.Count(s => ListLook.Sum(s.Items) is not null) > 1 && ListLook.Sum(list) is { } total)
+            {
+                <p class="fl-total">Hele listen i alt <strong>@DanishFormatHelper.Kroner(total)</strong></p>
+            }
+        }
+    </ChildContent>
+</HubPage>
+
+@if (list is not null)
+{
+    <ListItemDialog Item="EditedItem" SectionId="editedItemSectionId" Sections="list.Sections" Members="members"
+                    OnSave="SaveItemAsync" OnRemove="RemoveItemAsync" OnClose="() => editedItemId = null" />
+
+    <SectionDialog Open="sectionOpen" Section="EditedSection" Index="EditedSectionIndex" Count="list.Sections.Count"
+                   OnSave="SaveSectionAsync" OnMove="MoveSectionAsync" OnRemove="RemoveSectionAsync" OnClose="CloseSection" />
+
+    <ListSettingsDialog Open="settingsOpen" Name="@list.Name" Date="list.Date" IsArchived="list.ArchivedAt is not null" Today="today"
+                        OnSave="SaveListAsync" OnCopy="CopyAsync" OnArchive="SetArchivedAsync" OnDelete="DeleteAsync"
+                        OnClose="() => settingsOpen = false" />
+}
+
+@code {
+    private FamilyListOpenState state;
+    private FamilyListSummary? summary;
+    private FamilyListDto? list;
+    private ListAccess? access;
+    private IReadOnlyList<FamilyMemberDto> members = [];
+    private DateOnly today;
+    private bool loading = true;
+    private bool loadFailed;
+    private int loadVersion;
+    private Guid shownId;
+
+    private Guid? editedItemId;
+    private Guid editedItemSectionId;
+    private bool sectionOpen;
+    private Guid? editedSectionId;
+    private bool settingsOpen;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private string Title => list?.Name ?? summary?.Name ?? "Liste";
+
+    private string? Subtitle
+    {
+        get
+        {
+            var date = ListLook.DateText(list?.Date ?? summary?.Date, today);
+            var tally = list is null ? null : ListLook.TallyText(FamilyListRules.Tally(list));
+            var parts = new[] { date, tally }.Where(p => !string.IsNullOrEmpty(p)).ToList();
+            return parts.Count == 0 ? null : string.Join(" · ", parts);
+        }
+    }
+
+    private ListItemDto? EditedItem =>
+        editedItemId is { } id && list?.FindItem(id) is { } found ? found.Item : null;
+
+    private ListSectionDto? EditedSection => editedSectionId is { } id ? list?.FindSection(id) : null;
+
+    private int EditedSectionIndex =>
+        list is not null && EditedSection is { } section ? list.Sections.ToList().FindIndex(s => s.Id == section.Id) : 0;
+
+    protected override void OnInitialized()
+    {
+        Lists.Changed += OnListChanged;
+        Household.Changed += OnHouseholdChanged;
+        members = Household.Current.Members;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        today = Clock.Today;
+        if (Id != shownId)
+        {
+            // Another list: nothing from the one before is kept.
+            shownId = Id;
+            list = null;
+            summary = null;
+            access = null;
+            loading = true;
+            editedItemId = null;
+            sectionOpen = false;
+            editedSectionId = null;
+            settingsOpen = false;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var version = ++loadVersion;
+        try
+        {
+            var result = await Lists.OpenAsync(Id, access);
+            if (version == loadVersion)
+            {
+                Apply(result);
+                loadFailed = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Could not read the list {ListId}", Id);
+            loadFailed = version == loadVersion;
+        }
+        finally
+        {
+            if (version == loadVersion)
+            {
+                loading = false;
+            }
+        }
+    }
+
+    private void Apply(FamilyListOpenResult result)
+    {
+        state = result.State;
+        summary = result.Summary;
+        list = result.List;
+        if (list is null)
+        {
+            editedItemId = null;
+            sectionOpen = false;
+            settingsOpen = false;
+        }
+    }
+
+    // What the manager saved shows at once; the Changed event that follows reads it again.
+    private void Apply(FamilyListDto? saved)
+    {
+        if (saved is not null && saved.Id == Id)
+        {
+            list = saved;
+            state = FamilyListOpenState.Open;
+        }
+    }
+
+    private void OnListChanged(Guid id)
+    {
+        if (id != Id)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(async () =>
+        {
+            await LoadAsync();
+            StateHasChanged();
+        });
+    }
+
+    private void OnHouseholdChanged(HouseholdDto household) => _ = InvokeAsync(() =>
+    {
+        members = household.Members;
+        StateHasChanged();
+    });
+
+    // Items
+
+    private async Task<bool> AddItemAsync(Guid sectionId, string text)
+    {
+        if (list is not null && !FamilyListRules.CanAddItem(list))
+        {
+            Toasts.Warning("Listen er fuld", $"En liste kan højst have {FamilyListRules.MaxItems} punkter.");
+            return false;
+        }
+
+        FamilyListDto? saved = null;
+        var ok = await Toasts.TryAsync(async () => saved = await Lists.AddItemAsync(Id, access, sectionId, new ListItemDraft(text)),
+            "Punktet blev ikke tilføjet", Logger);
+        Apply(saved);
+        return ok && saved is not null;
+    }
+
+    private async Task ToggleAsync(ListItemDto item)
+    {
+        if (list?.FindItem(item.Id) is not { } found)
+        {
+            return;
+        }
+
+        FamilyListDto? saved = null;
+        await Toasts.TryAsync(async () => saved = await Lists.SetItemStatusAsync(Id, access, item.Id, ListLook.NextStatus(found.Section.Kind, item.Status)),
+            "Punktet blev ikke ændret", Logger);
+        Apply(saved);
+    }
+
+    private void OpenItem(Guid sectionId, ListItemDto item)
+    {
+        editedItemSectionId = sectionId;
+        editedItemId = item.Id;
+    }
+
+    private async Task SaveItemAsync(ListItemDraft draft)
+    {
+        if (editedItemId is not { } id)
+        {
+            return;
+        }
+
+        Apply(await Lists.UpdateItemAsync(Id, access, id, draft));
+        editedItemId = null;
+    }
+
+    // Removed at once, with "Fortryd" (the feedback standard).
+    private async Task RemoveItemAsync()
+    {
+        if (editedItemId is not { } id)
+        {
+            return;
+        }
+
+        var removed = await Lists.RemoveItemAsync(Id, access, id);
+        editedItemId = null;
+        if (removed is not null)
+        {
+            await LoadAsync();
+            Toasts.Undoable($"{removed.Item.Text} er fjernet", async () => Apply(await Lists.RestoreItemAsync(removed, access)));
+        }
+    }
+
+    // Sections
+
+    private void OpenNewSection()
+    {
+        editedSectionId = null;
+        sectionOpen = true;
+    }
+
+    private void OpenSection(Guid sectionId)
+    {
+        editedSectionId = sectionId;
+        sectionOpen = true;
+    }
+
+    private void CloseSection()
+    {
+        sectionOpen = false;
+        editedSectionId = null;
+    }
+
+    private async Task SaveSectionAsync(string name)
+    {
+        Apply(editedSectionId is { } id
+            ? await Lists.RenameSectionAsync(Id, access, id, name)
+            : await Lists.AddSectionAsync(Id, access, name, ListSectionKind.Checklist));
+        CloseSection();
+    }
+
+    private async Task MoveSectionAsync(int offset)
+    {
+        if (editedSectionId is { } id)
+        {
+            Apply(await Lists.MoveSectionAsync(Id, access, id, offset));
+        }
+    }
+
+    private async Task RemoveSectionAsync()
+    {
+        if (editedSectionId is not { } id)
+        {
+            return;
+        }
+
+        var removed = await Lists.RemoveSectionAsync(Id, access, id);
+        CloseSection();
+        if (removed is not null)
+        {
+            await LoadAsync();
+            Toasts.Undoable($"Afsnittet {removed.Section.Name} er fjernet", async () => Apply(await Lists.RestoreSectionAsync(removed, access)));
+        }
+    }
+
+    // The whole list
+
+    private async Task SaveListAsync((string Name, DateOnly? Date) values)
+    {
+        Apply(await Lists.UpdateAsync(Id, access, values.Name, values.Date));
+        settingsOpen = false;
+    }
+
+    // The copy opens at once – its name ends with "(kopi)", so it is clear which list is shown.
+    private async Task CopyAsync()
+    {
+        var copy = await Lists.CopyAsync(Id, access);
+        settingsOpen = false;
+        if (copy is not null)
+        {
+            Navigation.NavigateTo(ListsRoutes.For(copy.List.Id));
+        }
+    }
+
+    // Into the archive: back to the overview, with "Fortryd". Back from the archive: the box on the list goes away.
+    private async Task SetArchivedAsync(bool archived)
+    {
+        var saved = await Lists.SetArchivedAsync(Id, access, archived);
+        settingsOpen = false;
+        Apply(saved);
+        if (saved is not null && archived)
+        {
+            var id = Id;
+            var keep = access;
+            Navigation.NavigateTo(ListsRoutes.Path);
+            Toasts.Undoable($"{saved.Name} er arkiveret", async () => await Lists.SetArchivedAsync(id, keep, false));
+        }
+    }
+
+    // Deleted at once with everything on it, with "Fortryd" (the feedback standard).
+    private async Task DeleteAsync()
+    {
+        var deleted = await Lists.DeleteAsync(Id, access);
+        settingsOpen = false;
+        if (deleted is not null)
+        {
+            Navigation.NavigateTo(ListsRoutes.Path);
+            Toasts.Undoable($"{deleted.List.Name} er slettet", async () => await Lists.RestoreAsync(deleted));
+        }
+    }
+
+    public void Dispose()
+    {
+        Lists.Changed -= OnListChanged;
+        Household.Changed -= OnHouseholdChanged;
+    }
+}

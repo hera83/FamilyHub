@@ -1,0 +1,12 @@
+.ls-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--hub-space-2);
+    padding-top: var(--hub-space-4);
+    border-top: 1px solid var(--hub-border);
+}
+
+/* "Slet listen" stands alone on the left of the footer; Annuller and Gem stay on the right. */
+.ls-delete {
+    margin-inline-end: auto;
+}

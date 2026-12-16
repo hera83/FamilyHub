@@ -1,0 +1,73 @@
+.fl-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-3);
+    min-width: 0;
+    padding: var(--hub-space-4);
+    border: 1px solid var(--hub-border);
+    border-radius: var(--hub-radius-lg);
+    background: var(--hub-surface);
+}
+
+.fl-section__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--hub-space-2);
+}
+
+.fl-section__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--hub-space-1) var(--hub-space-3);
+    min-width: 0;
+}
+
+.fl-section__title {
+    margin: 0;
+    font-size: var(--hub-text-lg);
+    font-weight: var(--hub-weight-bold);
+    overflow-wrap: anywhere;
+}
+
+.fl-section__tally {
+    color: var(--hub-text-muted);
+    font-size: var(--hub-text-sm);
+}
+
+.fl-section__empty {
+    margin: 0;
+    color: var(--hub-text-muted);
+}
+
+.fl-section__items {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* "Tilføj punkt" and + side by side at the bottom of the section. */
+.fl-section__add {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--hub-space-2);
+}
+
+.fl-section__add ::deep .fl-section__field {
+    flex: 1;
+    min-width: 0;
+}
+
+.fl-section__sum {
+    margin: 0;
+    padding-top: var(--hub-space-2);
+    border-top: 1px solid var(--hub-border);
+    color: var(--hub-text-muted);
+    text-align: right;
+}
+
+.fl-section__sum strong {
+    color: var(--hub-text);
+    font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,90 @@
+.fl-item {
+    display: flex;
+    align-items: stretch;
+}
+
+.fl-item + .fl-item {
+    border-top: 1px solid var(--hub-border);
+}
+
+/* The tick is its own target, as big as a finger. */
+.fl-item ::deep .fl-item__check {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: auto; /* .hub-pressable is full width by default */
+    min-width: var(--hub-touch-min);
+    min-height: var(--hub-touch-min);
+    color: var(--hub-text-subtle);
+}
+
+.fl-item ::deep .fl-item__check .hub-icon {
+    width: 1.75rem;
+    height: 1.75rem;
+}
+
+.fl-item--done ::deep .fl-item__check {
+    color: var(--hub-success);
+}
+
+/* The rest of the row opens the item. */
+.fl-item ::deep .fl-item__main {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--hub-space-3);
+    min-width: 0;
+    min-height: var(--hub-touch-min);
+    padding: var(--hub-space-2) var(--hub-space-3) var(--hub-space-2) var(--hub-space-1);
+}
+
+.fl-item__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.fl-item__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--hub-space-2);
+    font-weight: var(--hub-weight-medium);
+    overflow-wrap: anywhere;
+}
+
+.fl-item__note {
+    overflow: hidden;
+    color: var(--hub-text-muted);
+    font-size: var(--hub-text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fl-item__person {
+    flex: none;
+    max-width: 10rem;
+    overflow: hidden;
+    color: var(--hub-text-muted);
+    font-size: var(--hub-text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fl-item__amount {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* Done: still readable, clearly done. */
+.fl-item--done .fl-item__title {
+    color: var(--hub-text-muted);
+    text-decoration: line-through;
+}
+
+.fl-item--done .fl-item__amount,
+.fl-item--done .fl-item__person {
+    color: var(--hub-text-subtle);
+}

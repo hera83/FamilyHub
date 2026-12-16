@@ -67,6 +67,14 @@ public enum IconName
     Eye,
     EyeOff,
 
+    // Lists
+    Clipboard,
+    Archive,
+    Copy,
+    Lock,
+    Unlock,
+    Gift,
+
     // Keyboard
     Keyboard,
     KeyboardOff,

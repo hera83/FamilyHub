@@ -1,0 +1,111 @@
+@*
+    A section of a list: "Tilføj afsnit" (a name, e.g. "Menu"), or an existing section to rename, move left or right
+    (moved at once – the list behind shows it) or remove with "Fortryd". The last section cannot be removed.
+*@
+<HubDialog Open="Open" OpenChanged="OnOpenChanged" Title="@(Section is null ? "Tilføj afsnit" : "Redigér afsnit")" CloseOnBackdrop="false">
+    <ChildContent>
+        <HubTextField Label="Navn" Kind="InputKind.Text" Placeholder="@(Section is null ? "Fx Menu" : null)" AutoFocus="@(Section is null)"
+                      MaxLength="web.Data.Models.ListSection.MaxNameLength"
+                      Error="@nameError" @bind-Value="name" OnEnter="SaveAsync" />
+
+        @if (Section is not null && Count > 1)
+        {
+            <div class="sd-move" role="group" aria-label="Flyt afsnittet">
+                <HubButton Icon="IconName.ChevronLeft" Disabled="Index == 0" OnClick="() => OnMove.InvokeAsync(-1)"
+                           ErrorMessage="Afsnittet blev ikke flyttet">Flyt til venstre</HubButton>
+                <HubButton TrailingIcon="IconName.ChevronRight" Disabled="Index >= Count - 1" OnClick="() => OnMove.InvokeAsync(1)"
+                           ErrorMessage="Afsnittet blev ikke flyttet">Flyt til højre</HubButton>
+            </div>
+        }
+    </ChildContent>
+    <Footer>
+        @if (Section is not null && Count > 1)
+        {
+            <div class="sd-remove">
+                <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Trash" OnClick="() => OnRemove.InvokeAsync()"
+                           ErrorMessage="Afsnittet blev ikke fjernet">Fjern</HubButton>
+            </div>
+        }
+        <HubButton Variant="ButtonVariant.Quiet" OnClick="CloseAsync">Annuller</HubButton>
+        @if (Section is null)
+        {
+            <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Plus" OnClick="SaveAsync" ErrorMessage="Afsnittet blev ikke tilføjet">Tilføj</HubButton>
+        }
+        else
+        {
+            <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Check" OnClick="SaveAsync" ErrorMessage="Afsnittet blev ikke gemt">Gem</HubButton>
+        }
+    </Footer>
+</HubDialog>
+
+@code {
+    private bool wasOpen;
+    private string name = "";
+    private string? nameError;
+
+    [Parameter]
+    public bool Open { get; set; }
+
+    /// <summary>The section to change – null to add a new one.</summary>
+    [Parameter]
+    public ListSectionDto? Section { get; set; }
+
+    /// <summary>Where the section is among the list's sections, and how many there are.</summary>
+    [Parameter]
+    public int Index { get; set; }
+
+    [Parameter]
+    public int Count { get; set; }
+
+    /// <summary>The name typed (empty when adding gives the kind's name).</summary>
+    [Parameter]
+    public EventCallback<string> OnSave { get; set; }
+
+    /// <summary>-1 = one place to the left, 1 = to the right.</summary>
+    [Parameter]
+    public EventCallback<int> OnMove { get; set; }
+
+    [Parameter]
+    public EventCallback OnRemove { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        // A fresh form every time the dialog opens.
+        if (Open && !wasOpen)
+        {
+            name = Section?.Name ?? "";
+            nameError = null;
+        }
+
+        wasOpen = Open;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Section is not null && FamilyListRules.CleanSectionName(name) is null)
+        {
+            nameError = "Skriv et navn på afsnittet";
+            return;
+        }
+
+        nameError = null;
+        await OnSave.InvokeAsync(name);
+    }
+
+    private async Task OnOpenChanged(bool open)
+    {
+        if (!open)
+        {
+            await CloseAsync();
+        }
+    }
+
+    private Task CloseAsync()
+    {
+        wasOpen = false;
+        return OnClose.InvokeAsync();
+    }
+}

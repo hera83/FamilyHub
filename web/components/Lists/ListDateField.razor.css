@@ -1,0 +1,12 @@
+.ld-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-4);
+}
+
+/* Month and day side by side; under each other when the dialog is narrow. */
+.ld-field__steppers {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: var(--hub-space-4);
+}
