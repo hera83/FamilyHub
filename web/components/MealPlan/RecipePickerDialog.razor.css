@@ -8,31 +8,108 @@
     display: none;
 }
 
-/* "Ret" (course) and "Find retten i" (book or Mambeno) side by side when there is room. */
-.mp-picker__modes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--hub-space-4) var(--hub-space-8);
+/* The course takes little room: "Ret" on the same line as its buttons, smaller text and narrower buttons. They stay at
+   least --hub-touch-min high, like everything that can be tapped. */
+.mp-picker ::deep .mp-picker__courses {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--hub-space-4);
+}
+
+.mp-picker ::deep .mp-picker__courses .hub-choice--segmented {
+    align-self: auto;
+}
+
+.mp-picker ::deep .mp-picker__courses .hub-choice__option {
+    padding-inline: var(--hub-space-4);
+    font-size: var(--hub-text-sm);
+}
+
+/* The book's categories: one row that scrolls sideways with a finger, instead of chips wrapping over the list.
+   The right edge fades, so it is clear there is more; the padding lets the last chip scroll clear of the fade. */
+.mp-picker ::deep .mp-picker__chips .hub-choice {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding-block: var(--hub-space-1);
+    padding-inline-end: var(--hub-space-10);
+    mask-image: linear-gradient(to right, black calc(100% - var(--hub-space-10)), transparent);
+}
+
+.mp-picker ::deep .mp-picker__chips .hub-choice::-webkit-scrollbar {
+    display: none;
+}
+
+.mp-picker ::deep .mp-picker__chips .hub-choice__option {
+    flex: none;
+    white-space: nowrap;
 }
 
 .mp-picker__results {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-4);
     min-height: 16rem;
 }
 
+/* The dish's picture (or utensils) with a round badge in the corner: a book for the recipe book, sparkles for Mambeno. */
 .mp-picker__thumb {
+    position: relative;
     display: block;
+    flex: none;
     width: 3rem;
     height: 3rem;
-    border-radius: var(--hub-radius-sm);
-    object-fit: cover;
 }
 
-.mp-picker__icon {
-    display: inline-grid;
+.mp-picker__picture {
+    position: absolute;
+    inset: 0;
+    display: grid;
     place-items: center;
-    width: 3rem;
-    height: 3rem;
+    overflow: hidden;
     border-radius: var(--hub-radius-sm);
     background: var(--hub-accent-softer);
     color: var(--hub-accent-strong);
+}
+
+/* The picture covers the utensils; while it loads, or if it can't be shown, the utensils are what is seen. */
+.mp-picker__image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+}
+
+.mp-picker__source {
+    position: absolute;
+    right: calc(-1 * var(--hub-space-2));
+    bottom: calc(-1 * var(--hub-space-1));
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: var(--hub-radius-pill);
+    background: var(--hub-surface);
+    box-shadow: 0 0 0 2px var(--hub-surface), var(--hub-shadow-sm);
+}
+
+.mp-picker__source ::deep .hub-icon {
+    width: 1rem;
+    height: 1rem;
+}
+
+.mp-picker__source--book {
+    color: var(--hub-accent-strong);
+}
+
+.mp-picker__source--mambeno {
+    color: var(--hub-warning);
+}
+
+.mp-picker__more {
+    display: flex;
+    justify-content: center;
 }

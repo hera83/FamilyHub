@@ -1,14 +1,16 @@
 @*
-    Choose a dish for a day: first which course (starter, main course, dessert – the planned ones are greyed out),
-    then the recipe book as a list, narrowed by category chips and search. Choosing a course starts on its category
-    ("Dessert") when the book has one. What is typed in the search can also be used as the family's own dish
-    ("Rester", "Pizza ude"). Searching the book is local (the copy of the recipe book) – instant, and it works without internet.
-    "Skift ret" (Replacing) keeps the course, so the choice is left out.
+    Choose a dish for a day: first which course (starter, main course, dessert – the planned ones are greyed out), then
+    one list of all recipes: the recipe book's first (the local copy – instant, and it works without internet), then
+    Mambeno's ~4,800 (InspirationSearch, a moment after the last key, 30 at a time). A small badge on each picture says
+    where the recipe comes from. The category chips are the book's: one of them shows only the book's recipes in it,
+    "Alle" and a search show both. Choosing a course starts on its category in the book ("Dessert") when the book has
+    one, and Mambeno on its own category for the course until the family searches. What is typed in the search can also
+    be used as the family's own dish ("Rester", "Pizza ude"). "Skift ret" (Replacing) keeps the course, so the choice
+    is left out.
 
-    "Inspiration" swaps the book for Mambeno's ~4,800 recipes (InspirationResults). The search text is kept, so
-    "lasagne" can be looked up in both. Tapping a Mambeno recipe shows it first (InspirationPreview); "Vælg retten"
-    copies it into the recipe book, so the meal plan only ever points at the book, and the family can edit it there.
-    The book is always where the picker starts.
+    Tapping a Mambeno recipe shows it first (InspirationPreview); "Vælg retten" copies it into the recipe book, so the
+    meal plan only ever points at the book, and the family can edit it there. A Mambeno recipe the book already has in
+    the list is shown once, as the book's row – with Mambeno's picture when the book's copy has none.
 *@
 @inject IRecipeManager Recipes
 @inject IToastService Toasts
@@ -23,127 +25,123 @@
 
     @* Kept alive (only hidden) behind the preview, so "Tilbage" returns to the same search, filters and pages. *@
     <div class="mp-picker" hidden="@(preview is not null)" @ref="pickerElement">
-        @if (!Recipes.IsConfigured && source == PickerSource.Book)
+        @if (!Recipes.IsConfigured)
         {
             <InfoBox Tone="HubTone.Warning" Title="Opskriftsbogen er ikke sat op">
                 Skriv retten i søgefeltet, så kan den bruges alligevel.
             </InfoBox>
         }
 
-        @if (!Replacing || Recipes.HasInspiration)
+        @if (!Replacing)
         {
-            <div class="mp-picker__modes">
-                @if (!Replacing)
-                {
-                    <HubChoice TValue="DinnerCourse" Label="Ret" Options="CourseOptions" Value="Course" ValueChanged="OnCourseChanged" />
-                }
-                @if (Recipes.HasInspiration)
-                {
-                    <HubChoice TValue="PickerSource" Label="Find retten i" Options="SourceOptions" Value="source" ValueChanged="OnSourceChanged" />
-                }
-            </div>
+            <HubChoice TValue="DinnerCourse" Label="Ret" Class="mp-picker__courses" Options="CourseOptions" Value="course" ValueChanged="OnCourseChanged" />
         }
 
-        <HubTextField Label="Søg" Kind="InputKind.Search" Placeholder="@SearchPlaceholder" MaxLength="MealPlanRules.MaxTitleLength"
-                      Value="@search" ValueChanged="OnSearchChanged" OnEnter="OnSearchEnterAsync" Help="@SearchHelp" />
+        <HubTextField Label="Søg" Kind="InputKind.Search" Placeholder="Fx lasagne, laks eller kylling i karry" MaxLength="MealPlanRules.MaxTitleLength"
+                      Value="@search" ValueChanged="OnSearchChanged" OnEnter="UseTypedAsync" Help="Findes retten ikke, kan du skrive den selv." />
 
-        @if (source == PickerSource.Inspiration)
+        @if (categoryOptions.Count > 2)
         {
-            <InspirationResults Search="@search" Course="Course" Servings="Servings" OnSelect="ShowPreview" />
+            <HubChoice TValue="int?" Appearance="ChoiceAppearance.Chips" Class="mp-picker__chips" Options="categoryOptions" Value="categoryId" ValueChanged="OnCategoryChanged" />
         }
-        else
-        {
-            @if (categoryOptions.Count > 2)
+
+        <div class="mp-picker__results">
+            @if (Recipes.IsConfigured && !Recipes.HasData)
             {
-                <HubChoice TValue="int?" Appearance="ChoiceAppearance.Chips" Options="categoryOptions" Value="categoryId" ValueChanged="OnCategoryChanged" />
+                <HubSkeleton Lines="6" />
             }
-
-            <div class="mp-picker__results">
-                @if (Recipes.IsConfigured && !Recipes.HasData)
+            else
+            {
+                var twins = Twins();
+                var fromMambeno = MambenoRows(twins);
+                @if (results.Count > 0 || Typed is not null || fromMambeno.Count > 0)
                 {
-                    <HubSkeleton Lines="6" />
+                    <HubList>
+                        @foreach (var recipe in results)
+                        {
+                            var twin = twins.GetValueOrDefault(recipe.Id);
+                            <HubListItem Title="@recipe.Title" Subtitle="@NullIfEmpty(DinnerLook.Summary(recipe))" OnClick="() => PickBookAsync(recipe, twin)">
+                                <Leading>@Thumb(recipe.ImageUrl ?? twin?.ImageUrl, fromMambeno: false)</Leading>
+                                <Trailing>
+                                    @if (recipe.Id == CurrentRecipeId)
+                                    {
+                                        <HubBadge Tone="HubTone.Success">Valgt</HubBadge>
+                                    }
+                                </Trailing>
+                            </HubListItem>
+                        }
+
+                        @if (Typed is { } typed)
+                        {
+                            <HubListItem Title="@($"Brug »{typed}«")" Subtitle="Egen ret – kommer ikke i opskriftsbogen" Icon="IconName.Edit" OnClick="UseTypedAsync" />
+                        }
+
+                        @foreach (var recipe in fromMambeno)
+                        {
+                            <HubListItem Title="@recipe.Title" Subtitle="@NullIfEmpty(Inspiration.Summary(recipe))" OnClick="() => ShowPreview(recipe)">
+                                <Leading>@Thumb(recipe.ImageUrl, fromMambeno: true)</Leading>
+                                <Trailing>
+                                    @if (Recipes.FindInBook(recipe) is not null)
+                                    {
+                                        <HubBadge Tone="HubTone.Success">I opskriftsbogen</HubBadge>
+                                    }
+                                </Trailing>
+                            </HubListItem>
+                        }
+                    </HubList>
                 }
-                else
+                else if (!ShowsInspiration || (!mambeno.Loading && mambeno.Error is null))
                 {
-                    @if (results.Count > 0 || Typed is not null)
-                    {
-                        <HubList>
-                            @foreach (var recipe in results)
-                            {
-                                <HubListItem Title="@recipe.Title" Subtitle="@NullIfEmpty(DinnerLook.Summary(recipe))" OnClick="() => OnPickRecipe.InvokeAsync(recipe)">
-                                    <Leading>
-                                        @if (recipe.ImageUrl is { } image)
-                                        {
-                                            <img class="mp-picker__thumb" src="@image" alt="" loading="lazy" onerror="this.remove()" />
-                                        }
-                                        else
-                                        {
-                                            <span class="mp-picker__icon"><Icon Name="DinnerLook.Icon(recipe)" /></span>
-                                        }
-                                    </Leading>
-                                    <Trailing>
-                                        @if (recipe.Id == CurrentRecipeId)
-                                        {
-                                            <HubBadge Tone="HubTone.Success">Valgt</HubBadge>
-                                        }
-                                    </Trailing>
-                                </HubListItem>
-                            }
+                    <EmptyState Icon="IconName.Search" Title="Ingen retter her" Compact="true" Actions="@(categoryId is null ? null : ShowAllAction)">
+                        Vælg en anden kategori, eller skriv retten selv.
+                    </EmptyState>
+                }
 
-                            @if (Typed is { } typed)
-                            {
-                                <HubListItem Title="@($"Brug »{typed}«")" Subtitle="Egen ret – kommer ikke i opskriftsbogen" Icon="IconName.Edit" OnClick="UseTypedAsync" />
-                                @if (Recipes.HasInspiration)
-                                {
-                                    <HubListItem Title="@($"Find »{typed}« i Mambeno")" Subtitle="Inspiration – flere tusinde opskrifter" Icon="IconName.Sparkles"
-                                                 OnClick="() => OnSourceChanged(PickerSource.Inspiration)" />
-                                }
-                            }
-                        </HubList>
-                    }
-                    else
+                @if (ShowsInspiration)
+                {
+                    @if (mambeno.Error is { } error)
                     {
-                        <EmptyState Icon="IconName.Search" Title="Ingen retter her" Compact="true">
-                            <ChildContent>Vælg en anden kategori, eller skriv retten selv.</ChildContent>
+                        <InfoBox Tone="HubTone.Warning" Title="@error.Message" Icon="@(error.Problem == MambenoProblem.Offline ? IconName.WifiOff : null)">
+                            <ChildContent>Opskriftsbogen virker stadig.</ChildContent>
                             <Actions>
-                                <HubButton OnClick="() => OnCategoryChanged(null)">Vis alle</HubButton>
-                                @if (Recipes.HasInspiration)
-                                {
-                                    <HubButton Icon="IconName.Sparkles" OnClick="() => OnSourceChanged(PickerSource.Inspiration)">Find inspiration</HubButton>
-                                }
+                                <HubButton Icon="IconName.Refresh" OnClick="mambeno.RetryAsync">Prøv igen</HubButton>
                             </Actions>
-                        </EmptyState>
+                        </InfoBox>
+                    }
+                    else if (mambeno.Loading)
+                    {
+                        <HubSkeleton Lines="3" />
+                    }
+                    else if (mambeno.HasMore)
+                    {
+                        <div class="mp-picker__more">
+                            <HubButton Icon="IconName.ChevronsDown" OnClick="mambeno.MoreAsync" ErrorMessage="Flere retter kunne ikke hentes">
+                                Vis flere fra Mambeno (@Number(mambeno.Remaining) tilbage)
+                            </HubButton>
+                        </div>
                     }
                 }
-            </div>
-        }
+            }
+        </div>
     </div>
 </HubDialog>
 
 @code {
-    private enum PickerSource
-    {
-        Book,
-        Inspiration,
-    }
-
-    private static readonly IReadOnlyList<ChoiceOption<PickerSource>> SourceOptions =
-    [
-        new(PickerSource.Book, "Opskriftsbogen", IconName.BookOpen),
-        new(PickerSource.Inspiration, "Inspiration", IconName.Sparkles),
-    ];
-
     private string search = "";
     private int? categoryId;
+    private bool categoryChosen;
+    private DinnerCourse course;
+    private DinnerCourse shownCourse;
     private DateOnly? shownDay;
     private IReadOnlyList<RecipeDto> results = [];
     private IReadOnlyList<ChoiceOption<int?>> categoryOptions = [];
-    private PickerSource source;
     private MambenoRecipe? preview;
+    private InspirationSearch mambeno = null!;
 
     private ElementReference pickerElement;
     private IJSObjectReference? module;
     private bool scrollPending;
+    private bool revealPending;
     private double listScroll;
 
     /// <summary>The day to choose a dinner for. Null = closed.</summary>
@@ -165,7 +163,7 @@
     [Parameter]
     public bool Replacing { get; set; }
 
-    /// <summary>How many people the family cooks for: the inspiration's amounts are for them. 0 = each recipe's own number.</summary>
+    /// <summary>How many people the family cooks for: Mambeno's amounts are for them. 0 = each recipe's own number.</summary>
     [Parameter]
     public int Servings { get; set; }
 
@@ -185,34 +183,58 @@
     public EventCallback OnClose { get; set; }
 
     private string DialogTitle => Day is { } day
-        ? $"{(Replacing ? Course.Label() : "Aftensmad")} {DanishFormatHelper.LongDate(day).ToLower(DanishFormatHelper.Culture)}"
+        ? $"{(Replacing ? course.Label() : "Aftensmad")} {DanishFormatHelper.LongDate(day).ToLower(DanishFormatHelper.Culture)}"
         : "";
 
     private IReadOnlyList<ChoiceOption<DinnerCourse>> CourseOptions =>
         [.. DinnerCourses.MenuOrder.Select(c => new ChoiceOption<DinnerCourse>(c, c.Label(), Disabled: TakenCourses.Contains(c)))];
 
-    private string SearchPlaceholder => source == PickerSource.Inspiration ? "Fx laks, gryderet eller kylling i karry" : "Fx lasagne eller kylling";
-
-    private string? SearchHelp => source == PickerSource.Inspiration ? null : "Findes retten ikke i opskriftsbogen, kan du skrive den selv.";
-
     /// <summary>The search text, cleaned – offered as the family's own dish.</summary>
     private string? Typed => MealPlanRules.CleanTitle(search);
+
+    /// <summary>Mambeno is part of the list: it is set up, and none of the book's categories is chosen.</summary>
+    private bool ShowsInspiration => Recipes.HasInspiration && categoryId is null;
+
+    private RenderFragment ShowAllAction => @<HubButton OnClick="() => OnCategoryChanged(null)">Vis alle</HubButton>;
 
     private RenderFragment PreviewFooter => @<text>
         <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.ArrowLeft" OnClick="BackToList">Tilbage</HubButton>
         <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Check" OnClick="ChooseInspirationAsync" ErrorMessage="Retten blev ikke gemt i opskriftsbogen">Vælg retten</HubButton>
     </text>;
 
-    protected override void OnParametersSet()
+    /// <summary>The dish's picture with a badge for where it comes from. Without a picture (or until it loads): utensils.</summary>
+    private RenderFragment Thumb(string? image, bool fromMambeno) => @<span class="mp-picker__thumb">
+        <span class="mp-picker__picture">
+            <Icon Name="IconName.Utensils" />
+            @if (image is not null)
+            {
+                <img class="mp-picker__image" src="@image" alt="" loading="lazy" onerror="this.remove()" />
+            }
+        </span>
+        <span class="mp-picker__source @(fromMambeno ? "mp-picker__source--mambeno" : "mp-picker__source--book")">
+            <Icon Name="@(fromMambeno ? IconName.Sparkles : IconName.BookOpen)" Label="@(fromMambeno ? "Fra Mambeno" : "Fra opskriftsbogen")" />
+        </span>
+    </span>;
+
+    protected override void OnInitialized() => mambeno = new InspirationSearch(Recipes);
+
+    protected override async Task OnParametersSetAsync()
     {
         if (Day != shownDay)
         {
-            // A new day starts fresh: the recipe book, no search, and the course's category ("Dessert") or the whole book.
+            // A new day starts fresh: no search, the course's category in the book ("Dessert") or all of it, and Mambeno anew.
             shownDay = Day;
+            shownCourse = course = Course;
             search = "";
-            source = PickerSource.Book;
             preview = null;
-            categoryId = Replacing ? null : MealPlanRules.CategoryFor(Course, Recipes.Categories);
+            categoryChosen = false;
+            categoryId = CourseCategory();
+            revealPending = true;
+            mambeno.Clear();
+        }
+        else if (Course != shownCourse)
+        {
+            shownCourse = course = Course;
         }
 
         categoryOptions =
@@ -226,38 +248,104 @@
         }
 
         Filter();
+        await UpdateInspirationAsync(delay: false);
     }
 
-    private void OnSearchChanged(string? value)
+    private async Task OnSearchChanged(string? value)
     {
         search = value ?? "";
+
+        // The course's own category is only a starting point: typing searches everything, clearing goes back.
+        // A category the family picked themselves stays.
+        if (!categoryChosen)
+        {
+            categoryId = CourseCategory();
+        }
+
         Filter();
+        await UpdateInspirationAsync(delay: true);
     }
 
     private async Task OnCourseChanged(DinnerCourse value)
     {
-        await CourseChanged.InvokeAsync(value);
-        categoryId = MealPlanRules.CategoryFor(value, Recipes.Categories);
+        course = value;
+        categoryChosen = false;
+        categoryId = CourseCategory();
+        revealPending = true;
         Filter();
+        await CourseChanged.InvokeAsync(value);
+        await UpdateInspirationAsync(delay: false);
     }
 
-    private void OnCategoryChanged(int? value)
+    private async Task OnCategoryChanged(int? value)
     {
         categoryId = value;
+        categoryChosen = true;
         Filter();
+        await UpdateInspirationAsync(delay: false);
     }
 
-    private void OnSourceChanged(PickerSource value)
-    {
-        source = value;
-        preview = null;
-    }
+    /// <summary>The book's category for the course ("Dessert") – none while searching or replacing a dish.</summary>
+    private int? CourseCategory() =>
+        Replacing || !string.IsNullOrWhiteSpace(search) ? null : MealPlanRules.CategoryFor(course, Recipes.Categories);
 
     private void Filter() =>
         results = Recipes.Search(new RecipeQuery { Search = search, CategoryId = categoryId });
 
-    // Enter uses the typed dish in the book; in Mambeno the search already runs while typing.
-    private Task OnSearchEnterAsync() => source == PickerSource.Book ? UseTypedAsync() : Task.CompletedTask;
+    private Task UpdateInspirationAsync(bool delay)
+    {
+        if (Day is null || !ShowsInspiration)
+        {
+            mambeno.Clear();
+            return Task.CompletedTask;
+        }
+
+        return mambeno.SearchAsync(search, course, Servings, delay);
+    }
+
+    /// <summary>Mambeno recipes whose copy in the book is already in the list, by the book's id – shown once, as the book's row.</summary>
+    private Dictionary<int, MambenoRecipe> Twins()
+    {
+        var twins = new Dictionary<int, MambenoRecipe>();
+        if (!ShowsInspiration || mambeno.Items.Count == 0)
+        {
+            return twins;
+        }
+
+        var shown = results.Select(r => r.Id).ToHashSet();
+        foreach (var recipe in mambeno.Items)
+        {
+            if (Recipes.FindInBook(recipe) is { } copy && shown.Contains(copy.Id))
+            {
+                twins.TryAdd(copy.Id, recipe);
+            }
+        }
+
+        return twins;
+    }
+
+    private IReadOnlyList<MambenoRecipe> MambenoRows(Dictionary<int, MambenoRecipe> twins)
+    {
+        if (!ShowsInspiration)
+        {
+            return [];
+        }
+
+        var shownOnce = twins.Values.Select(r => r.Id).ToHashSet();
+        return [.. mambeno.Items.Where(r => !shownOnce.Contains(r.Id))];
+    }
+
+    // A book recipe with a twin from Mambeno goes through the copy, so a copy without a photo gets Mambeno's picture.
+    private async Task PickBookAsync(RecipeDto recipe, MambenoRecipe? twin)
+    {
+        if (twin is null)
+        {
+            await OnPickRecipe.InvokeAsync(recipe);
+            return;
+        }
+
+        await Toasts.TryAsync(async () => await OnPickRecipe.InvokeAsync(await Recipes.CopyInspirationAsync(twin, course)), "Retten blev ikke valgt");
+    }
 
     private async Task UseTypedAsync()
     {
@@ -282,12 +370,15 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!scrollPending || Day is null)
+        if (Day is null || (!scrollPending && !revealPending))
         {
             return;
         }
 
+        var scroll = scrollPending;
+        var reveal = revealPending && preview is null;
         scrollPending = false;
+        revealPending = false;
         try
         {
             module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./components/MealPlan/RecipePickerDialog.razor.js");
@@ -296,10 +387,18 @@
                 return;
             }
 
-            var previous = await module.InvokeAsync<double>("scrollDialogTo", pickerElement, preview is null ? listScroll : 0);
-            if (preview is not null)
+            if (reveal)
             {
-                listScroll = previous;
+                await module.InvokeVoidAsync("revealSelected", pickerElement);
+            }
+
+            if (scroll)
+            {
+                var previous = await module.InvokeAsync<double>("scrollDialogTo", pickerElement, preview is null ? listScroll : 0);
+                if (preview is not null)
+                {
+                    listScroll = previous;
+                }
             }
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
@@ -320,7 +419,7 @@
         // copy without a photo still gets Mambeno's picture.
         if (Recipes.FindInBook(recipe) is not null)
         {
-            await OnPickRecipe.InvokeAsync(await Recipes.CopyInspirationAsync(recipe, Course));
+            await OnPickRecipe.InvokeAsync(await Recipes.CopyInspirationAsync(recipe, course));
             return;
         }
 
@@ -331,7 +430,7 @@
             return;
         }
 
-        var copy = await Recipes.CopyInspirationAsync(recipe, Course);
+        var copy = await Recipes.CopyInspirationAsync(recipe, course);
         Toasts.Success($"{copy.Title} er gemt i opskriftsbogen");
         await OnPickRecipe.InvokeAsync(copy);
     }
@@ -346,8 +445,12 @@
 
     private static string? NullIfEmpty(string text) => text.Length == 0 ? null : text;
 
+    /// <summary>4837 → "4.837".</summary>
+    private static string Number(int value) => value.ToString("N0", DanishFormatHelper.Culture);
+
     public async ValueTask DisposeAsync()
     {
+        mambeno.Dispose();
         if (module is not null)
         {
             try
