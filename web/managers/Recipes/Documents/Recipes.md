@@ -24,14 +24,15 @@ Manageren er singleton og logger alle fejl fra de to services (aldrig nøgler). 
 | `CreateCategoryAsync(draft)`, `UpdateCategoryAsync(id, draft)`, `DeleteCategoryAsync(id)` | Kategorier. Opskrifterne følger med ved omdøbning og beholdes uden kategori ved sletning. |
 | `GetInspirationCategoriesAsync()`, `SearchInspirationAsync(query)` | Mambenos kategorier og én side opskrifter. `query.Servings` (1-100) får Mambeno til at regne mængderne om til så mange personer (hele æg, fed og skiver), og opskrifterne kommer tilbage med det antal. Madplanen sender familiens antal. Kaster `MambenoException` (`Dtos/MambenoException.cs`, `Problem` er `NotConfigured`, `Offline`, `Unauthorized`, `Invalid` eller `Failed`), som logges her. Hvert kald må tage `Mambeno:RequestTimeoutSeconds` (standard 20). |
 | `FindInBook(recipe)` | Opskriftsbogens kopi af en Mambeno-opskrift (samme titel), eller `null`. |
-| `CopyInspirationAsync(recipe, course)` | Kopierer en Mambeno-opskrift ind i opskriftsbogen i en kategori, bogen har, eller returnerer kopien, der allerede er der. |
+| `CopyInspirationAsync(recipe, course)` | Kopierer en Mambeno-opskrift ind i opskriftsbogen i en kategori, bogen har, eller returnerer kopien, der allerede er der. Har kopien intet foto, og har Mambeno et billede af retten, så kopieres billedet bagefter i baggrunden (hentes med `DownloadImageAsync` uden nøgle og lægges op med `SetRecipeImageAsync` som `mambeno-<id>.<endelse>`). Kaldet venter ikke på billedet, og der kopieres højst ét billede ad gangen pr. opskrift. |
 
 ## Regler (`Rules/`)
 - `RecipeRules`: extension-egenskaber på opskrifterne (fx `HasImage`, `IsHeading` og sværhedsgradens tekst), `RecipeDraft.From(recipe)` og `ParseDifficulty`.
 - `RecipeBookMapping`: opskriftsbogens Dtos til appens opskrifter og tilbage. Tider fra API'et læses som UTC.
 - `MambenoSetup`: sektionen `Mambeno` (sat op og timeout) og tjekket af adressen, som `Program.cs` også bruger ved start.
 - `MambenoErrors`: klientens fejl som `MambenoException` med en kort dansk besked (401 bliver 502, fordi det er appens egen nøgle).
-- `MambenoMapping`: Mambenos Dtos til inspirationens modeller (`MambenoRecipe`, `MambenoCategory`, `MambenoRecipePage`) og forespørgslen til API'et inden for klientens grænser (side 1 og frem, højst 200 pr. side).
+- `MambenoMapping`: Mambenos Dtos til inspirationens modeller (`MambenoRecipe`, `MambenoCategory`, `MambenoRecipePage`) og forespørgslen til API'et inden for klientens grænser (side 1 og frem, højst 200 pr. side). `MambenoRecipe.ImageUrl` er Mambenos billede af retten eller `null` (se `MambenoImages`). Kategoriernes `imageUrl` bruges ikke, fordi kategorierne er knapper uden billeder.
+- `MambenoImages`: om en adresse er et rigtigt billede (en fuld http(s)-adresse, og ikke Mambenos standardbillede "Billede ikke fundet" på `/api/Images/GetDefault`), og billedets format ud fra de første bytes (jpg, png, webp eller gif, som opskriftsbogen tager imod) med filnavnet `mambeno-<id>.<endelse>`.
 - `Inspiration`: find en kopieret opskrift, vælg kategori ud fra retten (forret, hovedret, dessert) og byg kladden til kopien.
 - `RecipeSearch`: søgning, filtre og sortering på dansk i kopien.
 - `RecipeMath`: skalering til antal personer (`Factor`, `Scale` og `ForServings`, en kopi af opskriften med mængder og intervaller regnet om, som rettens dialog viser og printeren får), mængder som tekst og sammenlægning til indkøbslisten.
@@ -45,3 +46,6 @@ Manageren er singleton og logger alle fejl fra de to services (aldrig nøgler). 
 | Fejl ved skrivning | `RecipeBookException` kastes videre, så dialogen kan vise beskeden og feltfejlene. |
 | Kopien kan ikke gemmes i `app.db` | Logges. Bogen i hukommelsen er stadig opdateret. |
 | En skrivning før første fulde hentning | Ændringen vises, men kopien gemmes først, når hele bogen er hentet, så en halv kopi aldrig gemmes. |
+| Mambenos billede kan ikke hentes eller lægges op | Logges som advarsel med opskriftens id og problemet (aldrig adressen): `Could not copy Mambeno's picture to recipe <id> (<problem>)`. Retten er valgt og kopieret, bare uden billede, og skærmen siger intet. Næste gang retten vælges, prøves igen. |
+| Billedet er ikke jpg, png, webp eller gif | Logges som advarsel og lægges ikke op. |
+| Familien har selv lagt et foto på kopien | Mambenos billede bruges aldrig: familiens foto vinder, også hvis det kommer, mens billedet hentes. |

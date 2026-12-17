@@ -316,10 +316,11 @@
             return;
         }
 
-        // Already copied (same title): use the book's recipe – also if the family has edited it since.
-        if (Recipes.FindInBook(recipe) is { } existing)
+        // Already copied (same title): use the book's recipe – also if the family has edited it since. Through the manager, so a
+        // copy without a photo still gets Mambeno's picture.
+        if (Recipes.FindInBook(recipe) is not null)
         {
-            await OnPickRecipe.InvokeAsync(existing);
+            await OnPickRecipe.InvokeAsync(await Recipes.CopyInspirationAsync(recipe, Course));
             return;
         }
 

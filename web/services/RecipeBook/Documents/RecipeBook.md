@@ -19,7 +19,7 @@ Servicen er tilstandsløs og logger ikke. `RecipeBookConfigurationProvider` læs
 | `DeleteRecipeAsync(int id)` | `DELETE recipes/{id}` | Sletter opskriften med ingredienser, trin og foto. |
 | `SetRecipeImageAsync(int id, Stream image, string fileName)` | `PUT recipes/{id}/image` | Uploader eller erstatter fotoet (multipart). Kun jpg, png, webp og gif og højst 10 MB (`RecipeImages`). |
 | `RemoveRecipeImageAsync(int id)` | `DELETE recipes/{id}/image` | Fjerner fotoet. |
-| `DownloadImageAsync(string imageUrl)` | `GET <imageUrl>` | Henter fotoet til et printet opskriftsark. Adressen er opskriftens `imageUrl` (en fuld http(s)-adresse). Kaldet sendes uden nøgle på HTTP-klienten `RecipeBook.Images` med 10 sekunders timeout og højst 10 MB (`RecipeImages.MaxBytes`). |
+| `DownloadImageAsync(string imageUrl)` | `GET <imageUrl>` | Henter et billede: opskriftens foto til et printet opskriftsark (adressen er opskriftens `imageUrl`) og Mambenos billede af en ret, som `RecipeManager` lægger op på kopien i opskriftsbogen. Adressen skal være en fuld http(s)-adresse. Kaldet sendes uden nøgle på HTTP-klienten `RecipeBook.Images` med 10 sekunders timeout og højst 10 MB (`RecipeImages.MaxBytes`). |
 | `GetCategoriesAsync()` | `GET categories` | Alle kategorier med antal opskrifter. |
 | `GetCategoryAsync(int id)` | `GET categories/{id}` | Én kategori, eller `null`. |
 | `CreateCategoryAsync(CategoryRequestDto request)` | `POST categories` | Opretter en kategori. Et navn, der er i brug, giver 409. |
@@ -50,5 +50,6 @@ Alle fejl kastes som `RecipeBookException` med `StatusCode` (det, appen ville sv
 
 ## Faldgruber
 - Sværhedsgraderne hedder "Let", "Middel" og "Svær" i API'et. `RecipeRules.ParseDifficulty` skelner mellem store og små bogstaver.
-- Et foto vises på skærmen fra API'ets egen adresse (`imageUrl`). Servicen henter det kun til print (`DownloadImageAsync`), og uden nøgle, fordi adressen kan pege på en anden host end API'et.
+- Et foto vises på skærmen fra API'ets egen adresse (`imageUrl`). Servicen henter kun billeder til print og til at kopiere Mambenos billede ind i opskriftsbogen (`DownloadImageAsync`), og altid uden nøgle, fordi adressen kan pege på en anden host end API'et (fx mambeno.dk).
+- API'et tager ikke imod en billedadresse i opskriften (`RecipeRequestDto` har ingen `imageUrl`). Et billede kan kun komme ind som en fil med `SetRecipeImageAsync`.
 - `BaseUrl` skal pege på API-versionen (`/api/v1`). Uden den rammer alle kald forkert og giver 404.

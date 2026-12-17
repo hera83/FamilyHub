@@ -54,7 +54,13 @@
                 {
                     <HubListItem Title="@recipe.Title" Subtitle="@NullIfEmpty(Inspiration.Summary(recipe))" OnClick="() => OnSelect.InvokeAsync(recipe)">
                         <Leading>
-                            <span class="mp-inspiration__icon"><Icon Name="IconName.Sparkles" /></span>
+                            <span class="mp-inspiration__icon">
+                                <Icon Name="IconName.Sparkles" />
+                                @if (recipe.ImageUrl is { } image)
+                                {
+                                    <img class="mp-inspiration__thumb" src="@image" alt="" loading="lazy" onerror="this.remove()" />
+                                }
+                            </span>
                         </Leading>
                         <Trailing>
                             @if (Recipes.FindInBook(recipe) is not null)

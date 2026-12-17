@@ -86,7 +86,7 @@ public static class MambenoMapping
             Author = Text(dto.Author),
             Notes = Text(dto.Notes),
             LastModified = dto.LastModified ?? DateTimeOffset.MinValue,
-            ImageUrl = OrNull(dto.ImageUrl),
+            ImageUrl = MambenoImages.Picture(dto.ImageUrl),
             SourceUrl = OrNull(dto.SourceUrl),
             Ingredients =
             [

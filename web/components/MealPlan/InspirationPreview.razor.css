@@ -4,6 +4,17 @@
     gap: var(--hub-space-5);
 }
 
+/* Mambeno's pictures are 3:2. A wide band keeps the facts and the ingredients in view on the kitchen screen. */
+.mp-preview__image {
+    display: block;
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    max-height: 14rem;
+    border-radius: var(--hub-radius-md);
+    background: var(--hub-surface-sunken);
+    object-fit: cover;
+}
+
 .mp-preview__title {
     font-size: var(--hub-text-xl);
 }

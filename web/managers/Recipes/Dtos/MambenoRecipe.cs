@@ -37,7 +37,10 @@ public sealed record MambenoRecipe
     /// <summary>When Mambeno last changed the recipe (UTC).</summary>
     public DateTimeOffset LastModified { get; init; }
 
-    /// <summary>A public, absolute image address. Mambeno has none today.</summary>
+    /// <summary>
+    /// The public, absolute address of Mambeno's picture of the dish (on mambeno.dk, no key), or <c>null</c> when Mambeno has none:
+    /// its default image ("Billede ikke fundet") is left out (<c>MambenoImages.Picture</c>).
+    /// </summary>
     public string? ImageUrl { get; init; }
 
     /// <summary>The recipe on mambeno.dk.</summary>

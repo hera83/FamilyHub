@@ -4,6 +4,11 @@
 *@
 
 <article class="mp-preview">
+    @if (Recipe.ImageUrl is { } image)
+    {
+        <img class="mp-preview__image" src="@image" alt="" onerror="this.remove()" />
+    }
+
     <h3 class="mp-preview__title">@Recipe.Title</h3>
 
     @if (Facts.Count > 0)

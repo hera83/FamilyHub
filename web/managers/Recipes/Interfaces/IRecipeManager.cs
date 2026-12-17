@@ -84,6 +84,10 @@ public interface IRecipeManager
     /// <summary>The recipe book's copy of a Mambeno recipe (same title), or null if it has not been copied.</summary>
     RecipeDto? FindInBook(MambenoRecipe recipe);
 
-    /// <summary>Copies a Mambeno recipe into the recipe book in a category the book has, or returns the copy that is already there.</summary>
+    /// <summary>
+    /// Copies a Mambeno recipe into the recipe book in a category the book has, or returns the copy that is already there.
+    /// A copy without a photo gets Mambeno's picture in the background (downloaded and uploaded to the recipe book); a failure is
+    /// only logged, and the family's own photo is never replaced.
+    /// </summary>
     Task<RecipeDto> CopyInspirationAsync(MambenoRecipe recipe, DinnerCourse course, CancellationToken cancellationToken = default);
 }
