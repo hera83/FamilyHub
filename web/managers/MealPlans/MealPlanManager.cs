@@ -1,4 +1,5 @@
 using web.Data.Models;
+using web.Managers.MealPlans.Dtos;
 using web.Managers.MealPlans.Interfaces;
 using web.Managers.MealPlans.Rules;
 using web.Managers.Recipes.Dtos;
@@ -83,6 +84,12 @@ public sealed class MealPlanManager(
         return dishes
             .GroupBy(d => d.Date)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<DinnerDto>)[.. g.OrderBy(d => d.Course.Position())]);
+    }
+
+    public async Task<IReadOnlyList<EatenDish>> GetEatenAsync(DateOnly today, CancellationToken cancellationToken = default)
+    {
+        var dishes = await dinnerRepository.GetRangeAsync(DinnerHistory.Since(today), today, cancellationToken);
+        return DinnerHistory.Eaten(dishes, today);
     }
 
     public Task<DinnerDto> PlanRecipeAsync(DateOnly date, DinnerCourse course, RecipeDto recipe, CancellationToken cancellationToken = default)

@@ -1,4 +1,5 @@
 using web.Data.Models;
+using web.Managers.MealPlans.Dtos;
 using web.Repositories.Dinners.Dtos;
 using web.Repositories.RecipeBookSnapshots.Dtos;
 
@@ -33,6 +34,13 @@ public interface IMealPlanManager
     /// (starter, main course, dessert). Days without a plan are left out.
     /// </summary>
     Task<IReadOnlyDictionary<DateOnly, IReadOnlyList<DinnerDto>>> GetDishesAsync(DateOnly from, DateOnly toExclusive, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// "Fået før": one <see cref="EatenDish"/> per dish on the meal plan in the last <c>DinnerHistory.MonthsBack</c> months before
+    /// <paramref name="today"/> (today and coming days are not eaten yet), latest eaten first. As saved – "Vælg ret" looks them up in
+    /// the recipe book with <c>DinnerHistory.Resolve</c>.
+    /// </summary>
+    Task<IReadOnlyList<EatenDish>> GetEatenAsync(DateOnly today, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Plans a recipe as the day's <paramref name="course"/> – replaces that course if it was planned. A recipe from the recipe book is

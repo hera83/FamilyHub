@@ -113,3 +113,14 @@
     display: flex;
     justify-content: center;
 }
+
+/* "Fået før": a quiet badge with the last date and a star in the accent colour, after "Valgt". */
+.mp-picker ::deep .mp-picker__eaten {
+    padding: 0 var(--hub-space-2);
+}
+
+.mp-picker ::deep .mp-picker__eaten .hub-icon {
+    width: 1rem;
+    height: 1rem;
+    color: var(--hub-accent);
+}

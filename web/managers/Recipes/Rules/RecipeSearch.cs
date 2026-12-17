@@ -23,9 +23,7 @@ public static class RecipeSearch
         var search = query.Search?.Trim();
         var ingredients = query.Ingredients.Select(i => i.Trim()).Where(i => i.Length > 0).ToList();
         var matches = recipes.Where(r =>
-            (string.IsNullOrEmpty(search)
-                || Contains(r.Title, search) || Contains(r.Category, search) || Contains(r.Notes, search)
-                || r.Ingredients.Any(i => Contains(i.Name, search)))
+            (string.IsNullOrEmpty(search) || Matches(r, search))
             && (string.IsNullOrWhiteSpace(query.Category) || string.Equals(r.Category, query.Category.Trim(), StringComparison.OrdinalIgnoreCase))
             && (query.CategoryId is not { } categoryId || r.CategoryId == categoryId)
             && (query.Difficulty is not { } difficulty || r.Difficulty == difficulty)
@@ -40,6 +38,17 @@ public static class RecipeSearch
             _ => [.. matches.OrderBy(r => r.Title, TitleOrder)],
         };
     }
+
+    /// <summary>The search text is in the recipe's title, category, notes or an ingredient (case ignored, also for æ, ø and å).</summary>
+    public static bool Matches(RecipeDto recipe, string search)
+    {
+        ArgumentNullException.ThrowIfNull(recipe);
+        return Contains(recipe.Title, search) || Contains(recipe.Category, search) || Contains(recipe.Notes, search)
+            || recipe.Ingredients.Any(i => Contains(i.Name, search));
+    }
+
+    /// <summary>The search text is in <paramref name="text"/> (case ignored, also for æ, ø and å) – the family's own dish by its title.</summary>
+    public static bool Matches(string text, string search) => Contains(text, search);
 
     private static bool Contains(string text, string part) =>
         Compare.IndexOf(text, part, CompareOptions.IgnoreCase) >= 0;

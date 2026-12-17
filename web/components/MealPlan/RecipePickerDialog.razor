@@ -12,9 +12,17 @@
     dish – it is never copied into the recipe book, which would fill it with duplicates. A Mambeno recipe the book already
     has (same title – the family's own or a copy from before) is planned as the book's recipe, and when that is in the list
     it is shown once, as the book's row.
+
+    "Fået før" (DinnerHistory): the dishes on the meal plan in the last 3 months – the book's, Mambeno's and the family's own –
+    are read once when the picker opens. A search puts the ones that match at the top, latest eaten first (and leaves them out
+    further down), and every dish in the list they have had has a star with the last date. A Mambeno dish from the history is
+    chosen right away with the recipe kept on the dish, an own dish as the family's own text.
 *@
 @inject IRecipeManager Recipes
+@inject IMealPlanManager MealPlan
+@inject IHubClock Clock
 @inject IJSRuntime JS
+@inject ILogger<RecipePickerDialog> Logger
 @implements IAsyncDisposable
 
 <HubDialog Open="Day is not null" OpenChanged="OnOpenChanged" Title="@DialogTitle" Size="DialogSize.Large" Footer="@(preview is null ? null : PreviewFooter)">
@@ -53,23 +61,46 @@
             else
             {
                 var fromMambeno = MambenoRows();
-                @if (results.Count > 0 || Typed is not null || fromMambeno.Count > 0)
+                var typedRow = TypedRow;
+                @if (top.Count > 0 || results.Count > 0 || typedRow is not null || fromMambeno.Count > 0)
                 {
                     <HubList>
+                        @foreach (var dish in top)
+                        {
+                            @if (dish.RecipeId is { } id)
+                            {
+                                @if (Recipes.Find(id) is { } recipe)
+                                {
+                                    <HubListItem Title="@recipe.Title" Subtitle="@NullIfEmpty(DinnerLook.Summary(recipe))" OnClick="() => OnPickRecipe.InvokeAsync(recipe)">
+                                        <Leading>@Thumb(recipe.ImageUrl, fromMambeno: false)</Leading>
+                                        <Trailing>@Marks(recipe.Id == CurrentRecipeId, dish)</Trailing>
+                                    </HubListItem>
+                                }
+                            }
+                            else if (dish.MambenoRecipe is { } kept)
+                            {
+                                <HubListItem Title="@dish.Title" Subtitle="@NullIfEmpty(DinnerLook.Summary(kept))" OnClick="() => OnPickRecipe.InvokeAsync(kept)">
+                                    <Leading>@Thumb(kept.ImageUrl, fromMambeno: true)</Leading>
+                                    <Trailing>@Marks(kept.MambenoId == CurrentMambenoId, dish)</Trailing>
+                                </HubListItem>
+                            }
+                            else
+                            {
+                                <HubListItem Title="@dish.Title" Subtitle="Egen ret" Icon="IconName.Edit" OnClick="() => OnPickText.InvokeAsync(dish.Title)">
+                                    <Trailing>@Marks(false, dish)</Trailing>
+                                </HubListItem>
+                            }
+                        }
+
                         @foreach (var recipe in results)
                         {
                             <HubListItem Title="@recipe.Title" Subtitle="@NullIfEmpty(DinnerLook.Summary(recipe))" OnClick="() => OnPickRecipe.InvokeAsync(recipe)">
                                 <Leading>@Thumb(recipe.ImageUrl, fromMambeno: false)</Leading>
-                                <Trailing>
-                                    @if (recipe.Id == CurrentRecipeId)
-                                    {
-                                        <HubBadge Tone="HubTone.Success">Valgt</HubBadge>
-                                    }
-                                </Trailing>
+                                <Trailing>@Marks(recipe.Id == CurrentRecipeId, eatenBook.GetValueOrDefault(recipe.Id))</Trailing>
                             </HubListItem>
                         }
 
-                        @if (Typed is { } typed)
+                        @if (typedRow is { } typed)
                         {
                             <HubListItem Title="@($"Brug »{typed}«")" Subtitle="Egen ret – kommer ikke i opskriftsbogen" Icon="IconName.Edit" OnClick="UseTypedAsync" />
                         }
@@ -79,13 +110,18 @@
                             <HubListItem Title="@recipe.Title" Subtitle="@NullIfEmpty(Inspiration.Summary(recipe))" OnClick="() => ShowPreview(recipe)">
                                 <Leading>@Thumb(recipe.ImageUrl, fromMambeno: true)</Leading>
                                 <Trailing>
+                                    @{ var inBook = Recipes.FindInBook(recipe); }
                                     @if (recipe.Id == CurrentMambenoId)
                                     {
                                         <HubBadge Tone="HubTone.Success">Valgt</HubBadge>
                                     }
-                                    else if (Recipes.FindInBook(recipe) is not null)
+                                    else if (inBook is not null)
                                     {
                                         <HubBadge Tone="HubTone.Success">I opskriftsbogen</HubBadge>
+                                    }
+                                    @if ((eatenMambeno.GetValueOrDefault(recipe.Id) ?? (inBook is null ? null : eatenBook.GetValueOrDefault(inBook.Id))) is { } eaten)
+                                    {
+                                        @EatenBadge(eaten)
                                     }
                                 </Trailing>
                             </HubListItem>
@@ -135,7 +171,12 @@
     private DinnerCourse course;
     private DinnerCourse shownCourse;
     private DateOnly? shownDay;
+    private IReadOnlyList<RecipeDto> found = [];
     private IReadOnlyList<RecipeDto> results = [];
+    private IReadOnlyList<EatenDish> history = [];
+    private IReadOnlyList<EatenDish> top = [];
+    private Dictionary<int, EatenDish> eatenBook = [];
+    private Dictionary<int, EatenDish> eatenMambeno = [];
     private IReadOnlyList<ChoiceOption<int?>> categoryOptions = [];
     private MambenoRecipe? preview;
     private InspirationSearch mambeno = null!;
@@ -204,6 +245,9 @@
     /// <summary>The search text, cleaned – offered as the family's own dish.</summary>
     private string? Typed => MealPlanRules.CleanTitle(search);
 
+    /// <summary>"Brug »…«" – not when the same own dish is already at the top from the history.</summary>
+    private string? TypedRow => Typed is { } typed && DinnerHistory.OwnDish(top, typed) is null ? typed : null;
+
     /// <summary>Mambeno is part of the list: it is set up, and none of the book's categories is chosen.</summary>
     private bool ShowsInspiration => Recipes.HasInspiration && categoryId is null;
 
@@ -213,6 +257,25 @@
         <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.ArrowLeft" OnClick="BackToList">Tilbage</HubButton>
         <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Check" OnClick="ChooseInspirationAsync" ErrorMessage="Retten blev ikke valgt">Vælg retten</HubButton>
     </text>;
+
+    /// <summary>"Valgt" first, then the star when the family has had the dish in the last months.</summary>
+    private RenderFragment Marks(bool chosen, EatenDish? eaten) => @<text>
+        @if (chosen)
+        {
+            <HubBadge Tone="HubTone.Success">Valgt</HubBadge>
+        }
+        @if (eaten is not null)
+        {
+            @EatenBadge(eaten)
+        }
+    </text>;
+
+    /// <summary>"★ 12. nov." – had before, the last time on that day. A screen reader hears "Fået før, sidst 12. november".</summary>
+    private RenderFragment EatenBadge(EatenDish eaten) => @<HubBadge Class="mp-picker__eaten">
+        <Icon Name="IconName.Star" />
+        <span class="mp-picker__eaten-date" aria-hidden="true">@DanishFormatHelper.DayMonth(eaten.LastEaten)</span>
+        <span class="visually-hidden">Fået før, sidst @DanishFormatHelper.LongDayMonth(eaten.LastEaten)</span>
+    </HubBadge>;
 
     /// <summary>The dish's picture with a badge for where it comes from. Without a picture (or until it loads): utensils.</summary>
     private RenderFragment Thumb(string? image, bool fromMambeno) => @<span class="mp-picker__thumb">
@@ -243,6 +306,12 @@
             categoryId = CourseCategory();
             revealPending = true;
             mambeno.Clear();
+            history = [];
+            if (Day is not null)
+            {
+                Filter();
+                history = await LoadHistoryAsync();
+            }
         }
         else if (Course != shownCourse)
         {
@@ -301,8 +370,35 @@
     private int? CourseCategory() =>
         Replacing || !string.IsNullOrWhiteSpace(search) ? null : MealPlanRules.CategoryFor(course, Recipes.Categories);
 
-    private void Filter() =>
-        results = Recipes.Search(new RecipeQuery { Search = search, CategoryId = categoryId });
+    /// <summary>
+    /// The book's recipes for the search and category – those the family has had and that match the search stand at the top
+    /// instead (DinnerHistory.Matching), latest eaten first.
+    /// </summary>
+    private void Filter()
+    {
+        var eaten = DinnerHistory.Resolve(history, Recipes.Recipes);
+        eatenBook = eaten.Where(d => d.RecipeId is not null).ToDictionary(d => d.RecipeId!.Value);
+        eatenMambeno = eaten.Where(d => d.MambenoRecipe?.MambenoId is not null).ToDictionary(d => d.MambenoRecipe!.MambenoId!.Value);
+        top = DinnerHistory.Matching(eaten, search, categoryId, Recipes.Find);
+
+        var onTop = top.Select(d => d.RecipeId).OfType<int>().ToHashSet();
+        found = Recipes.Search(new RecipeQuery { Search = search, CategoryId = categoryId });
+        results = [.. found.Where(r => !onTop.Contains(r.Id))];
+    }
+
+    /// <summary>"Fået før": the meal plan's last months. Only a help – without it the list is as before.</summary>
+    private async Task<IReadOnlyList<EatenDish>> LoadHistoryAsync()
+    {
+        try
+        {
+            return await MealPlan.GetEatenAsync(Clock.Today);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not read the dishes eaten before");
+            return [];
+        }
+    }
 
     private Task UpdateInspirationAsync(bool delay)
     {
@@ -316,8 +412,8 @@
     }
 
     /// <summary>
-    /// Mambeno's recipes for the list – without those whose recipe in the book (same title) is already in the list, so a dish is
-    /// shown once, as the book's row.
+    /// Mambeno's recipes for the list – without those whose recipe in the book (same title) is already in the list, and those at
+    /// the top from the history, so a dish is shown once.
     /// </summary>
     private IReadOnlyList<MambenoRecipe> MambenoRows()
     {
@@ -326,15 +422,17 @@
             return [];
         }
 
-        var shown = results.Select(r => r.Id).ToHashSet();
-        return [.. mambeno.Items.Where(r => Recipes.FindInBook(r) is not { } inBook || !shown.Contains(inBook.Id))];
+        var shown = found.Select(r => r.Id).ToHashSet();
+        var onTop = top.Select(d => d.MambenoRecipe?.MambenoId).OfType<int>().ToHashSet();
+        return [.. mambeno.Items.Where(r => !onTop.Contains(r.Id) && (Recipes.FindInBook(r) is not { } inBook || !shown.Contains(inBook.Id)))];
     }
 
+    // Enter in the search field: the typed dish – or the same own dish from the history, as it was written then.
     private async Task UseTypedAsync()
     {
         if (Typed is { } typed)
         {
-            await OnPickText.InvokeAsync(typed);
+            await OnPickText.InvokeAsync(DinnerHistory.OwnDish(top, typed)?.Title ?? typed);
         }
     }
 

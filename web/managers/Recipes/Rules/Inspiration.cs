@@ -134,7 +134,8 @@ public static class Inspiration
         return string.Join("\n\n", parts);
     }
 
-    private static string TitleKey(string title) =>
+    /// <summary>A title as the book and the meal plan compare it: case and spacing ignored ("Lasagne  Med Salat" = "lasagne med salat").</summary>
+    public static string TitleKey(string title) =>
         string.Join(' ', title.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToLower(DanishFormatHelper.Culture);
 
     private static string Cut(string text, int max)

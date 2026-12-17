@@ -31,6 +31,12 @@ public static class DanishFormatHelper
     /// <summary>"fre. 25. sep." – for compact lists.</summary>
     public static string ShortDate(DateOnly date) => date.ToString("ddd d. MMM", Culture);
 
+    /// <summary>"25. sep." – a day without the weekday, when the year is clear.</summary>
+    public static string DayMonth(DateOnly date) => date.ToString("d. MMM", Culture);
+
+    /// <summary>"25. september" – the same in full, e.g. for a screen reader.</summary>
+    public static string LongDayMonth(DateOnly date) => date.ToString("d. MMMM", Culture);
+
     /// <summary>"08:42".</summary>
     public static string Time(TimeOnly time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
 
