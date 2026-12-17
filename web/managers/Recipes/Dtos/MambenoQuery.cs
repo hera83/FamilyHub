@@ -5,6 +5,9 @@ public sealed record MambenoQuery
 {
     public const int MaxPageSize = 200;
 
+    /// <summary>The most people Mambeno works a recipe out for.</summary>
+    public const int MaxServings = 100;
+
     /// <summary>Free text in title, description, category, notes or ingredient names. The API ignores case only for a–z, not æøå.</summary>
     public string? Search { get; init; }
 
@@ -21,6 +24,12 @@ public sealed record MambenoQuery
 
     /// <summary>Only recipes changed at or after this time – for synchronisation.</summary>
     public DateTimeOffset? ModifiedSince { get; init; }
+
+    /// <summary>
+    /// 1–100: Mambeno works the amounts out for this many people (whole eggs, cloves and slices) and the recipes come back with it as
+    /// their number of people. Null = each recipe's own number. Larger values are cut to 100.
+    /// </summary>
+    public int? Servings { get; init; }
 
     public MambenoSort Sort { get; init; } = MambenoSort.Title;
 

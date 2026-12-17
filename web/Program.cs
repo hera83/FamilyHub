@@ -65,6 +65,8 @@ using web.Repositories.LegacyImports;
 using web.Repositories.LegacyImports.Interfaces;
 using web.Repositories.Logs;
 using web.Repositories.Logs.Interfaces;
+using web.Repositories.MealPlanPreferences;
+using web.Repositories.MealPlanPreferences.Interfaces;
 using web.Repositories.RecipeBookSnapshots;
 using web.Repositories.RecipeBookSnapshots.Interfaces;
 using web.Repositories.SchoolCalendarCaches;
@@ -191,6 +193,7 @@ builder.Services.AddSingleton<IShoppingMarkRepository, ShoppingMarkRepository>()
 builder.Services.AddSingleton<IGlucosePreferenceRepository, GlucosePreferenceRepository>();
 builder.Services.AddSingleton<IFamilyListRepository, FamilyListRepository>();
 builder.Services.AddSingleton<IGlucoseDeviceRepository, GlucoseDeviceRepository>();
+builder.Services.AddSingleton<IMealPlanPreferenceRepository, MealPlanPreferenceRepository>();
 
 // Import of the old data from before app.db (infrastructure/LegacyData). The imports run in this order: the keys first.
 builder.Services.AddSingleton<LegacyDataFolder>();
@@ -295,13 +298,14 @@ await using (var scope = app.Services.CreateAsyncScope())
     await DataSeeder.SeedAsync(dbContext);
     await scope.ServiceProvider.GetRequiredService<LegacyDataImporter>().RunAsync();
 
-    // The household, the calendar, the school, the recipe book, the glucose settings and the sensors and infusion sets are read once
-    // here, so every screen has them from the first request.
+    // The household, the calendar, the school, the recipe book, the meal plan's settings, the glucose settings and the sensors and
+    // infusion sets are read once here, so every screen has them from the first request.
     await scope.ServiceProvider.GetRequiredService<IHouseholdManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<ICalendarManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<ISchoolScheduleManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<ISchoolCalendarManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<IRecipeManager>().LoadAsync();
+    await scope.ServiceProvider.GetRequiredService<IMealPlanManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<IGlucoseManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<IGlucoseDeviceManager>().LoadAsync();
 }

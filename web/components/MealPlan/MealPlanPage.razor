@@ -10,6 +10,7 @@
 <HubPage Title="Madplan" Width="PageWidth.Full">
     <Actions>
         <HubButton Variant="ButtonVariant.Primary" Icon="IconName.ShoppingCart" OnClick="() => shoppingOpen = true">Indkøbsliste</HubButton>
+        <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Settings" Href="@MealPlanRoutes.SettingsPath.TrimStart('/')" AriaLabel="Indstillinger for madplanen" />
     </Actions>
     <ChildContent>
         @if (!Recipes.IsConfigured)
@@ -58,13 +59,13 @@
     </ChildContent>
 </HubPage>
 
-<RecipePickerDialog Day="pickerDay" @bind-Course="pickerCourse" Replacing="pickerReplacing" TakenCourses="PickerTaken"
+<RecipePickerDialog Day="pickerDay" @bind-Course="pickerCourse" Replacing="pickerReplacing" TakenCourses="PickerTaken" Servings="MealPlan.Servings"
                     CurrentRecipeId="@(pickerReplacing ? Find(pickerDay, pickerCourse)?.RecipeId : null)"
                     OnPickRecipe="PickRecipeAsync" OnPickText="PickTextAsync" OnClose="() => pickerDay = null" />
 
 <ShoppingListDialog @bind-Open="shoppingOpen" Week="monday" Today="today" />
 
-<DinnerDialog Dish="Shown" Recipe="@(Shown?.RecipeId is { } id ? Recipes.Find(id) : null)" Today="today"
+<DinnerDialog Dish="Shown" Recipe="@(Shown?.RecipeId is { } id ? Recipes.Find(id) : null)" Servings="MealPlan.Servings" Today="today"
               OnChange="ChangeDish" OnRemove="RemoveAsync" OnClose="() => shown = null" />
 
 @code {

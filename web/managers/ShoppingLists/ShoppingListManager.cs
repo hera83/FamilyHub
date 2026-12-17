@@ -9,6 +9,7 @@ using web.Repositories.FixedItems.Dtos;
 using web.Repositories.FixedItems.Interfaces;
 using web.Repositories.GroceryRules.Dtos;
 using web.Repositories.GroceryRules.Interfaces;
+using web.Repositories.MealPlanPreferences.Interfaces;
 using web.Repositories.RecipeBookSnapshots.Dtos;
 using web.Repositories.ShoppingMarks.Interfaces;
 
@@ -25,6 +26,7 @@ public sealed class ShoppingListManager(
     IFixedItemRepository fixedItemRepository,
     IGroceryRuleRepository groceryRuleRepository,
     IShoppingMarkRepository shoppingMarkRepository,
+    IMealPlanPreferenceRepository mealPlanPreferenceRepository,
     IHubClock clock,
     ILogger<ShoppingListManager> logger) : IShoppingListManager
 {
@@ -48,10 +50,14 @@ public sealed class ShoppingListManager(
         var rules = await groceryRuleRepository.GetAllAsync(cancellationToken);
         var marks = await shoppingMarkRepository.GetForWeekAsync(monday, cancellationToken);
 
+        // The number the family cooks for belongs to the meal plan (MealPlanManager saves it); read here like the dishes.
+        var preference = await mealPlanPreferenceRepository.GetAsync(cancellationToken);
+
         return ShoppingCalculator.Build(new ShoppingInput
         {
             Week = monday,
             From = first,
+            Servings = MealPlanRules.ClampServings(preference?.Servings ?? 0),
             Dishes = [.. dishes.Select(d => (d, d.RecipeId is { } id ? book.GetValueOrDefault(id) : null))],
             FixedItems = items,
             Rules = rules.ToDictionary(r => r.Key, StringComparer.Ordinal),

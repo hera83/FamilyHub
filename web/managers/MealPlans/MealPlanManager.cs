@@ -4,6 +4,8 @@ using web.Managers.MealPlans.Rules;
 using web.Managers.Recipes.Dtos;
 using web.Repositories.Dinners.Dtos;
 using web.Repositories.Dinners.Interfaces;
+using web.Repositories.MealPlanPreferences.Dtos;
+using web.Repositories.MealPlanPreferences.Interfaces;
 using web.Repositories.RecipeBookSnapshots.Dtos;
 
 namespace web.Managers.MealPlans;
@@ -13,12 +15,44 @@ namespace web.Managers.MealPlans;
 /// are not planned). Shared by every screen (singleton): <see cref="Changed"/> tells the others when something is
 /// planned, moved or removed.
 /// </summary>
-public sealed class MealPlanManager(IDinnerRepository dinnerRepository, ILogger<MealPlanManager> logger) : IMealPlanManager
+public sealed class MealPlanManager(
+    IDinnerRepository dinnerRepository,
+    IMealPlanPreferenceRepository preferenceRepository,
+    ILogger<MealPlanManager> logger) : IMealPlanManager
 {
     // One writer at a time: "move" reads both days and writes both, so two screens never mix their moves.
     private readonly SemaphoreSlim gate = new(1, 1);
 
+    private volatile int servings = MealPlanRules.DefaultServings;
+
     public event Action? Changed;
+
+    public int Servings => servings;
+
+    public async Task LoadAsync(CancellationToken cancellationToken = default)
+    {
+        var stored = await preferenceRepository.GetAsync(cancellationToken);
+        servings = MealPlanRules.ClampServings(stored?.Servings ?? 0);
+        NotifyChanged();
+    }
+
+    public async Task<int> SetServingsAsync(int count, CancellationToken cancellationToken = default)
+    {
+        var clamped = Math.Clamp(count, MealPlanRules.MinServings, MealPlanRules.MaxServings);
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            await preferenceRepository.SaveAsync(new MealPlanPreferenceDto { Servings = clamped }, cancellationToken);
+            servings = clamped;
+        }
+        finally
+        {
+            gate.Release();
+        }
+
+        NotifyChanged();
+        return clamped;
+    }
 
     public async Task<IReadOnlyDictionary<DateOnly, IReadOnlyList<DinnerDto>>> GetDishesAsync(DateOnly from, DateOnly toExclusive, CancellationToken cancellationToken = default)
     {

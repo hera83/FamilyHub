@@ -49,7 +49,7 @@
 
         @if (source == PickerSource.Inspiration)
         {
-            <InspirationResults Search="@search" Course="Course" OnSelect="ShowPreview" />
+            <InspirationResults Search="@search" Course="Course" Servings="Servings" OnSelect="ShowPreview" />
         }
         else
         {
@@ -164,6 +164,10 @@
     /// <summary>"Skift ret": replaces the planned <see cref="Course"/>, so there is no course to choose.</summary>
     [Parameter]
     public bool Replacing { get; set; }
+
+    /// <summary>How many people the family cooks for: the inspiration's amounts are for them. 0 = each recipe's own number.</summary>
+    [Parameter]
+    public int Servings { get; set; }
 
     /// <summary>The recipe being replaced (marked "Valgt").</summary>
     [Parameter]

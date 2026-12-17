@@ -22,7 +22,7 @@ Manageren er singleton og logger alle fejl fra de to services (aldrig nøgler). 
 | `DeleteRecipeAsync(id)`, `RestoreRecipeAsync(deleted)` | Sletter med det samme og returnerer det slettede til "Fortryd". Fortryd opretter opskriften igen med et nyt id og uden foto. En opskrift, der allerede er væk, tæller som slettet. |
 | `SetRecipeImageAsync(id, image, fileName)`, `RemoveRecipeImageAsync(id)` | Fotoet (jpg, png, webp eller gif, højst 10 MB). |
 | `CreateCategoryAsync(draft)`, `UpdateCategoryAsync(id, draft)`, `DeleteCategoryAsync(id)` | Kategorier. Opskrifterne følger med ved omdøbning og beholdes uden kategori ved sletning. |
-| `GetInspirationCategoriesAsync()`, `SearchInspirationAsync(query)` | Mambenos kategorier og én side opskrifter. Kaster `MambenoException` (`Dtos/MambenoException.cs`, `Problem` er `NotConfigured`, `Offline`, `Unauthorized`, `Invalid` eller `Failed`), som logges her. Hvert kald må tage `Mambeno:RequestTimeoutSeconds` (standard 20). |
+| `GetInspirationCategoriesAsync()`, `SearchInspirationAsync(query)` | Mambenos kategorier og én side opskrifter. `query.Servings` (1-100) får Mambeno til at regne mængderne om til så mange personer (hele æg, fed og skiver), og opskrifterne kommer tilbage med det antal. Madplanen sender familiens antal. Kaster `MambenoException` (`Dtos/MambenoException.cs`, `Problem` er `NotConfigured`, `Offline`, `Unauthorized`, `Invalid` eller `Failed`), som logges her. Hvert kald må tage `Mambeno:RequestTimeoutSeconds` (standard 20). |
 | `FindInBook(recipe)` | Opskriftsbogens kopi af en Mambeno-opskrift (samme titel), eller `null`. |
 | `CopyInspirationAsync(recipe, course)` | Kopierer en Mambeno-opskrift ind i opskriftsbogen i en kategori, bogen har, eller returnerer kopien, der allerede er der. |
 
@@ -34,7 +34,7 @@ Manageren er singleton og logger alle fejl fra de to services (aldrig nøgler). 
 - `MambenoMapping`: Mambenos Dtos til inspirationens modeller (`MambenoRecipe`, `MambenoCategory`, `MambenoRecipePage`) og forespørgslen til API'et inden for klientens grænser (side 1 og frem, højst 200 pr. side).
 - `Inspiration`: find en kopieret opskrift, vælg kategori ud fra retten (forret, hovedret, dessert) og byg kladden til kopien.
 - `RecipeSearch`: søgning, filtre og sortering på dansk i kopien.
-- `RecipeMath`: skalering til antal personer, mængder som tekst og sammenlægning til indkøbslisten.
+- `RecipeMath`: skalering til antal personer (`Factor`, `Scale` og `ForServings`, en kopi af opskriften med mængder og intervaller regnet om, som rettens dialog viser og printeren får), mængder som tekst og sammenlægning til indkøbslisten.
 - `RecipeValidation`: feltfejl på en opskrift eller kategori, før den sendes.
 
 ## Fejl

@@ -2,7 +2,8 @@
     "Inspiration": Mambeno's ~4,800 recipes in the recipe picker. Built for a big catalogue: the search runs in Mambeno
     (a moment after the last key), categories come in two levels of sideways-scrolling chips ("Aftensmad" → "Fisk"),
     a time filter, and the list grows 30 at a time with "Vis flere". Tapping a recipe opens a preview in the picker –
-    the recipe is only copied into the recipe book when the family chooses it there.
+    the recipe is only copied into the recipe book when the family chooses it there. Mambeno works the amounts out for the
+    number of people the family cooks for (Servings), so the copy has the family's amounts.
 *@
 @inject IRecipeManager Recipes
 @inject IJSRuntime JS
@@ -103,6 +104,7 @@
     private string? shownSearch;
     private DinnerCourse shownCourse;
     private bool started;
+    private int shownServings;
     private CancellationTokenSource? pending;
     private int version;
 
@@ -113,6 +115,10 @@
     /// <summary>The course being planned – decides the starting category ("Aftensmad", "Kager, bagværk og sødt").</summary>
     [Parameter]
     public DinnerCourse Course { get; set; }
+
+    /// <summary>How many people the family cooks for (<c>IMealPlanManager.Servings</c>). 0 = each recipe's own number.</summary>
+    [Parameter]
+    public int Servings { get; set; }
 
     [Parameter]
     public EventCallback<MambenoRecipe> OnSelect { get; set; }
@@ -149,8 +155,10 @@
     {
         var searchChanged = shownSearch != Search;
         var courseChanged = shownCourse != Course;
+        var servingsChanged = shownServings != Servings;
         shownSearch = Search;
         shownCourse = Course;
+        shownServings = Servings;
 
         if (!started)
         {
@@ -163,6 +171,12 @@
 
         if (!searchChanged && !courseChanged)
         {
+            // Another screen changed the number of people: the same recipes with new amounts.
+            if (servingsChanged)
+            {
+                await LoadAsync(delay: false);
+            }
+
             return;
         }
 
@@ -266,6 +280,7 @@
         Search = Search,
         CategoryId = subId ?? topId,
         MaxTotalMinutes = maxMinutes,
+        Servings = Servings > 0 ? Servings : null,
         Page = pageNumber,
         PageSize = PageSize,
     };

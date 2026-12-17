@@ -15,6 +15,9 @@ public sealed record ShoppingInput
     /// <summary>Dishes before this day are left out (eaten already).</summary>
     public DateOnly From { get; init; }
 
+    /// <summary>How many people the family cooks for: every recipe is worked out for it. 0 = each recipe's own number.</summary>
+    public int Servings { get; init; }
+
     /// <summary>The week's dishes, each with its recipe from the book (null for own dishes and deleted recipes).</summary>
     public IReadOnlyList<(DinnerDto Dish, RecipeDto? Recipe)> Dishes { get; init; } = [];
 

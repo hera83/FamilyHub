@@ -15,6 +15,8 @@ namespace web.Managers.ShoppingLists.Rules;
 /// <summary>
 /// The helper behind the shopping list: adds up the week's ingredients and fixed items per grocery and says what to buy.
 /// <list type="bullet">
+/// <item>Every recipe is worked out for the family's number of people (<see cref="RecipeMath.Factor"/>), ranges too; a recipe
+/// without a number is used as it is.</item>
 /// <item>Units are converted, so "2 dl mælk" + "300 ml mælk" = 5 dl – and weight and volume meet where the grocery's
 /// weight per dl is known ("1000 g kærnemælk" = 1 l).</item>
 /// <item>Groceries sold in packs are rounded up to whole packs: 1,3 l milk → "2 l", 320 g butter → "2 × 250 g",
@@ -50,6 +52,7 @@ public static partial class ShoppingCalculator
         var needs = fixedItems.Select(NeedFrom).ToList();
 
         var withRecipe = new List<DinnerDto>();
+        var notScaled = new List<DinnerDto>();
         var without = new List<DinnerDto>();
         foreach (var (dish, recipe) in input.Dishes
                      .Where(d => d.Dish.Date >= input.From && d.Dish.Date < input.Week.AddDays(7))
@@ -63,7 +66,12 @@ public static partial class ShoppingCalculator
             }
 
             withRecipe.Add(dish);
-            needs.AddRange(NeedsFrom(recipe, recipe.Title));
+            if (input.Servings > 0 && !recipe.CanScale)
+            {
+                notScaled.Add(dish);
+            }
+
+            needs.AddRange(NeedsFrom(recipe, recipe.Title, RecipeMath.Factor(recipe, input.Servings)));
         }
 
         var lines = Combine(needs, input.Rules, input.Marks);
@@ -72,18 +80,21 @@ public static partial class ShoppingCalculator
         {
             Week = input.Week,
             From = input.From,
+            Servings = input.Servings,
             Lines = [.. lines.Where(l => l.IsOnList)],
             Staples = [.. lines.Where(l => l.IsStaple).OrderBy(l => l.Name, comparer)],
             FixedItems = fixedItems,
             Dishes = withRecipe,
+            NotScaled = notScaled,
             WithoutIngredients = without,
         };
     }
 
     /// <summary>
     /// A recipe's ingredient lines as needs – without sub-headings. A range ("700-800 g mel") counts as its largest number.
+    /// Every number is multiplied by <paramref name="factor"/> (the family's number of people / the recipe's own).
     /// </summary>
-    public static IEnumerable<GroceryNeed> NeedsFrom(RecipeDto recipe, string source)
+    public static IEnumerable<GroceryNeed> NeedsFrom(RecipeDto recipe, string source, double factor = 1)
     {
         ArgumentNullException.ThrowIfNull(recipe);
         foreach (var ingredient in recipe.Ingredients)
@@ -93,7 +104,7 @@ public static partial class ShoppingCalculator
                 continue;
             }
 
-            var quantity = ingredient.Quantity ?? UpperOfRange(ingredient.Amount);
+            var quantity = (ingredient.Quantity ?? UpperOfRange(ingredient.Amount)) * factor;
             yield return new GroceryNeed(ingredient.Name, quantity, ingredient.Unit, quantity is null ? ingredient.Amount.Trim() : "", source);
         }
     }

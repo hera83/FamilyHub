@@ -11,6 +11,22 @@ public static class MealPlanRules
     /// <summary>Max length of a dish typed by hand ("Rester", "Pizza ude").</summary>
     public const int MaxTitleLength = 100;
 
+    /// <summary>The fewest people the family can cook for.</summary>
+    public const int MinServings = 1;
+
+    /// <summary>The most people the family can cook for (Mambeno can scale to 100).</summary>
+    public const int MaxServings = 20;
+
+    /// <summary>Until the family chooses: most recipes are written for 4, so nothing changes.</summary>
+    public const int DefaultServings = 4;
+
+    /// <summary>A stored number within <see cref="MinServings"/>–<see cref="MaxServings"/>; 0 or less (not set yet) is the default.</summary>
+    public static int ClampServings(int servings) =>
+        servings <= 0 ? DefaultServings : Math.Clamp(servings, MinServings, MaxServings);
+
+    /// <summary>"1 person", "5 personer".</summary>
+    public static string ServingsText(int servings) => servings == 1 ? "1 person" : $"{servings} personer";
+
     extension(DinnerDto dish)
     {
         /// <summary>A recipe from the recipe book, not the family's own text.</summary>

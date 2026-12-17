@@ -1,0 +1,48 @@
+@*
+    Madplan-indstillinger: how many people the family cooks for. The shopping list, the dishes' amounts on the meal plan, the printed
+    recipe and the inspiration from Mambeno follow it. Shared by every screen (MealPlanManager), so another screen's change shows here.
+*@
+@attribute [Microsoft.AspNetCore.Components.Route(MealPlanRoutes.SettingsPath)]
+@implements IDisposable
+@inject IMealPlanManager MealPlan
+@inject IToastService Toasts
+@inject ILogger<MealPlanSettingsPage> Logger
+
+<HubPage Title="Madplan-indstillinger" BackHref="@MealPlanRoutes.Path.TrimStart('/')" BackLabel="Madplan" Width="PageWidth.Narrow">
+    <HubSection Title="Antal personer" Description="Indkøbslisten køber ind til så mange, og retterne på madplanen og inspirationen viser mængderne til dem. Gælder med det samme på alle skærme.">
+        <HubCard>
+            <NumberStepper TValue="int" Label="Vi laver mad til" Value="servings" ValueChanged="SetServingsAsync"
+                           Min="MealPlanRules.MinServings" Max="MealPlanRules.MaxServings" Format="MealPlanRules.ServingsText"
+                           DecreaseLabel="Færre personer" IncreaseLabel="Flere personer"
+                           Help="@($"De fleste opskrifter er skrevet til {MealPlanRules.DefaultServings}. En opskrift uden antal personer bruges, som den er.")" />
+        </HubCard>
+    </HubSection>
+</HubPage>
+
+@code {
+    private int servings;
+
+    protected override void OnInitialized()
+    {
+        servings = MealPlan.Servings;
+        MealPlan.Changed += OnMealPlanChanged;
+    }
+
+    // The new number is visible at once – no message. Only a failure gets a toast (and the number goes back).
+    private async Task SetServingsAsync(int value)
+    {
+        servings = Math.Clamp(value, MealPlanRules.MinServings, MealPlanRules.MaxServings);
+        if (!await Toasts.TryAsync(() => MealPlan.SetServingsAsync(servings), "Indstillingen blev ikke gemt", Logger))
+        {
+            servings = MealPlan.Servings;
+        }
+    }
+
+    private void OnMealPlanChanged() => _ = InvokeAsync(() =>
+    {
+        servings = MealPlan.Servings;
+        StateHasChanged();
+    });
+
+    public void Dispose() => MealPlan.Changed -= OnMealPlanChanged;
+}

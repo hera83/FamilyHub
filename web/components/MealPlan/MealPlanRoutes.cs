@@ -4,4 +4,5 @@ namespace web.Components.MealPlan;
 public static class MealPlanRoutes
 {
     public const string Path = "/madplan";
+    public const string SettingsPath = "/madplan/indstillinger";
 }

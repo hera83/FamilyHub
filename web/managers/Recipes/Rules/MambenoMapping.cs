@@ -24,6 +24,7 @@ public static class MambenoMapping
 
             // UTC, so the query never depends on the server's time zone.
             ModifiedSince = query.ModifiedSince?.ToUniversalTime(),
+            Servings = query.Servings is > 0 and var servings ? Math.Min(servings, MambenoQuery.MaxServings) : null,
 
             // Title is the API's own default.
             Sort = query.Sort == MambenoSort.Title ? null : query.Sort.ToString(),

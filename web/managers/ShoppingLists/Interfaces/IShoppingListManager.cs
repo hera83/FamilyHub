@@ -14,7 +14,9 @@ public interface IShoppingListManager
     /// <summary>
     /// The shopping list for the week containing <paramref name="week"/>, with the dishes from <paramref name="from"/>
     /// (a day in the week; earlier days are left out – e.g. the rest of this week). <paramref name="recipes"/> is the recipe
-    /// book (<c>IRecipeManager.Recipes</c>): planned recipes not in it are dishes without ingredients.
+    /// book (<c>IRecipeManager.Recipes</c>): planned recipes not in it are dishes without ingredients. The amounts are for the
+    /// number of people the family cooks for (<c>IMealPlanManager.Servings</c>, read from app.db). The list does not change by itself
+    /// when that number changes: <c>IMealPlanManager.Changed</c> says so.
     /// </summary>
     Task<ShoppingList> GetAsync(DateOnly week, DateOnly from, IEnumerable<RecipeDto> recipes, CancellationToken cancellationToken = default);
 

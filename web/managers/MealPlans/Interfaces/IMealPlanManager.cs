@@ -6,8 +6,20 @@ namespace web.Managers.MealPlans.Interfaces;
 
 public interface IMealPlanManager
 {
-    /// <summary>Raised after the plan changed. May come from any thread – use <c>InvokeAsync</c>.</summary>
+    /// <summary>Raised after the plan or its settings changed. May come from any thread – use <c>InvokeAsync</c>.</summary>
     event Action? Changed;
+
+    /// <summary>
+    /// How many people the family cooks for (<c>MealPlanRules.MinServings</c>–<c>MaxServings</c>, standard 4). The dishes' amounts,
+    /// the printed recipe, the inspiration and the shopping list are worked out for it.
+    /// </summary>
+    int Servings { get; }
+
+    /// <summary>Reads the settings from app.db. Called once in Program.cs at start-up.</summary>
+    Task LoadAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Saves how many the family cooks for – kept within the limits – and returns the number saved.</summary>
+    Task<int> SetServingsAsync(int count, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The dishes in [<paramref name="from"/>, <paramref name="toExclusive"/>), by date and in menu order

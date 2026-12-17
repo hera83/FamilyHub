@@ -47,6 +47,8 @@ public class WebDbContext(DbContextOptions<WebDbContext> options) : DbContext(op
 
     public DbSet<ListItem> ListItems => Set<ListItem>();
 
+    public DbSet<MealPlanPreference> MealPlanPreferences => Set<MealPlanPreference>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

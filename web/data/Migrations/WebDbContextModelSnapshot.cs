@@ -527,6 +527,26 @@ namespace web.data.Migrations
                     b.ToTable("ListSections");
                 });
 
+            modelBuilder.Entity("web.Data.Models.MealPlanPreference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Servings")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("MealPlanPreferences");
+                });
+
             modelBuilder.Entity("web.Data.Models.RecipeBookSnapshot", b =>
                 {
                     b.Property<Guid>("Id")

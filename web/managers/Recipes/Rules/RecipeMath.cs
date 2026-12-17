@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using web.Extensions;
 using web.Managers.Recipes.Dtos;
 using web.Repositories.RecipeBookSnapshots.Dtos;
@@ -9,7 +10,7 @@ namespace web.Managers.Recipes.Rules;
 /// Portions, amounts and shopping lists. Pure functions – no API calls, unit-tested.
 /// Amounts are shown the Danish way: halves and quarters as ½ ¼ ¾, otherwise a decimal comma.
 /// </summary>
-public static class RecipeMath
+public static partial class RecipeMath
 {
     private static readonly Dictionary<string, string> UnitSynonyms = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -34,6 +35,53 @@ public static class RecipeMath
     /// <summary>The ingredient list for <paramref name="servings"/> people (the recipe's own number when it has none).</summary>
     public static IReadOnlyList<ScaledIngredient> Scale(RecipeDto recipe, int servings) =>
         Scale(recipe.Ingredients, Factor(recipe, servings));
+
+    /// <summary>
+    /// A copy of the recipe for <paramref name="servings"/> people: every number is worked out again ("2 dl" → "2½ dl"),
+    /// also both ends of a range ("2-3" → "4-6"), and <see cref="RecipeDto.Servings"/> is the new number.
+    /// Text amounts ("en knivspids") are kept. The recipe itself when it has no number of people, or already is for that many.
+    /// </summary>
+    public static RecipeDto ForServings(RecipeDto recipe, int servings)
+    {
+        ArgumentNullException.ThrowIfNull(recipe);
+        if (!recipe.CanScale || servings <= 0 || servings == recipe.Servings)
+        {
+            return recipe;
+        }
+
+        var factor = Factor(recipe, servings);
+        return recipe with
+        {
+            Servings = servings,
+            Ingredients = [.. recipe.Ingredients.Select(i => ScaleLine(i, factor))],
+        };
+    }
+
+    private static RecipeIngredientDto ScaleLine(RecipeIngredientDto ingredient, double factor)
+    {
+        if (ingredient.IsHeading)
+        {
+            return ingredient;
+        }
+
+        if (ingredient.Quantity is { } quantity)
+        {
+            return ingredient with { Quantity = quantity * factor, Amount = FormatQuantity(quantity * factor) };
+        }
+
+        var range = RangePattern().Match(ingredient.Amount);
+        return range.Success
+            && TryReadNumber(range.Groups[1].Value, out var low)
+            && TryReadNumber(range.Groups[2].Value, out var high)
+            ? ingredient with { Amount = $"{FormatQuantity(low * factor)}-{FormatQuantity(high * factor)}" }
+            : ingredient;
+    }
+
+    private static bool TryReadNumber(string text, out double value) =>
+        double.TryParse(text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value) && value > 0;
+
+    [GeneratedRegex(@"^\s*(\d+(?:[.,]\d+)?)\s*[-–]\s*(\d+(?:[.,]\d+)?)\s*$")]
+    private static partial Regex RangePattern();
 
     public static IReadOnlyList<ScaledIngredient> Scale(IEnumerable<RecipeIngredientDto> ingredients, double factor) =>
     [

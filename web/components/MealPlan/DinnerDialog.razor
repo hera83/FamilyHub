@@ -1,6 +1,7 @@
 @*
     A planned dish (main course, starter or dessert): the dish first (photo, time, ingredients), then what can be done –
     change it, remove it (with "Fortryd") or print the recipe. Moving a day's dinner is done by dragging it in the week.
+    The amounts are for the number of people the family cooks for (Servings), like the shopping list – also on paper.
 *@
 @inject IPrintJobManager Printing
 @inject IToastService Toasts
@@ -16,14 +17,14 @@
                     <span>@dish.Course.Label() · @DayLabel(dish.Date)</span>
                 </p>
 
-                @if (Recipe is { } recipe)
+                @if (Shown is { } recipe)
                 {
                     @if (recipe.ImageUrl is { } image)
                     {
                         <img class="mp-details__image" src="@image" alt="" onerror="this.remove()" />
                     }
 
-                    @if (Facts(recipe) is { Count: > 0 } facts)
+                    @if (Facts(recipe, Recipe!) is { Count: > 0 } facts)
                     {
                         <p class="mp-details__facts">
                             @foreach (var (icon, text) in facts)
@@ -72,7 +73,7 @@
         }
     </ChildContent>
     <Footer>
-        @if (Recipe is { } printable && printConfigured)
+        @if (Shown is { } printable && printConfigured)
         {
             <div class="mp-details__print">
                 <HubButton Variant="ButtonVariant.Secondary" Icon="IconName.Printer" OnClick="() => PrintAsync(printable)"
@@ -93,6 +94,10 @@
     [Parameter]
     public RecipeDto? Recipe { get; set; }
 
+    /// <summary>How many people the family cooks for (<c>IMealPlanManager.Servings</c>). 0 = the recipe's own number.</summary>
+    [Parameter]
+    public int Servings { get; set; }
+
     [Parameter]
     public DateOnly Today { get; set; }
 
@@ -109,12 +114,15 @@
 
     private string DialogTitle => Dish is { } dish ? DinnerLook.Title(dish, Recipe) : "";
 
+    /// <summary>The recipe worked out for <see cref="Servings"/> – what the screen shows and the printer gets.</summary>
+    private RecipeDto? Shown => Recipe is { } recipe ? RecipeMath.ForServings(recipe, Servings) : null;
+
     private string DayLabel(DateOnly day) =>
         Math.Abs(day.DayNumber - Today.DayNumber) <= 1
             ? $"{DanishFormatHelper.RelativeDay(day, Today).ToLower(DanishFormatHelper.Culture)}, {DanishFormatHelper.LongDate(day).ToLower(DanishFormatHelper.Culture)}"
             : DanishFormatHelper.LongDate(day).ToLower(DanishFormatHelper.Culture);
 
-    private static IReadOnlyList<(IconName Icon, string Text)> Facts(RecipeDto recipe)
+    private IReadOnlyList<(IconName Icon, string Text)> Facts(RecipeDto recipe, RecipeDto original)
     {
         var facts = new List<(IconName, string)>();
         if (recipe.TimeText is { } time)
@@ -124,7 +132,12 @@
 
         if (recipe.ServingsText is { } servings)
         {
-            facts.Add((IconName.Users, servings));
+            // "5 personer · opskriften er til 4": the family can see the amounts were worked out.
+            facts.Add((IconName.Users, recipe.Servings == original.Servings ? servings : $"{servings} · opskriften er til {original.Servings}"));
+        }
+        else if (Servings > 0)
+        {
+            facts.Add((IconName.Users, "Mængderne er som i opskriften"));
         }
 
         if (recipe.Difficulty is { } difficulty)

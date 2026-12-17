@@ -100,6 +100,13 @@
                         </section>
                     }
 
+                    @if (list.NotScaled.Count > 0)
+                    {
+                        <p class="sl-group__text">
+                            Som i opskriften (intet antal personer): @string.Join(", ", list.NotScaled.Select(d => d.Title).Distinct())
+                        </p>
+                    }
+
                     @if (list.WithoutIngredients.Count > 0)
                     {
                         <p class="sl-group__text">
@@ -173,7 +180,14 @@
                 1 => "1 ret",
                 var n => $"{n} retter",
             };
-            return loading ? days : $"{days} · {dishes}";
+            if (loading)
+            {
+                return days;
+            }
+
+            return list.Dishes.Count > 0 && list.Servings > 0
+                ? $"{days} · {dishes} til {MealPlanRules.ServingsText(list.Servings)}"
+                : $"{days} · {dishes}";
         }
     }
 
