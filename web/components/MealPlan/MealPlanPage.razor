@@ -49,7 +49,7 @@
             </div>
         </div>
 
-        <MealPlanWeek Days="days" Dishes="dishes" FindRecipe="Recipes.Find" Today="today" Loading="loading"
+        <MealPlanWeek Days="days" Dishes="dishes" FindRecipe="Recipes.Find" Servings="MealPlan.Servings" Today="today" Loading="loading"
                       OnDishSelected="ShowDish" OnAdd="AddDish" OnMove="MoveAsync" OnSwipe="Step" />
 
         @if (dishes.Count > 0)
@@ -59,14 +59,14 @@
     </ChildContent>
 </HubPage>
 
-<RecipePickerDialog Day="pickerDay" @bind-Course="pickerCourse" Replacing="pickerReplacing" TakenCourses="PickerTaken" Servings="MealPlan.Servings"
+<RecipePickerDialog Day="pickerDay" @bind-Course="pickerCourse" Replacing="pickerReplacing" TakenCourses="PickerTaken" Servings="ServingsOn(pickerDay)"
                     CurrentRecipeId="@(pickerReplacing ? Find(pickerDay, pickerCourse)?.RecipeId : null)"
                     CurrentMambenoId="@(pickerReplacing ? Find(pickerDay, pickerCourse)?.MambenoRecipe?.MambenoId : null)"
                     OnPickRecipe="PickRecipeAsync" OnPickText="PickTextAsync" OnClose="() => pickerDay = null" />
 
 <ShoppingListDialog @bind-Open="shoppingOpen" Week="monday" Today="today" />
 
-<DinnerDialog Dish="Shown" Recipe="@(Shown?.RecipeFrom(Recipes.Find))" Servings="MealPlan.Servings" Today="today"
+<DinnerDialog Dish="Shown" Recipe="@(Shown?.RecipeFrom(Recipes.Find))" Servings="ServingsOn(shown?.Day)" FamilyServings="MealPlan.Servings" Today="today"
               OnChange="ChangeDish" OnRemove="RemoveAsync" OnClose="() => shown = null" />
 
 @code {
@@ -179,6 +179,10 @@
 
     private DinnerDto? Find(DateOnly? day, DinnerCourse course) =>
         day is { } d ? DishesOn(d).FirstOrDefault(x => x.Course == course) : null;
+
+    /// <summary>How many people a day's dinner is for: its own number (set in the dish's dialog), or the family's.</summary>
+    private int ServingsOn(DateOnly? day) =>
+        day is { } d ? MealPlanRules.DayServings(DishesOn(d), MealPlan.Servings) : MealPlan.Servings;
 
     private void ShowDish(DinnerDto dish) => shown = (dish.Date, dish.Course);
 

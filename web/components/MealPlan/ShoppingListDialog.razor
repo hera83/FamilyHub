@@ -186,8 +186,25 @@
             }
 
             return list.Dishes.Count > 0 && list.Servings > 0
-                ? $"{days} · {dishes} til {MealPlanRules.ServingsText(list.Servings)}"
+                ? $"{days} · {dishes} til {MealPlanRules.ServingsText(list.Servings)}{OtherServingsText}"
                 : $"{days} · {dishes}";
+        }
+    }
+
+    /// <summary>" · tirsdag til 4 og torsdag til 8": the days whose dinner is for another number than the family's.</summary>
+    private string OtherServingsText
+    {
+        get
+        {
+            var days = list.OtherServings
+                .Select(d => $"{d.Date.ToString("dddd", DanishFormatHelper.Culture)} til {d.Servings}")
+                .ToList();
+            return days.Count switch
+            {
+                0 => "",
+                1 => $" · {days[0]}",
+                _ => $" · {string.Join(", ", days[..^1])} og {days[^1]}",
+            };
         }
     }
 

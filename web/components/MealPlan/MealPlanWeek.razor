@@ -1,7 +1,7 @@
 @*
     The week's dinners as seven columns, Monday to Sunday – like the calendar's week.
     Each day shows its dishes in menu order: the main course big (with photo), a starter and a dessert as small cards
-    with their course on top. Tap a dish to see it; tap an empty day – or the small "Tilføj" under the dishes – to add one.
+    with their course on top. A day with its own number of people (not the family's) has a small badge above its dishes. Tap a dish to see it; tap an empty day – or the small "Tilføj" under the dishes – to add one.
     Swipe sideways for the previous/next week. Hold a dish and drag it to another day to move the whole dinner – starter,
     main course and dessert go together; if that day has dishes, the two days swap. The arrows change week too.
     The gestures live in MealPlanWeek.razor.js.
@@ -38,6 +38,16 @@
                 }
                 else
                 {
+                    @if (Servings > 0 && MealPlanRules.DayOverride(dishes) is { } own && own != Servings)
+                    {
+                        @* Seen without opening the dish – so the day isn't forgotten when the shopping list is made. *@
+                        <HubBadge Tone="HubTone.Info" Class="mp-day__servings">
+                            <Icon Name="IconName.Users" />
+                            <span class="mp-day__servings-number" aria-hidden="true">@own</span>
+                            <span class="visually-hidden">Mad til @MealPlanRules.ServingsText(own)</span>
+                        </HubBadge>
+                    }
+
                     @* The day's dishes together: what a drag lifts and moves. *@
                     <div class="mp-menu" data-dinner="@Iso(day)">
                     @foreach (var dish in dishes)
@@ -112,6 +122,10 @@
     /// <summary>Looks a recipe up in the local copy of the recipe book. A recipe from Mambeno comes with its dish.</summary>
     [Parameter, EditorRequired]
     public Func<int, RecipeDto?> FindRecipe { get; set; } = id => null;
+
+    /// <summary>How many people the family cooks for (<c>IMealPlanManager.Servings</c>). A day with another number gets a badge. 0 = none.</summary>
+    [Parameter]
+    public int Servings { get; set; }
 
     [Parameter]
     public DateOnly Today { get; set; }

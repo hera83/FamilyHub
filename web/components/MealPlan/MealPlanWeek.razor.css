@@ -139,6 +139,21 @@
     }
 }
 
+/* A day with its own number of people: a small badge above its dishes (the day's head is full in 1024x768). */
+.mp-day__body ::deep .mp-day__servings {
+    align-self: flex-start;
+    padding: 0 var(--hub-space-2);
+}
+
+.mp-day__body ::deep .mp-day__servings .hub-icon {
+    width: 1rem;
+    height: 1rem;
+}
+
+.mp-day--past .mp-day__body ::deep .mp-day__servings {
+    opacity: 0.6;
+}
+
 /* The day's dishes together – lifted and moved as one by a drag. */
 .mp-menu {
     display: flex;

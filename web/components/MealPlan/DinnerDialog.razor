@@ -1,10 +1,13 @@
 @*
     A planned dish (main course, starter or dessert): the dish first (photo, time, ingredients), then what can be done –
     change it, remove it (with "Fortryd") or print the recipe. Moving a day's dinner is done by dragging it in the week.
-    The amounts are for the number of people the family cooks for (Servings), like the shopping list – also on paper.
+    The amounts are for the day's number of people (Servings), like the shopping list – also on paper. The day's number can be
+    changed here for this one day ("Mad til"); it is saved at once for the whole dinner, and the amounts follow.
 *@
 @inject IPrintJobManager Printing
+@inject IMealPlanManager MealPlan
 @inject IToastService Toasts
+@inject ILogger<DinnerDialog> Logger
 @implements IDisposable
 
 <HubDialog Open="Dish is not null" OpenChanged="OnOpenChanged" Title="@DialogTitle">
@@ -32,6 +35,11 @@
                                 <span class="mp-details__fact"><Icon Name="icon" /><span>@text</span></span>
                             }
                         </p>
+                    }
+
+                    @if (ShowsStepper)
+                    {
+                        @ServingsStepper
                     }
 
                     @if (recipe.Ingredients.Count > 0)
@@ -69,6 +77,12 @@
                 {
                     <p class="hub-muted">Egen ret – den findes ikke i opskriftsbogen.</p>
                 }
+
+                @* A dish without a recipe has nothing to work out, but a day with its own number can be set back here. *@
+                @if (Shown is null && ShowsStepper)
+                {
+                    @ServingsStepper
+                }
             </div>
         }
     </ChildContent>
@@ -97,9 +111,16 @@
     [Parameter]
     public RecipeDto? Recipe { get; set; }
 
-    /// <summary>How many people the family cooks for (<c>IMealPlanManager.Servings</c>). 0 = the recipe's own number.</summary>
+    /// <summary>
+    /// How many people the day's dinner is for (<c>MealPlanRules.DayServings</c>): the day's own number, or the family's. 0 = the
+    /// recipe's own number, and nothing to change.
+    /// </summary>
     [Parameter]
     public int Servings { get; set; }
+
+    /// <summary>How many people the family cooks for (<c>IMealPlanManager.Servings</c>) – named in the help under "Mad til".</summary>
+    [Parameter]
+    public int FamilyServings { get; set; }
 
     [Parameter]
     public DateOnly Today { get; set; }
@@ -117,8 +138,86 @@
 
     private string DialogTitle => Dish is { } dish ? DinnerLook.Title(dish, Recipe) : "";
 
-    /// <summary>The recipe worked out for <see cref="Servings"/> – what the screen shows and the printer gets.</summary>
-    private RecipeDto? Shown => Recipe is { } recipe ? RecipeMath.ForServings(recipe, Servings) : null;
+    /// <summary>The recipe worked out for the day's number – what the screen shows and the printer gets.</summary>
+    private RecipeDto? Shown => Recipe is { } recipe ? RecipeMath.ForServings(recipe, servings) : null;
+
+    // ------------------------------------------------------------------ the day's number of people
+
+    /// <summary>What "Mad til" shows: set at once when tapped, so the amounts follow while it is saved.</summary>
+    private int servings;
+    private int servingsParameter = -1;
+    private (DateOnly, DinnerCourse)? servingsDish;
+    private bool keepStepper;
+    private int saving;
+
+    /// <summary>
+    /// "Mad til" for a dish with a recipe – and for one without, when the day had its own number as the dialog opened, so it can
+    /// be set back (and it stays while the dialog is open).
+    /// </summary>
+    private bool ShowsStepper => servings > 0 && (Recipe is not null || keepStepper);
+
+    private RenderFragment ServingsStepper => @<NumberStepper TValue="int" Class="mp-details__servings" Label="Mad til" Value="servings"
+                                                             ValueChanged="SetServingsAsync" Min="MealPlanRules.MinServings" Max="MealPlanRules.MaxServings"
+                                                             Format="MealPlanRules.ServingsText" DecreaseLabel="Færre personer" IncreaseLabel="Flere personer"
+                                                             Help="@ServingsHelp" />;
+
+    private string ServingsHelp
+    {
+        get
+        {
+            var help = FamilyServings > 0
+                ? $"Kun denne dags aftensmad. Ellers laver I mad til {MealPlanRules.ServingsText(FamilyServings)}."
+                : "Kun denne dags aftensmad.";
+            return Recipe switch
+            {
+                null => help,
+                { Servings: > 0 } recipe => $"{help} Opskriften er til {recipe.Servings}.",
+                _ => $"{help} Opskriften har intet antal personer, så mængderne er som i den.",
+            };
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        (DateOnly, DinnerCourse)? dish = Dish is { } d ? (d.Date, d.Course) : null;
+        if (dish != servingsDish)
+        {
+            servings = Servings;
+            keepStepper = Recipe is null && Servings > 0 && FamilyServings > 0 && Servings != FamilyServings;
+        }
+        else if (saving == 0 && Servings != servingsParameter)
+        {
+            // Saved – here or on another screen. While a tap is being saved, the stepper keeps what was tapped.
+            servings = Servings;
+        }
+
+        servingsParameter = Servings;
+        servingsDish = dish;
+    }
+
+    // The amounts change at once, so no message (the feedback standard). A failure shows an error toast and goes back.
+    private async Task SetServingsAsync(int value)
+    {
+        if (Dish is not { } dish)
+        {
+            return;
+        }
+
+        var chosen = Math.Clamp(value, MealPlanRules.MinServings, MealPlanRules.MaxServings);
+        servings = chosen;
+        saving++;
+        try
+        {
+            if (!await Toasts.TryAsync(() => MealPlan.SetDayServingsAsync(dish.Date, chosen), "Antallet blev ikke gemt", Logger))
+            {
+                servings = Servings;
+            }
+        }
+        finally
+        {
+            saving--;
+        }
+    }
 
     private string DayLabel(DateOnly day) =>
         Math.Abs(day.DayNumber - Today.DayNumber) <= 1
@@ -133,12 +232,13 @@
             facts.Add((IconName.Clock, time));
         }
 
-        if (recipe.ServingsText is { } servings)
+        // With "Mad til" the number of people – and what the recipe is written for – stands there instead.
+        if (!ShowsStepper && recipe.ServingsText is { } text)
         {
             // "5 personer · opskriften er til 4": the family can see the amounts were worked out.
-            facts.Add((IconName.Users, recipe.Servings == original.Servings ? servings : $"{servings} · opskriften er til {original.Servings}"));
+            facts.Add((IconName.Users, recipe.Servings == original.Servings ? text : $"{text} · opskriften er til {original.Servings}"));
         }
-        else if (Servings > 0)
+        else if (!ShowsStepper && servings > 0)
         {
             facts.Add((IconName.Users, "Mængderne er som i opskriften"));
         }
