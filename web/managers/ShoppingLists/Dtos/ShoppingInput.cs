@@ -28,4 +28,10 @@ public sealed record ShoppingInput
 
     /// <summary>This week's marks by grocery key.</summary>
     public IReadOnlyDictionary<string, ShoppingMarkFlags> Marks { get; init; } = new Dictionary<string, ShoppingMarkFlags>();
+
+    /// <summary>
+    /// Mambeno's ingredients by name, true = staple (<see cref="Rules.StapleRules.Index"/>). Null = the list has not been fetched,
+    /// so the catalogue says which groceries are staples.
+    /// </summary>
+    public IReadOnlyDictionary<string, bool>? StapleIndex { get; init; }
 }

@@ -49,6 +49,8 @@ public class WebDbContext(DbContextOptions<WebDbContext> options) : DbContext(op
 
     public DbSet<MealPlanPreference> MealPlanPreferences => Set<MealPlanPreference>();
 
+    public DbSet<MambenoIngredientSnapshot> MambenoIngredientSnapshots => Set<MambenoIngredientSnapshot>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

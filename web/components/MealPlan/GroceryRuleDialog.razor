@@ -1,7 +1,7 @@
 @*
-    How the family buys a grocery: a staple they always have, the total ("1,3 kg") or whole packs in the sizes their shop
-    has ("800 g + 500 g") – and where it is in the shop. Everything is chosen with switches, choices and steppers;
-    the preview shows what the list will say. Saved for every week.
+    How the family buys a grocery: the total ("1,3 kg") or whole packs in the sizes their shop has ("800 g + 500 g") – and
+    where it is in the shop. Everything is chosen with choices and steppers; the preview shows what the list will say. Saved for
+    every week. Whether it is a staple is not chosen here: Mambeno's ingredient list says so, and the dialog only explains it.
 *@
 
 <HubDialog Open="Line is not null" OpenChanged="OnOpenChanged" Title="@(Line?.Name ?? "")" CloseOnBackdrop="false">
@@ -10,10 +10,15 @@
         {
             <p class="hub-muted">@NeedText(line)</p>
 
-            <HubSwitch Label="Basisvare" Description="I har den som regel. Den kommer kun på listen, når I trykker på den under Basisvarer."
-                       @bind-Value="staple" />
+            @if (line.IsStaple)
+            {
+                <InfoBox Tone="HubTone.Neutral" Title="Basisvare" Icon="IconName.Info">
+                    I har den som regel, så den kommer kun på listen, når I trykker på den under Basisvarer.
+                    Mambenos ingrediensliste bestemmer, hvilke varer der er basisvarer.
+                </InfoBox>
+            }
 
-            @if (!staple && measure is { } m)
+            @if (measure is { } m)
             {
                 <HubChoice TValue="BuyMode" Label="Sådan købes den" Options="ModeOptions" Value="mode" ValueChanged="OnModeChanged" />
 
@@ -72,7 +77,6 @@
         [.. GrocerySections.ShopOrder.Select(s => new ChoiceOption<GrocerySection>(s, s.Label()))];
 
     private string? shownKey;
-    private bool staple;
     private BuyMode mode;
     private Measure? measure;
     private List<double> sizes = [];
@@ -108,7 +112,6 @@
         }
 
         var rule = line.Rule;
-        staple = rule.IsStaple;
         mode = rule.UsesPacks ? BuyMode.Packs : BuyMode.Total;
         section = rule.Section;
 
@@ -163,7 +166,6 @@
     private GroceryRuleDto Draft(ShoppingLine line) => new()
     {
         Key = line.Key,
-        IsStaple = staple,
         Mode = mode,
         PackMeasure = mode == BuyMode.Packs ? measure : null,
         PackSizes = mode == BuyMode.Packs ? [.. sizes.Distinct().OrderDescending()] : [],

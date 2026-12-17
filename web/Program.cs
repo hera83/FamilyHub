@@ -65,6 +65,8 @@ using web.Repositories.LegacyImports;
 using web.Repositories.LegacyImports.Interfaces;
 using web.Repositories.Logs;
 using web.Repositories.Logs.Interfaces;
+using web.Repositories.MambenoIngredientSnapshots;
+using web.Repositories.MambenoIngredientSnapshots.Interfaces;
 using web.Repositories.MealPlanPreferences;
 using web.Repositories.MealPlanPreferences.Interfaces;
 using web.Repositories.RecipeBookSnapshots;
@@ -194,6 +196,7 @@ builder.Services.AddSingleton<IGlucosePreferenceRepository, GlucosePreferenceRep
 builder.Services.AddSingleton<IFamilyListRepository, FamilyListRepository>();
 builder.Services.AddSingleton<IGlucoseDeviceRepository, GlucoseDeviceRepository>();
 builder.Services.AddSingleton<IMealPlanPreferenceRepository, MealPlanPreferenceRepository>();
+builder.Services.AddSingleton<IMambenoIngredientSnapshotRepository, MambenoIngredientSnapshotRepository>();
 
 // Import of the old data from before app.db (infrastructure/LegacyData). The imports run in this order: the keys first.
 builder.Services.AddSingleton<LegacyDataFolder>();
@@ -252,6 +255,7 @@ builder.Services.AddHostedService<LogCleanupWorker>();
 builder.Services.AddHostedService<PrintJobWorker>();
 builder.Services.AddHostedService<CalendarSyncWorker>();
 builder.Services.AddHostedService<RecipeSyncWorker>();
+builder.Services.AddHostedService<IngredientSyncWorker>();
 builder.Services.AddHostedService<GlucoseSyncWorker>();
 builder.Services.AddHostedService<SchoolCalendarSyncWorker>();
 
@@ -298,14 +302,15 @@ await using (var scope = app.Services.CreateAsyncScope())
     await DataSeeder.SeedAsync(dbContext);
     await scope.ServiceProvider.GetRequiredService<LegacyDataImporter>().RunAsync();
 
-    // The household, the calendar, the school, the recipe book, the meal plan's settings, the glucose settings and the sensors and
-    // infusion sets are read once here, so every screen has them from the first request.
+    // The household, the calendar, the school, the recipe book, the meal plan's settings, the copy of Mambeno's ingredient list (the
+    // staples), the glucose settings and the sensors and infusion sets are read once here, so every screen has them from the first request.
     await scope.ServiceProvider.GetRequiredService<IHouseholdManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<ICalendarManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<ISchoolScheduleManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<ISchoolCalendarManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<IRecipeManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<IMealPlanManager>().LoadAsync();
+    await scope.ServiceProvider.GetRequiredService<IShoppingListManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<IGlucoseManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<IGlucoseDeviceManager>().LoadAsync();
 }

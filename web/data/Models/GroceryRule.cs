@@ -10,6 +10,10 @@ public class GroceryRule : EntityBase
 
     public string Key { get; set; } = string.Empty;
 
+    /// <summary>
+    /// The family's own staple choice from before Mambeno's ingredient list decided the staples. Kept so nothing of the family's
+    /// data is lost, but no longer read or written by the app.
+    /// </summary>
     public bool IsStaple { get; set; }
 
     public BuyMode Mode { get; set; }

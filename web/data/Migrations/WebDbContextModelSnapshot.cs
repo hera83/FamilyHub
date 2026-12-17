@@ -527,6 +527,28 @@ namespace web.data.Migrations
                     b.ToTable("ListSections");
                 });
 
+            modelBuilder.Entity("web.Data.Models.MambenoIngredientSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(16777216)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("MambenoIngredientSnapshots");
+                });
+
             modelBuilder.Entity("web.Data.Models.MealPlanPreference", b =>
                 {
                     b.Property<Guid>("Id")

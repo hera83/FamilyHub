@@ -1,10 +1,13 @@
 @*
     Madplan-indstillinger: how many people the family cooks for. The shopping list, the dishes' amounts on the meal plan, the printed
     recipe and the inspiration from Mambeno follow it. Shared by every screen (MealPlanManager), so another screen's change shows here.
+    Basisvarer: where the shopping list's staples come from (Mambeno's ingredient list, ShoppingListManager) and how fresh the copy is.
 *@
 @attribute [Microsoft.AspNetCore.Components.Route(MealPlanRoutes.SettingsPath)]
 @implements IDisposable
 @inject IMealPlanManager MealPlan
+@inject IShoppingListManager Shopping
+@inject IHubClock Clock
 @inject IToastService Toasts
 @inject ILogger<MealPlanSettingsPage> Logger
 
@@ -17,15 +20,74 @@
                            Help="@($"De fleste opskrifter er skrevet til {MealPlanRules.DefaultServings}. En opskrift uden antal personer bruges, som den er.")" />
         </HubCard>
     </HubSection>
+
+    <HubSection Title="Basisvarer" Description="Varer, I som regel har (salt, olie, mel), kommer kun på indkøbslisten, når I trykker på dem under Basisvarer. Mambenos ingrediensliste bestemmer, hvilke varer det er.">
+        @* No button while Mambeno is not set up: there is nothing to fetch from. *@
+        <HubCard Footer="@(staples.Problem is MambenoProblem.NotConfigured ? null : RefreshButton)">
+            <ChildContent>
+                @switch (staples.Problem)
+                {
+                    case MambenoProblem.NotConfigured:
+                        <InfoBox Tone="HubTone.Neutral" Title="Mambeno er ikke sat op">@FallbackText</InfoBox>
+                        break;
+                    case MambenoProblem.Offline:
+                        <InfoBox Tone="HubTone.Warning" Icon="IconName.WifiOff" Title="@staples.ProblemMessage">@FallbackText Family Hub prøver igen af sig selv.</InfoBox>
+                        break;
+                    case { } :
+                        <InfoBox Tone="HubTone.Warning" Title="Ingredienslisten kunne ikke hentes">@staples.ProblemMessage @FallbackText Family Hub prøver igen af sig selv.</InfoBox>
+                        break;
+                }
+                <p>@CountText</p>
+                @if (FetchedText is { } fetched)
+                {
+                    <p class="hub-muted hub-small">@fetched</p>
+                }
+            </ChildContent>
+        </HubCard>
+    </HubSection>
 </HubPage>
 
 @code {
     private int servings;
+    private StapleSyncStatus staples = StapleSyncStatus.Never;
 
     protected override void OnInitialized()
     {
         servings = MealPlan.Servings;
+        staples = Shopping.StapleStatus;
         MealPlan.Changed += OnMealPlanChanged;
+        Shopping.Changed += OnShoppingChanged;
+    }
+
+    private string CountText => staples.Ingredients > 0
+        ? $"{staples.Staples:N0} af {staples.Ingredients:N0} ingredienser i Mambeno er basisvarer."
+        : "Ingredienslisten er ikke hentet endnu, så basisvarerne kommer fra Family Hubs eget varekatalog.";
+
+    // What the list uses while Mambeno cannot be asked: the copy it has, or the catalogue.
+    private string FallbackText => staples.Ingredients > 0 && staples.LastSuccess is { } last
+        ? $"Basisvarerne følger ingredienslisten fra {When(last)}."
+        : "Basisvarerne kommer fra Family Hubs eget varekatalog.";
+
+    private string? FetchedText => staples.LastSuccess is { } last && staples.Problem is null
+        ? $"Hentet {When(last)}. Hentes igen af sig selv."
+        : null;
+
+    // "i dag kl. 14:30", "i går kl. 09:05", "tor 17. dec kl. 08:00" – in the household's time.
+    private string When(DateTimeOffset time)
+    {
+        var local = TimeZoneInfo.ConvertTime(time, Clock.TimeZone);
+        var day = DanishFormatHelper.RelativeDay(DateOnly.FromDateTime(local.DateTime), Clock.Today);
+        return $"{day.ToLower(DanishFormatHelper.Culture)} kl. {DanishFormatHelper.Time(TimeOnly.FromDateTime(local.DateTime))}";
+    }
+
+    private RenderFragment RefreshButton =>
+        @<HubButton Icon="IconName.Refresh" OnClick="RefreshStaplesAsync" ErrorMessage="Ingredienslisten blev ikke hentet">Hent nu</HubButton>;
+
+    // A failed fetch keeps the copy and shows why in the InfoBox above – no toast. Only an unexpected error gets one (HubButton).
+    private async Task RefreshStaplesAsync()
+    {
+        await Shopping.RefreshStaplesAsync();
+        staples = Shopping.StapleStatus;
     }
 
     // The new number is visible at once – no message. Only a failure gets a toast (and the number goes back).
@@ -44,5 +106,15 @@
         StateHasChanged();
     });
 
-    public void Dispose() => MealPlan.Changed -= OnMealPlanChanged;
+    private void OnShoppingChanged() => _ = InvokeAsync(() =>
+    {
+        staples = Shopping.StapleStatus;
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        MealPlan.Changed -= OnMealPlanChanged;
+        Shopping.Changed -= OnShoppingChanged;
+    }
 }

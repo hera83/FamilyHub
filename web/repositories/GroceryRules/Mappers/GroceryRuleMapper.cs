@@ -10,7 +10,6 @@ public static class GroceryRuleMapper
     public static GroceryRuleDto ToDto(this GroceryRule entity) => new()
     {
         Key = entity.Key,
-        IsStaple = entity.IsStaple,
         Mode = entity.Mode,
         PackMeasure = entity.PackMeasure,
         PackSizes = ParsePackSizes(entity.PackSizes),
@@ -24,10 +23,12 @@ public static class GroceryRuleMapper
         return entity;
     }
 
-    /// <summary>Every field but the key, which is the row's identity.</summary>
+    /// <summary>
+    /// Every field but the key, which is the row's identity. <see cref="GroceryRule.IsStaple"/> is left as it is: the family's old
+    /// choice stays in the table, but Mambeno's ingredient list decides the staples now.
+    /// </summary>
     public static void ApplyTo(this GroceryRuleDto dto, GroceryRule entity)
     {
-        entity.IsStaple = dto.IsStaple;
         entity.Mode = dto.Mode;
         entity.PackMeasure = dto.PackMeasure;
         entity.PackSizes = FormatPackSizes(dto.PackSizes);

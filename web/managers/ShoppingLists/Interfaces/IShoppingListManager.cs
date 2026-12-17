@@ -8,15 +8,32 @@ namespace web.Managers.ShoppingLists.Interfaces;
 
 public interface IShoppingListManager
 {
-    /// <summary>Raised after fixed items, rules or marks changed. May come from any thread – use <c>InvokeAsync</c>.</summary>
+    /// <summary>
+    /// Raised after fixed items, rules or marks changed, and after every fetch of Mambeno's ingredient list (the staples may have
+    /// changed). May come from any thread – use <c>InvokeAsync</c>.
+    /// </summary>
     event Action? Changed;
+
+    /// <summary>Where the staples come from: the copy of Mambeno's ingredient list and how fresh it is (Madplan-indstillinger).</summary>
+    StapleSyncStatus StapleStatus { get; }
+
+    /// <summary>Reads the copy of Mambeno's ingredient list from app.db. Called once at start-up (Program.cs).</summary>
+    Task LoadAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetches Mambeno's whole ingredient list (every page) and saves the copy when it changed. False when Mambeno is not set up or
+    /// the fetch failed: the copy is kept, <see cref="StapleStatus"/> says why, and the failure is logged once. Used by
+    /// <c>IngredientSyncWorker</c> and "Hent igen".
+    /// </summary>
+    Task<bool> RefreshStaplesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The shopping list for the week containing <paramref name="week"/>, with the dishes from <paramref name="from"/>
     /// (a day in the week; earlier days are left out – e.g. the rest of this week). <paramref name="recipes"/> is the recipe
     /// book (<c>IRecipeManager.Recipes</c>): planned recipes not in it are dishes without ingredients. The amounts are for the
     /// number of people the family cooks for (<c>IMealPlanManager.Servings</c>, read from app.db). The list does not change by itself
-    /// when that number changes: <c>IMealPlanManager.Changed</c> says so.
+    /// when that number changes: <c>IMealPlanManager.Changed</c> says so. Staples follow Mambeno's ingredient list (<see cref="StapleStatus"/>),
+    /// and the catalogue until it has been fetched.
     /// </summary>
     Task<ShoppingList> GetAsync(DateOnly week, DateOnly from, IEnumerable<RecipeDto> recipes, CancellationToken cancellationToken = default);
 

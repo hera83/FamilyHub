@@ -9,7 +9,8 @@ namespace web.Infrastructure.LegacyData;
 
 /// <summary>
 /// The family's own way of buying groceries from the table <c>GroceryRules</c> in <c>madplan/madplan.db</c>. Values the app no longer
-/// knows fall back to the defaults (the total, no packs, the section "Andet").
+/// knows fall back to the defaults (the total, no packs, the section "Andet"). The old staple choice is not moved: Mambeno's ingredient
+/// list decides the staples.
 /// </summary>
 public class GroceryRulesImport(IGroceryRuleRepository groceryRuleRepository) : ILegacyDataImport
 {
@@ -42,7 +43,6 @@ public class GroceryRulesImport(IGroceryRuleRepository groceryRuleRepository) : 
             rules.Add(new GroceryRuleDto
             {
                 Key = key,
-                IsStaple = LegacyMealPlanDatabase.Integer(row, "IsStaple") is { } staple && staple != 0,
                 Mode = LegacyMealPlanDatabase.EnumValue<BuyMode>(row, "Mode") ?? BuyMode.Total,
                 PackMeasure = LegacyMealPlanDatabase.EnumValue<Measure>(row, "PackMeasure"),
                 PackSizes = GroceryRuleMapper.ParsePackSizes(LegacyMealPlanDatabase.Text(row, "PackSizes")),

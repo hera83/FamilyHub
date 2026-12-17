@@ -22,7 +22,8 @@ namespace web.Managers.ShoppingLists.Rules;
 /// <item>Groceries sold in packs are rounded up to whole packs: 1,3 l milk → "2 l", 320 g butter → "2 × 250 g",
 /// 1,3 kg minced beef with the family's pack sizes → "800 g + 500 g" (<see cref="PackPlanner"/>).</item>
 /// <item>Everything else shows the total ("1,3 kg hakket oksekød"); pieces are rounded up ("½ løg" → 1 stk).</item>
-/// <item>Staples (salt, pepper, oil) are kept off the list until the family marks them as missing.</item>
+/// <item>Staples (salt, pepper, oil) are kept off the list until the family marks them as missing. Mambeno's ingredient list says
+/// which they are (<see cref="StapleRules"/>); a line is a staple when every dish's ingredient in it is one.</item>
 /// </list>
 /// Pure functions – unit-tested.
 /// </summary>
@@ -74,7 +75,7 @@ public static partial class ShoppingCalculator
             needs.AddRange(NeedsFrom(recipe, recipe.Title, RecipeMath.Factor(recipe, input.Servings)));
         }
 
-        var lines = Combine(needs, input.Rules, input.Marks);
+        var lines = Combine(needs, input.Rules, input.Marks, input.StapleIndex);
         var comparer = StringComparer.Create(DanishFormatHelper.Culture, ignoreCase: true);
         return new ShoppingList
         {
@@ -135,7 +136,6 @@ public static partial class ShoppingCalculator
         return new GroceryRuleDto
         {
             Key = identity.Key,
-            IsStaple = identity.Grocery?.IsStaple ?? false,
             Mode = packs is { PackSizes.Count: > 0 } ? BuyMode.Packs : BuyMode.Total,
             PackMeasure = packs?.PackMeasure,
             PackSizes = [.. (packs?.PackSizes ?? []).OrderDescending()],
@@ -175,10 +175,12 @@ public static partial class ShoppingCalculator
     /// Adds up the needs per grocery (<see cref="GroceryCatalog.Identify"/>) into lines in the shop's order.
     /// Tap water is left out. Staples are included, flagged <see cref="ShoppingLine.IsStaple"/>.
     /// </summary>
+    /// <param name="stapleIndex">Mambeno's ingredients by name (<see cref="StapleRules.Index"/>). Null = the catalogue says which are staples.</param>
     public static IReadOnlyList<ShoppingLine> Combine(
         IEnumerable<GroceryNeed> needs,
         IReadOnlyDictionary<string, GroceryRuleDto> rules,
-        IReadOnlyDictionary<string, ShoppingMarkFlags> marks)
+        IReadOnlyDictionary<string, ShoppingMarkFlags> marks,
+        IReadOnlyDictionary<string, bool>? stapleIndex = null)
     {
         var groups = new Dictionary<string, (GroceryIdentity Identity, List<GroceryNeed> Needs)>(StringComparer.Ordinal);
         var order = new List<string>();
@@ -204,13 +206,14 @@ public static partial class ShoppingCalculator
         return
         [
             .. order
-                .Select(key => ToLine(groups[key].Identity, groups[key].Needs, rules.GetValueOrDefault(key), marks.GetValueOrDefault(key)))
+                .Select(key => ToLine(groups[key].Identity, groups[key].Needs, rules.GetValueOrDefault(key), marks.GetValueOrDefault(key), stapleIndex))
                 .OrderBy(l => l.Section.Position())
                 .ThenBy(l => l.Name, comparer),
         ];
     }
 
-    private static ShoppingLine ToLine(GroceryIdentity identity, List<GroceryNeed> needs, GroceryRuleDto? ownRule, ShoppingMarkFlags mark)
+    private static ShoppingLine ToLine(
+        GroceryIdentity identity, List<GroceryNeed> needs, GroceryRuleDto? ownRule, ShoppingMarkFlags mark, IReadOnlyDictionary<string, bool>? stapleIndex)
     {
         var rule = ownRule ?? DefaultRule(identity);
         var grocery = identity.IsExact ? identity.Grocery : null;
@@ -292,7 +295,9 @@ public static partial class ShoppingCalculator
         parts.AddRange(texts);
 
         var fixedNeed = needs.FirstOrDefault(n => n.IsFixed);
-        var isStaple = rule.IsStaple && fixedNeed is null;
+        // A fixed item is always bought; else Mambeno decides per ingredient, so "olie til friturestegning" (bought) and "olie"
+        // (a staple) in one line put it on the list.
+        var isStaple = fixedNeed is null && needs.All(n => StapleRules.IsStaple(n.Name, identity, stapleIndex));
         return new ShoppingLine
         {
             Key = identity.Key,
