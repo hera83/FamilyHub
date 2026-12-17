@@ -14,7 +14,7 @@ public static class MealPlanRules
     /// <summary>The fewest people the family can cook for.</summary>
     public const int MinServings = 1;
 
-    /// <summary>The most people the family can cook for (Mambeno can scale to 100).</summary>
+    /// <summary>The most people the family – or one day's dinner – can be for.</summary>
     public const int MaxServings = 20;
 
     /// <summary>Until the family chooses: most recipes are written for 4, so nothing changes.</summary>
@@ -41,6 +41,45 @@ public static class MealPlanRules
         /// </summary>
         public RecipeDto? RecipeFrom(Func<int, RecipeDto?> findInBook) =>
             dish.MambenoRecipe ?? (dish.RecipeId is { } id ? findInBook(id) : null);
+
+        /// <summary>
+        /// How many people the dish is for: the day's own number, or <paramref name="family"/> (<c>IMealPlanManager.Servings</c>) when
+        /// the day has none. A stored number outside the limits is kept within them.
+        /// </summary>
+        public int ServingsOr(int family) =>
+            dish.Servings is > 0 and var own ? Math.Clamp(own, MinServings, MaxServings) : family;
+    }
+
+    /// <summary>The day's own number of people (the same on every course), or null when the day follows the family's number.</summary>
+    public static int? DayOverride(IEnumerable<DinnerDto> dishes) =>
+        dishes.Select(d => d.Servings).FirstOrDefault(s => s is > 0) is { } own ? Math.Clamp(own, MinServings, MaxServings) : null;
+
+    /// <summary>How many people the day's dinner is for: its own number, or <paramref name="family"/>.</summary>
+    public static int DayServings(IEnumerable<DinnerDto> dishes, int family) => DayOverride(dishes) ?? family;
+
+    /// <summary>
+    /// The number a dish is saved with, so the day keeps one number: the day's other courses decide; on a day with no other courses
+    /// the dish keeps its own (a removed dish put back) or the one of the dish it replaces ("Skift ret").
+    /// </summary>
+    public static int? ServingsWhenSaved(DinnerDto dish, IReadOnlyCollection<DinnerDto> day)
+    {
+        var others = day.Where(d => d.Date == dish.Date && d.Course != dish.Course).ToList();
+        if (others.Count > 0)
+        {
+            return DayOverride(others);
+        }
+
+        return dish.Servings ?? day.FirstOrDefault(d => d.Date == dish.Date && d.Course == dish.Course)?.Servings;
+    }
+
+    /// <summary>
+    /// What a day's number of people is saved as: within the limits, and null when it is the family's number, so the day follows the
+    /// family if that changes later.
+    /// </summary>
+    public static int? StoredDayServings(int servings, int family)
+    {
+        var clamped = Math.Clamp(servings, MinServings, MaxServings);
+        return clamped == family ? null : clamped;
     }
 
     /// <summary>Trimmed, single spaces, capital first letter, at most <see cref="MaxTitleLength"/> characters. Null when nothing is left.</summary>

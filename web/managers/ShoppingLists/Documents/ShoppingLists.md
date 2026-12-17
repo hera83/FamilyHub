@@ -21,7 +21,7 @@
 | `RefreshStaplesAsync()` | Henter hele ingredienslisten (`SearchIngredientsAsync`, 500 pr. side, alle sider, hvert kald med timeout fra `Mambeno:RequestTimeoutSeconds`) og gemmer kopien, når den er ændret. `false`, når Mambeno ikke er sat op (intet kald), ikke kan nås, afviser nøglen, svarer med en fejl eller sender en tom liste: kopien beholdes, og fejlen logges én gang pr. nyt problem. Sender `Changed` efter hvert forsøg. Bruges af `IngredientSyncWorker` og **Hent nu**. |
 
 ## Regler (`Rules/`)
-- `ShoppingCalculator`: regner hver opskrift om til familiens antal personer (`RecipeMath.Factor`, også intervaller som "400-500 g", hvor det største tal bruges), lægger ugens ingredienser og faste varer sammen pr. vare og siger, hvad der skal købes. Faste varer regnes ikke om.
+- `ShoppingCalculator`: regner hver opskrift om til dens dags antal personer (`DinnerDto.Servings`, ellers familiens) (`RecipeMath.Factor`, også intervaller som "400-500 g", hvor det største tal bruges), lægger ugens ingredienser og faste varer sammen pr. vare og siger, hvad der skal købes. Faste varer regnes ikke om. `ShoppingList.OtherServings` er de dage med retter på listen, hvis middag er til et andet antal end familiens (`DinnerServings`).
 - `GroceryCatalog` og `GrocerySections`: de varer, appen kender, og butikkens rækkefølge.
 - `ShoppingUnits` og `PackPlanner`: enheder, omregning og hele pakker.
 - `FixedItemRules`: grænser, enheder, mængdetekst (`item.AmountText`, `item.IsEveryWeek`) og oprydning af en fast vare (`draft.Normalized()`).

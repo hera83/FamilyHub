@@ -116,6 +116,9 @@ namespace web.data.Migrations
                     b.Property<int?>("RecipeId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("Servings")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)

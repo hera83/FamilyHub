@@ -12,10 +12,12 @@
 | `SaveAsync(DinnerDto dish)` | Gemmer retten som dagens ret af den type. Erstatter en ret, der stod der. |
 | `DeleteAsync(DateOnly date, DinnerCourse course)` | Fjerner én ret og returnerer den (til "Fortryd"), eller `null`, hvis der ikke stod noget. |
 | `ReplaceDaysAsync(dates, dishes)` | Gør `dishes` til hele menuen på hver af `dates` i én gemning. Bruges, når to dage bytter menu. |
+| `SetServingsAsync(DateOnly date, int? servings)` | Sætter dagens antal personer (`null` = familiens) på alle dagens retter i én gemning og returnerer, hvor mange retter dagen har (0 = intet at sætte). |
 | `AnyAsync()` | Findes der retter? Bruges af importen af den gamle `madplan.db`. |
 | `AddRangeAsync(dishes)` | Tilføjer retterne i én gemning. Bruges af importen. |
 
 ## Faldgruber
 - Dato og ret-type er unikke. `ReplaceDaysAsync` lader rækkerne beholde dato og ret-type og skifter kun indholdet, så indekset aldrig brydes midt i en gemning.
+- `Servings` er dagens eget antal personer, når det ikke er familiens (`null` = familiens fra `MealPlanPreferences`). Det står på alle dagens retter, så det følger menuen, når dage flyttes eller byttes, og forsvinder med dagens sidste ret. `MealPlanManager` holder det ens på dagens retter. `SaveAsync` gemmer det, der står i Dto'en.
 - `Course` gemmes som tekst (`Main`, `Starter`, `Dessert`). `RecipeId` er opskriftsbogens id uden fremmednøgle. En slettet opskrift står stadig med sin titel.
 - `MambenoRecipe` er en ret fra Mambeno: hele opskriften (`RecipeDto` med `MambenoId`) som JSON i samme format som opskriftsbogens kopi, og `RecipeId` er da `null`. Den følger retten, når den flyttes, og fortryd giver den tilbage. JSON, der ikke kan læses, giver `null`, så retten står med sin titel som en egen ret. Mambeno-retter kopieres aldrig ind i opskriftsbogen.

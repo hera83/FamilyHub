@@ -55,6 +55,28 @@ public sealed class MealPlanManager(
         return clamped;
     }
 
+    public async Task<bool> SetDayServingsAsync(DateOnly date, int servings, CancellationToken cancellationToken = default)
+    {
+        int dishes;
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            dishes = await dinnerRepository.SetServingsAsync(date, MealPlanRules.StoredDayServings(servings, this.servings), cancellationToken);
+        }
+        finally
+        {
+            gate.Release();
+        }
+
+        if (dishes == 0)
+        {
+            return false;
+        }
+
+        NotifyChanged();
+        return true;
+    }
+
     public async Task<IReadOnlyDictionary<DateOnly, IReadOnlyList<DinnerDto>>> GetDishesAsync(DateOnly from, DateOnly toExclusive, CancellationToken cancellationToken = default)
     {
         var dishes = await dinnerRepository.GetRangeAsync(from, toExclusive, cancellationToken);
@@ -139,6 +161,9 @@ public sealed class MealPlanManager(
         await gate.WaitAsync(cancellationToken);
         try
         {
+            // The day keeps one number of people: a new dish gets the day's, and "Skift ret" keeps the replaced dish's.
+            var day = await dinnerRepository.GetRangeAsync(dish.Date, dish.Date.AddDays(1), cancellationToken);
+            dish = dish with { Servings = MealPlanRules.ServingsWhenSaved(dish, day) };
             await dinnerRepository.SaveAsync(dish, cancellationToken);
         }
         finally

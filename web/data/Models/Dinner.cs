@@ -24,4 +24,10 @@ public class Dinner : EntityBase
     /// book. Null for a recipe from the book or the family's own text.
     /// </summary>
     public string? MambenoRecipe { get; set; }
+
+    /// <summary>
+    /// How many people the day's dinner is for, when it is not the family's usual number (<c>MealPlanPreferences</c>). Null = the
+    /// family's number. The same on every course of the day, so it follows the menu when days are moved or swapped.
+    /// </summary>
+    public int? Servings { get; set; }
 }

@@ -11,6 +11,7 @@
 | `Servings` | Hvor mange familien laver mad til (1-20, standard 4). Indkøbslisten, rettens dialog, den udskrevne opskrift og forhåndsvisningen af en ret fra Mambeno regner mængderne om til det med `RecipeMath`. |
 | `LoadAsync()` | Læser antallet fra `app.db`. Kaldes én gang i `Program.cs` ved opstart. Intet gemt = 4. |
 | `SetServingsAsync(int count)` | Gemmer antallet inden for 1-20 og returnerer det gemte. Sender `Changed`. Bruges af **Madplan-indstillinger**. |
+| `SetDayServingsAsync(DateOnly date, int servings)` | Antal personer for én dags middag (alle dagens retter), fx "kun 4 i dag". Inden for 1-20. Familiens eget antal gemmes som `null`, så dagen følger familien igen. `false` (og intet gemt), når dagen ingen retter har. Sender `Changed`. |
 | `GetDishesAsync(DateOnly from, DateOnly toExclusive)` | Retterne i perioden pr. dag i menu-rækkefølge (forret, hovedret, dessert). Dage uden retter er udeladt. |
 | `PlanRecipeAsync(DateOnly date, DinnerCourse course, RecipeDto recipe)` | Planlægger en opskrift som dagens ret. Erstatter retten, hvis den var planlagt. En opskrift fra Mambeno (`MambenoId` sat) gemmes hel med retten (`MambenoRecipe`, ingen `RecipeId`) i stedet for at blive kopieret ind i opskriftsbogen. |
 | `PlanTextAsync(DateOnly date, DinnerCourse course, string title)` | Planlægger familiens egen ret ("Rester"). `ArgumentException` uden tekst. |
@@ -19,11 +20,12 @@
 | `MoveAsync(DateOnly from, DateOnly to)` | Flytter hele dagens middag. Har den anden dag retter, bytter de to dage. Gemmes i én gemning. |
 
 ## Regler (`Rules/`)
-- `MealPlanRules`: antal personer (`MinServings` 1, `MaxServings` 20, `DefaultServings` 4, `ClampServings` til et gemt antal, hvor 0 er "ikke valgt", og `ServingsText` "5 personer"), `MaxTitleLength` (100) og `CleanTitle` til egne retter, uger (`WeekStart`, `WeekDays`, `WeekTitle`, `WeekDetail`), aftenens middag på forsiden (`ShowTonight` 06:00-19:00, `Headline`), flytning (`Move`), ledige retter (`FreeCourses`, `NextCourse`), opskriftsbogens kategori til en ret (`CategoryFor`) og extension-members på retten: `dish.IsFromRecipeBook`, `dish.IsFromMambeno` og `dish.RecipeFrom(find)` (rettens opskrift: Mambenos, der er gemt med retten, ellers bogens opslået med `find`), som ugen, dialogen, forsidekortet og indkøbslisten bruger.
+- `MealPlanRules`: antal personer (`MinServings` 1, `MaxServings` 20, `DefaultServings` 4, `ClampServings` til et gemt antal, hvor 0 er "ikke valgt", og `ServingsText` "5 personer"), dagens antal (`dish.ServingsOr(family)`, `DayOverride`, `DayServings`, `ServingsWhenSaved` og `StoredDayServings`), `MaxTitleLength` (100) og `CleanTitle` til egne retter, uger (`WeekStart`, `WeekDays`, `WeekTitle`, `WeekDetail`), aftenens middag på forsiden (`ShowTonight` 06:00-19:00, `Headline`), flytning (`Move`), ledige retter (`FreeCourses`, `NextCourse`), opskriftsbogens kategori til en ret (`CategoryFor`) og extension-members på retten: `dish.IsFromRecipeBook`, `dish.IsFromMambeno` og `dish.RecipeFrom(find)` (rettens opskrift: Mambenos, der er gemt med retten, ellers bogens opslået med `find`), som ugen, dialogen, forsidekortet og indkøbslisten bruger.
 - `DinnerCourses`: rækkefølgen (`MenuOrder`), navnene (`Label`) og sortering (`Position`).
 
 ## Faldgruber
 - Skrivninger sker under én lås, så to skærme ikke blander deres flytninger.
+- Dagens antal personer står på alle dagens retter (`DinnerDto.Servings`). En ny ret på dagen og **Skift ret** får dagens antal (`MealPlanRules.ServingsWhenSaved`), og en ret, der lægges tilbage med **Fortryd**, får det antal, resten af dagen har nu, eller sit eget, hvis den er dagens eneste. Flyt og byt tager antallet med menuen.
 - Antallet ligger i hukommelsen efter `LoadAsync`. `ShoppingListManager` læser det selv fra repositoriet ved hver beregning (den kalder ikke en anden manager), så indkøbslisten bruger altid det gemte antal.
 - `Changed` kan komme fra enhver tråd. Komponenter bruger `InvokeAsync`.
 - En opskrift gemmes med sin titel (højst 200 tegn), så madplanen kan vise retten, selv om opskriften senere slettes i opskriftsbogen.

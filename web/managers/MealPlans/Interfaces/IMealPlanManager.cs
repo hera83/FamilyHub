@@ -22,6 +22,13 @@ public interface IMealPlanManager
     Task<int> SetServingsAsync(int count, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// How many people one day's dinner is for (all its courses), when it differs from <see cref="Servings"/> – "only 4 today". Kept
+    /// within the limits; the family's own number makes the day follow <see cref="Servings"/> again. False when the day has no dishes
+    /// (nothing is saved). The number stays with the day's menu when it is moved or swapped, and new dishes on the day get it.
+    /// </summary>
+    Task<bool> SetDayServingsAsync(DateOnly date, int servings, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// The dishes in [<paramref name="from"/>, <paramref name="toExclusive"/>), by date and in menu order
     /// (starter, main course, dessert). Days without a plan are left out.
     /// </summary>

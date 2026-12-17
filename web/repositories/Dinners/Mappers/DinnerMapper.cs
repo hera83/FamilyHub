@@ -12,7 +12,7 @@ public static class DinnerMapper
 {
     // ReadRecipe runs in the app, after the row is read (EF Core evaluates the last projection there).
     public static readonly Expression<Func<Dinner, DinnerDto>> ToDtoExpression =
-        x => new DinnerDto(x.Date, x.Course, x.RecipeId, x.Title, ReadRecipe(x.MambenoRecipe));
+        x => new DinnerDto(x.Date, x.Course, x.RecipeId, x.Title, ReadRecipe(x.MambenoRecipe), x.Servings);
 
     private static readonly Func<Dinner, DinnerDto> CompiledToDto = ToDtoExpression.Compile();
 
@@ -25,6 +25,7 @@ public static class DinnerMapper
         RecipeId = dto.RecipeId,
         Title = dto.Title,
         MambenoRecipe = WriteRecipe(dto.MambenoRecipe),
+        Servings = dto.Servings,
     };
 
     /// <summary>The dish on the row's date and course. Date and course are the row's key and stay.</summary>
@@ -33,6 +34,7 @@ public static class DinnerMapper
         entity.RecipeId = dto.RecipeId;
         entity.Title = dto.Title;
         entity.MambenoRecipe = WriteRecipe(dto.MambenoRecipe);
+        entity.Servings = dto.Servings;
     }
 
     /// <summary>

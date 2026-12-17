@@ -89,6 +89,20 @@ public class DinnerRepository(IDbContextFactory<WebDbContext> dbContextFactory) 
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<int> SetServingsAsync(DateOnly date, int? servings, CancellationToken cancellationToken = default)
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var entities = await dbContext.Dinners.Where(x => x.Date == date).ToListAsync(cancellationToken);
+        foreach (var entity in entities)
+        {
+            entity.Servings = servings;
+        }
+
+        // Tracked rather than ExecuteUpdate, so UpdatedAt is set like every other change.
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return entities.Count;
+    }
+
     public async Task<bool> AnyAsync(CancellationToken cancellationToken = default)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);

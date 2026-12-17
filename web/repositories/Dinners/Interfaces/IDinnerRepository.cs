@@ -20,6 +20,12 @@ public interface IDinnerRepository
     /// </summary>
     Task ReplaceDaysAsync(IReadOnlyCollection<DateOnly> dates, IReadOnlyCollection<DinnerDto> dishes, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Sets the day's number of people (null = the family's) on every dish of <paramref name="date"/> in one save. Returns how many
+    /// dishes the day has (0 = nothing to set).
+    /// </summary>
+    Task<int> SetServingsAsync(DateOnly date, int? servings, CancellationToken cancellationToken = default);
+
     Task<bool> AnyAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Adds the dishes in one save. Used by the import of the old madplan.db.</summary>

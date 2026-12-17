@@ -9,4 +9,5 @@ namespace web.Repositories.Dinners.Dtos;
 /// </summary>
 /// <param name="Title">The recipe's title when it was chosen, or the typed text.</param>
 /// <param name="MambenoRecipe">The whole recipe from Mambeno (<c>RecipeDto.MambenoId</c> is set) as it was when chosen. Null otherwise.</param>
-public sealed record DinnerDto(DateOnly Date, DinnerCourse Course, int? RecipeId, string Title, RecipeDto? MambenoRecipe = null);
+/// <param name="Servings">The day's own number of people (the same on every course of the day). Null = the family's number.</param>
+public sealed record DinnerDto(DateOnly Date, DinnerCourse Course, int? RecipeId, string Title, RecipeDto? MambenoRecipe = null, int? Servings = null);

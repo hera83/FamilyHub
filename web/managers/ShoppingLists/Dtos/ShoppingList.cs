@@ -15,8 +15,14 @@ public sealed record ShoppingList
     /// <summary>The first day whose dishes are included (Monday, or today when the rest of this week is shown).</summary>
     public DateOnly From { get; init; }
 
-    /// <summary>How many people the amounts are for (the family's number). 0 = each recipe's own number.</summary>
+    /// <summary>
+    /// How many people the amounts are for (the family's number), except the days in <see cref="OtherServings"/>. 0 = each recipe's
+    /// own number.
+    /// </summary>
     public int Servings { get; init; }
+
+    /// <summary>The days with dishes on the list whose dinner is for another number of people than <see cref="Servings"/>, by date.</summary>
+    public IReadOnlyList<DinnerServings> OtherServings { get; init; } = [];
 
     /// <summary>What to buy, in the shop's order (<see cref="GrocerySections.ShopOrder"/>), then A–Å.</summary>
     public IReadOnlyList<ShoppingLine> Lines { get; init; } = [];
@@ -32,7 +38,7 @@ public sealed record ShoppingList
 
     /// <summary>
     /// Dishes from the recipe book without a number of people: their amounts are the recipe's own, as they could not be worked out
-    /// for <see cref="Servings"/>. Also in <see cref="Dishes"/>.
+    /// for <see cref="Servings"/> (or the day's number). Also in <see cref="Dishes"/>.
     /// </summary>
     public IReadOnlyList<DinnerDto> NotScaled { get; init; } = [];
 

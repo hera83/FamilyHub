@@ -66,13 +66,15 @@ public static partial class ShoppingCalculator
                 continue;
             }
 
+            // For the day's own number of people when it has one ("only 4 today"), else the family's.
+            var servings = dish.ServingsOr(input.Servings);
             withRecipe.Add(dish);
-            if (input.Servings > 0 && !recipe.CanScale)
+            if (servings > 0 && !recipe.CanScale)
             {
                 notScaled.Add(dish);
             }
 
-            needs.AddRange(NeedsFrom(recipe, recipe.Title, RecipeMath.Factor(recipe, input.Servings)));
+            needs.AddRange(NeedsFrom(recipe, recipe.Title, RecipeMath.Factor(recipe, servings)));
         }
 
         var lines = Combine(needs, input.Rules, input.Marks, input.StapleIndex);
@@ -82,6 +84,13 @@ public static partial class ShoppingCalculator
             Week = input.Week,
             From = input.From,
             Servings = input.Servings,
+            OtherServings =
+            [
+                .. withRecipe
+                    .GroupBy(d => d.Date)
+                    .Select(day => new DinnerServings(day.Key, MealPlanRules.DayServings(day, input.Servings)))
+                    .Where(day => day.Servings != input.Servings),
+            ],
             Lines = [.. lines.Where(l => l.IsOnList)],
             Staples = [.. lines.Where(l => l.IsStaple).OrderBy(l => l.Name, comparer)],
             FixedItems = fixedItems,
