@@ -39,7 +39,7 @@ Fejl kastes som `PrintException` (`Dtos/PrintException.cs`) med `Problem` (`Prin
 | Et svar, der ikke kan læses | `Failed` | 502 | "Printserveren svarede med noget uventet." |
 | Alt andet | `Failed` | samme | "Printserveren svarede med en fejl." |
 
-Klienten giver ikke printserverens egen forklaring videre, så statuskoden og kaldet afgør beskeden. Manageren kaster selv:
+Klienten giver ikke printserverens egen forklaring videre, så statuskoden og kaldet afgør beskeden. Et vellykket svar er altid 200 for klienten: printserveren tager imod et job med 202 Accepted (dens OpenAPI siger 200), og `AcceptedAsOkHandler` (`infrastructure/Http/`, sat på print-klienten i `Program.cs`) gør 201 og 202 til 200, før klienten læser svaret. Uden den blev et modtaget job til `Failed` ("Printserveren svarede med en fejl."), selv om det blev udskrevet. Manageren kaster selv:
 
 | Situation | `Problem` | `StatusCode` | Besked |
 |---|---|---|---|
@@ -63,4 +63,5 @@ Manageren logger hver fejl fra printserveren én gang med kaldet, `Problem` og p
 - Job følges kun i hukommelsen og højst en time (`FollowFor`). De ligger på printserveren, så en genstart af appen mister kun beskederne om dem.
 - `PrintJobWorker` tjekker hvert 3. sekund (`PollInterval`) og kun, mens noget printes.
 - `JobChanged` kan komme fra enhver tråd og kun, når noget, en skærm viser, har ændret sig (status, problem, sider eller forsøg).
-- Testene må aldrig printe for alvor. De bruger en falsk printserver.
+- Testene må aldrig printe for alvor. De bruger en falsk printserver, der svarer 202 på `Submit` som den rigtige.
+- Kommer der igen en fejl med en statuskode, appen ikke kender ("Printserveren svarede med en fejl."), så står koden i loggen: `Print server call <kald> failed (Failed, <kode>)`.

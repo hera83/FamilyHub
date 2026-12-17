@@ -11,6 +11,7 @@ using web.Data;
 using web.Data.Seeds;
 using web.Infrastructure.Configuration;
 using web.Infrastructure.ErrorHandling;
+using web.Infrastructure.Http;
 using web.Infrastructure.LegacyData;
 using web.Infrastructure.LegacyData.Interfaces;
 using web.Infrastructure.Logging;
@@ -158,8 +159,12 @@ builder.Services.AddHttpClient(DexcomHttpClientFactory.HttpClientName)
 // so the key never goes to another address.
 builder.Services.AddHttpClient<IMambeno, MambenoClient>(client => client.Timeout = Timeout.InfiniteTimeSpan)
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+// The print server accepts a print job with 202 Accepted (its OpenAPI says 200), and the generated client only takes 200:
+// AcceptedAsOkHandler makes 201/202 into 200 in front of the client, which is not edited (infrastructure/Http).
+builder.Services.AddTransient<AcceptedAsOkHandler>();
 builder.Services.AddHttpClient<IPrint, PrintClient>(client => client.Timeout = Timeout.InfiniteTimeSpan)
-    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
+    .AddHttpMessageHandler<AcceptedAsOkHandler>();
 builder.Services.AddHttpClient(RecipeBookHttpClientFactory.HttpClientName);
 // A recipe photo for the printout: no key, at most RecipeImages.MaxBytes (RecipeBookHttpClientFactory.CreateForImages).
 builder.Services.AddHttpClient(RecipeBookHttpClientFactory.ImageHttpClientName);
