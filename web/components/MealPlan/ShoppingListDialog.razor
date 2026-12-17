@@ -176,7 +176,7 @@
                 : $"Fra i dag til søndag {Week.AddDays(6).ToString("d. MMMM", DanishFormatHelper.Culture)}";
             var dishes = list.Dishes.Count switch
             {
-                0 => "ingen retter fra opskriftsbogen",
+                0 => "ingen retter med opskrift",
                 1 => "1 ret",
                 var n => $"{n} retter",
             };
