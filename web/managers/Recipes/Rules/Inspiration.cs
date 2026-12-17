@@ -42,8 +42,9 @@ public static class Inspiration
 
     /// <summary>
     /// The recipe as the app's own, for the meal plan to keep with the dish – it is never copied into the recipe book.
-    /// <c>MambenoId</c> (and <c>Id</c>) are Mambeno's id, the category is Mambeno's main category, and the amounts are the ones
-    /// Mambeno gave (for the family's number of people when it was asked for them). Groups ("Dressing") become sub-headings
+    /// <c>MambenoId</c> (and <c>Id</c>) are Mambeno's id, the category is Mambeno's main category, and the amounts and number of
+    /// people are the recipe's own – the screens, the printout and the shopping list work them out for the day, as for the book's
+    /// recipes (a dish chosen earlier may have amounts Mambeno worked out for the family then). Groups ("Dressing") become sub-headings
     /// ("Dressing:"), the way the recipe book writes them, so the dialog, the shopping list and the printout read it like the book's.
     /// </summary>
     public static RecipeDto ToRecipe(MambenoRecipe recipe)
@@ -83,13 +84,6 @@ public static class Inspiration
         1 => "1 person",
         var n => $"{n} personer",
     };
-
-    /// <summary>"½ spsk paprika" – the amount the Danish way.</summary>
-    public static string LineText(MambenoIngredient ingredient)
-    {
-        var amount = ingredient.Quantity is { } quantity and > 0 ? RecipeMath.FormatQuantity(quantity) : ingredient.Amount;
-        return string.Join(' ', new[] { amount, ingredient.Unit, ingredient.Name }.Where(p => p.Length > 0));
-    }
 
     private static IReadOnlyList<RecipeIngredientDto> Ingredients(IReadOnlyList<MambenoIngredient> ingredients)
     {

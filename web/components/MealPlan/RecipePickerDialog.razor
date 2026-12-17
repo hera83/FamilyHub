@@ -20,7 +20,7 @@
 <HubDialog Open="Day is not null" OpenChanged="OnOpenChanged" Title="@DialogTitle" Size="DialogSize.Large" Footer="@(preview is null ? null : PreviewFooter)">
     @if (preview is { } shown)
     {
-        <InspirationPreview Recipe="shown" InBook="@(Recipes.FindInBook(shown) is not null)" />
+        <InspirationPreview Recipe="shown" Servings="Servings" InBook="@(Recipes.FindInBook(shown) is not null)" />
     }
 
     @* Kept alive (only hidden) behind the preview, so "Tilbage" returns to the same search, filters and pages. *@
@@ -165,7 +165,10 @@
     [Parameter]
     public bool Replacing { get; set; }
 
-    /// <summary>How many people the family cooks for: Mambeno's amounts are for them. 0 = each recipe's own number.</summary>
+    /// <summary>
+    /// How many people the dish is for: the preview works a Mambeno recipe's amounts out for them, like the dish's dialog. 0 = each
+    /// recipe's own number.
+    /// </summary>
     [Parameter]
     public int Servings { get; set; }
 
@@ -309,7 +312,7 @@
             return Task.CompletedTask;
         }
 
-        return mambeno.SearchAsync(search, course, Servings, delay);
+        return mambeno.SearchAsync(search, course, delay);
     }
 
     /// <summary>

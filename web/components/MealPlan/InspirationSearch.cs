@@ -7,8 +7,9 @@ namespace web.Components.MealPlan;
 
 /// <summary>
 /// The Mambeno part of the recipe picker's list: Mambeno's ~4,800 recipes, searched a moment after the last key, 30 at
-/// a time ("Vis flere"), with the amounts for the family's number of people. Without a search it starts on the course's
-/// own category ("Aftensmad", "Kager, bagværk og sødt"). A newer search cancels an older one, and the same search is not
+/// a time ("Vis flere"), as Mambeno has them: the app works the amounts out for the family itself (<c>RecipeMath.ForServings</c>),
+/// because Mambeno sends its default image instead of the dish's picture for a recipe it has worked out for another number of
+/// people. Without a search it starts on the course's own category ("Aftensmad", "Kager, bagværk og sødt"). A newer search cancels an older one, and the same search is not
 /// fetched again when the picker renders. No rendering of its own: <see cref="RecipePickerDialog"/> shows the recipes
 /// under the recipe book's, in the same list. Used from the picker's render thread only.
 /// </summary>
@@ -46,9 +47,9 @@ public sealed class InspirationSearch(IRecipeManager recipes) : IDisposable
 
     /// <summary>Mambeno's recipes for the search – unless they are already shown (or being fetched).</summary>
     /// <param name="delay">The family is typing: wait <see cref="SearchDelay"/> first.</param>
-    public Task SearchAsync(string search, DinnerCourse course, int servings, bool delay)
+    public Task SearchAsync(string search, DinnerCourse course, bool delay)
     {
-        var request = new Request(search.Trim(), course, servings);
+        var request = new Request(search.Trim(), course);
         return request == current ? Task.CompletedTask : LoadAsync(request, delay);
     }
 
@@ -167,7 +168,6 @@ public sealed class InspirationSearch(IRecipeManager recipes) : IDisposable
     {
         Search = request.Search,
         CategoryId = categoryId,
-        Servings = request.Servings > 0 ? request.Servings : null,
         Page = pageNumber,
         PageSize = PageSize,
     };
@@ -179,5 +179,5 @@ public sealed class InspirationSearch(IRecipeManager recipes) : IDisposable
         pending = null;
     }
 
-    private sealed record Request(string Search, DinnerCourse Course, int Servings);
+    private sealed record Request(string Search, DinnerCourse Course);
 }

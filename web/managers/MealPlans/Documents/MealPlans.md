@@ -8,7 +8,7 @@
 ## Metoder
 | Metode | Beskrivelse |
 |---|---|
-| `Servings` | Hvor mange familien laver mad til (1-20, standard 4). Indkøbslisten, rettens dialog, den udskrevne opskrift og inspirationen fra Mambeno regner mængderne om til det. |
+| `Servings` | Hvor mange familien laver mad til (1-20, standard 4). Indkøbslisten, rettens dialog, den udskrevne opskrift og forhåndsvisningen af en ret fra Mambeno regner mængderne om til det med `RecipeMath`. |
 | `LoadAsync()` | Læser antallet fra `app.db`. Kaldes én gang i `Program.cs` ved opstart. Intet gemt = 4. |
 | `SetServingsAsync(int count)` | Gemmer antallet inden for 1-20 og returnerer det gemte. Sender `Changed`. Bruges af **Madplan-indstillinger**. |
 | `GetDishesAsync(DateOnly from, DateOnly toExclusive)` | Retterne i perioden pr. dag i menu-rækkefølge (forret, hovedret, dessert). Dage uden retter er udeladt. |

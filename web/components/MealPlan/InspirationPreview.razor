@@ -1,7 +1,7 @@
 @*
     A Mambeno recipe shown in the recipe picker before it is chosen: facts, introduction, ingredients (by group) and
     steps – enough to decide. "Vælg retten" (in the picker's footer) plans it with the recipe kept on the dish – it is not
-    copied into the recipe book.
+    copied into the recipe book. The amounts are worked out for Servings, the way the dish's dialog shows them once chosen.
 *@
 
 <article class="mp-preview">
@@ -41,23 +41,23 @@
         <p class="mp-preview__description">@Recipe.Description</p>
     }
 
-    @if (Recipe.Ingredients.Count > 0)
+    @if (Shown.Ingredients.Count > 0)
     {
         <section class="mp-preview__section">
             <h4 class="mp-preview__heading">Ingredienser</h4>
-            @foreach (var group in Groups)
-            {
-                <ul class="mp-preview__ingredients">
-                    @if (group.Name is { } name && Groups.Count > 1)
+            <ul class="mp-preview__ingredients">
+                @foreach (var line in RecipeMath.Scale(Shown.Ingredients, 1))
+                {
+                    @if (line.IsHeading)
                     {
-                        <li class="mp-preview__subheading">@name</li>
+                        <li class="mp-preview__subheading">@line.Name.TrimEnd(':')</li>
                     }
-                    @foreach (var ingredient in group.Lines)
+                    else
                     {
-                        <li>@Inspiration.LineText(ingredient)</li>
+                        <li>@line.Text</li>
                     }
-                </ul>
-            }
+                }
+            </ul>
         </section>
     }
 
@@ -84,6 +84,10 @@
     [Parameter, EditorRequired]
     public MambenoRecipe Recipe { get; set; } = null!;
 
+    /// <summary>How many people the dish is for (the day's number). 0 = the recipe's own number.</summary>
+    [Parameter]
+    public int Servings { get; set; }
+
     /// <summary>The recipe book already has it (same title).</summary>
     [Parameter]
     public bool InBook { get; set; }
@@ -92,30 +96,28 @@
         new (IconName, string?)[]
         {
             (IconName.Clock, Inspiration.Time(Recipe)),
-            (IconName.Users, Inspiration.Servings(Recipe)),
+            (IconName.Users, ServingsText),
             (IconName.Utensils, Recipe.Category.Length > 0 ? Recipe.Category : null),
         }
         .Where(f => f.Item2 is not null)
         .Select(f => (f.Item1, f.Item2!))
         .ToList();
 
-    // Consecutive lines with the same group, in the recipe's order.
-    private IReadOnlyList<(string? Name, List<MambenoIngredient> Lines)> Groups
+    /// <summary>The recipe as the meal plan keeps it, worked out for <see cref="Servings"/>.</summary>
+    private RecipeDto Shown => RecipeMath.ForServings(Inspiration.ToRecipe(Recipe), Servings);
+
+    // "6 personer · opskriften er til 4", like the dish's dialog, so the preview and the dish say the same.
+    private string? ServingsText
     {
         get
         {
-            var groups = new List<(string? Name, List<MambenoIngredient> Lines)>();
-            foreach (var ingredient in Recipe.Ingredients)
+            var shown = Shown;
+            if (shown.ServingsText is { } servings)
             {
-                if (groups.Count == 0 || groups[^1].Name != ingredient.Group)
-                {
-                    groups.Add((ingredient.Group, []));
-                }
-
-                groups[^1].Lines.Add(ingredient);
+                return shown.Servings == Recipe.Servings ? servings : $"{servings} · opskriften er til {Recipe.Servings}";
             }
 
-            return groups;
+            return Servings > 0 && Recipe.Ingredients.Count > 0 ? "Mængderne er som i opskriften" : null;
         }
     }
 }

@@ -22,7 +22,7 @@ Manageren er singleton og logger alle fejl fra de to services (aldrig nøgler). 
 | `DeleteRecipeAsync(id)`, `RestoreRecipeAsync(deleted)` | Sletter med det samme og returnerer det slettede til "Fortryd". Fortryd opretter opskriften igen med et nyt id og uden foto. En opskrift, der allerede er væk, tæller som slettet. |
 | `SetRecipeImageAsync(id, image, fileName)`, `RemoveRecipeImageAsync(id)` | Fotoet (jpg, png, webp eller gif, højst 10 MB). |
 | `CreateCategoryAsync(draft)`, `UpdateCategoryAsync(id, draft)`, `DeleteCategoryAsync(id)` | Kategorier. Opskrifterne følger med ved omdøbning og beholdes uden kategori ved sletning. |
-| `GetInspirationCategoriesAsync()`, `SearchInspirationAsync(query)` | Mambenos kategorier og én side opskrifter. `query.Servings` (1-100) får Mambeno til at regne mængderne om til så mange personer (hele æg, fed og skiver), og opskrifterne kommer tilbage med det antal. Madplanen sender familiens antal. Kaster `MambenoException` (`Dtos/MambenoException.cs`, `Problem` er `NotConfigured`, `Offline`, `Unauthorized`, `Invalid` eller `Failed`), som logges her. Hvert kald må tage `Mambeno:RequestTimeoutSeconds` (standard 20). |
+| `GetInspirationCategoriesAsync()`, `SearchInspirationAsync(query)` | Mambenos kategorier og én side opskrifter med deres eget antal personer og mængder. Appen beder aldrig Mambeno om at regne om (API'ets `servings`), for så sender Mambeno sit standardbillede i stedet for rettens billede. Skærmene, printet og indkøbslisten regner selv om med `RecipeMath`, som for opskriftsbogens retter. Kaster `MambenoException` (`Dtos/MambenoException.cs`, `Problem` er `NotConfigured`, `Offline`, `Unauthorized`, `Invalid` eller `Failed`), som logges her. Hvert kald må tage `Mambeno:RequestTimeoutSeconds` (standard 20). |
 | `FindInBook(recipe)` | Opskriftsbogens opskrift med samme titel som en Mambeno-opskrift (familiens egen eller en kopi fra før step 40), eller `null`. Har bogen den, planlægger madplanen bogens udgave, så familiens egne rettelser kommer med. |
 
 ## Regler (`Rules/`)
@@ -44,4 +44,5 @@ Manageren er singleton og logger alle fejl fra de to services (aldrig nøgler). 
 | Nøglen mangler eller afvises | `Status.Problem = NotConfigured`/`Unauthorized`. Madplanen viser en infoboks. |
 | Fejl ved skrivning | `RecipeBookException` kastes videre, så dialogen kan vise beskeden og feltfejlene. |
 | Kopien kan ikke gemmes i `app.db` | Logges. Bogen i hukommelsen er stadig opdateret. |
+| Mambeno regner en opskrift om (`servings`) | Mambeno sender standardbilledet i stedet for rettens billede (afprøvet 2026-12-17: 29 af 30 retter med 6 personer). Derfor sendes `servings` aldrig, og `MambenoQuery` har ikke feltet. |
 | En skrivning før første fulde hentning | Ændringen vises, men kopien gemmes først, når hele bogen er hentet, så en halv kopi aldrig gemmes. |

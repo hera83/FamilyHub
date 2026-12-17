@@ -24,7 +24,9 @@ public static class MambenoMapping
 
             // UTC, so the query never depends on the server's time zone.
             ModifiedSince = query.ModifiedSince?.ToUniversalTime(),
-            Servings = query.Servings is > 0 and var servings ? Math.Min(servings, MambenoQuery.MaxServings) : null,
+
+            // Never Mambeno's own working out (servings): it sends its default image instead of the dish's picture then.
+            // The app works the amounts out itself (RecipeMath.ForServings), as for the recipe book's recipes.
 
             // Title is the API's own default.
             Sort = query.Sort == MambenoSort.Title ? null : query.Sort.ToString(),
