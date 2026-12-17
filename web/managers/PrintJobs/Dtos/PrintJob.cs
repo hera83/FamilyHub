@@ -8,7 +8,8 @@ public sealed record PrintJob
 {
     public Guid Id { get; init; }
 
-    public int PrinterId { get; init; }
+    /// <summary>The printer's id (GUID) on the print server.</summary>
+    public Guid PrinterId { get; init; }
 
     public string PrinterName { get; init; } = string.Empty;
 

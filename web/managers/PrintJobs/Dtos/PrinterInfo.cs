@@ -3,7 +3,8 @@ namespace web.Managers.PrintJobs.Dtos;
 /// <summary>A printer on the print server, as the health check saw it just now. What needs attention: <c>printer.Problem</c> (Rules).</summary>
 public sealed record PrinterInfo
 {
-    public int Id { get; init; }
+    /// <summary>The printer's id (GUID) on the print server, as <c>Print:PrinterId</c> takes it.</summary>
+    public Guid Id { get; init; }
 
     public string Name { get; init; } = string.Empty;
 

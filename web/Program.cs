@@ -31,8 +31,10 @@ using web.Managers.MealPlans;
 using web.Managers.MealPlans.Interfaces;
 using web.Managers.PrintJobs;
 using web.Managers.PrintJobs.Interfaces;
+using web.Managers.PrintJobs.Rules;
 using web.Managers.Recipes;
 using web.Managers.Recipes.Interfaces;
+using web.Managers.Recipes.Rules;
 using web.Managers.SchoolCalendars;
 using web.Managers.SchoolCalendars.Interfaces;
 using web.Managers.SchoolSchedules;
@@ -75,14 +77,14 @@ using web.Services.Dexcom;
 using web.Services.Dexcom.Interfaces;
 using web.Services.Google;
 using web.Services.Google.Interfaces;
-using web.Services.Mambeno;
-using web.Services.Mambeno.Interfaces;
-using web.Services.Print;
-using web.Services.Print.Interfaces;
+using web.Services.Mambeno.Interface;
+using web.Services.Print.Interface;
 using web.Services.RecipeBook;
 using web.Services.RecipeBook.Interfaces;
 using web.Services.SchoolCalendar;
 using web.Services.SchoolCalendar.Interfaces;
+using MambenoClient = web.Services.Mambeno.Mambeno;
+using PrintClient = web.Services.Print.Print;
 
 // Danish everywhere: dates, numbers (decimal comma) and week numbers.
 var danish = CultureInfo.GetCultureInfo("da-DK");
@@ -105,6 +107,10 @@ builder.Host.UseSerilog(preserveStaticLogger: true, configureLogger: (_, _, logg
     .MinimumLevel.Override("System.Net.Http.HttpClient", LogEventLevel.Warning)
     // The keys lie unencrypted in app.db, which is fine on a home device, so no warning about it.
     .MinimumLevel.Override("Microsoft.AspNetCore.DataProtection", LogEventLevel.Error)
+    // The generated Mambeno and print clients log every failure themselves (the print client also every call at Debug). The managers
+    // log each failure once with its context, and the print manager checks a job every 3 seconds, so only the clients' errors.
+    .MinimumLevel.Override("web.Services.Mambeno", LogEventLevel.Error)
+    .MinimumLevel.Override("web.Services.Print", LogEventLevel.Error)
     .Enrich.FromLogContext()
     .WriteTo.Console()
     .WriteTo.SQLite(
@@ -140,11 +146,16 @@ builder.Services.AddDataProtection()
 
 // HTTP clients for the external systems.
 builder.Services.AddHttpClient();
-builder.Services.AddHttpClient(PrintHttpClientFactory.HttpClientName);
 // The glucose API never redirects: a redirect is an error, so the key never goes to another address.
 builder.Services.AddHttpClient(DexcomHttpClientFactory.HttpClientName)
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
-builder.Services.AddHttpClient(MambenoHttpClientFactory.HttpClientName);
+// Mambeno and the printer: generated clients (services/Mambeno, services/Print), one per call through Func<…> under "Eksterne services".
+// The managers give every call its own timeout (RequestTimeoutSeconds), so the HttpClient has none. They never follow a redirect,
+// so the key never goes to another address.
+builder.Services.AddHttpClient<IMambeno, MambenoClient>(client => client.Timeout = Timeout.InfiniteTimeSpan)
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+builder.Services.AddHttpClient<IPrint, PrintClient>(client => client.Timeout = Timeout.InfiniteTimeSpan)
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
 builder.Services.AddHttpClient(RecipeBookHttpClientFactory.HttpClientName);
 // A recipe photo for the printout: no key, at most RecipeImages.MaxBytes (RecipeBookHttpClientFactory.CreateForImages).
 builder.Services.AddHttpClient(RecipeBookHttpClientFactory.ImageHttpClientName);
@@ -219,12 +230,10 @@ builder.Services.AddSingleton<ISchoolCalendarService, SchoolCalendarService>();
 builder.Services.AddSingleton<IRecipeBookConfigurationProvider, RecipeBookConfigurationProvider>();
 builder.Services.AddSingleton<RecipeBookHttpClientFactory>();
 builder.Services.AddSingleton<IRecipeBookService, RecipeBookService>();
-builder.Services.AddSingleton<IMambenoConfigurationProvider, MambenoConfigurationProvider>();
-builder.Services.AddSingleton<MambenoHttpClientFactory>();
-builder.Services.AddSingleton<IMambenoService, MambenoService>();
-builder.Services.AddSingleton<IPrintConfigurationProvider, PrintConfigurationProvider>();
-builder.Services.AddSingleton<PrintHttpClientFactory>();
-builder.Services.AddSingleton<IPrintService, PrintService>();
+// A Mambeno or print client needs a valid address when it is created, and both may be without one: the managers create one per
+// call once they know it is set up (MambenoSetup, PrintSetup). The clients themselves are registered with AddHttpClient above.
+builder.Services.AddSingleton<Func<IMambeno>>(services => () => services.GetRequiredService<IMambeno>());
+builder.Services.AddSingleton<Func<IPrint>>(services => () => services.GetRequiredService<IPrint>());
 builder.Services.AddSingleton<IDexcomConfigurationProvider, DexcomConfigurationProvider>();
 builder.Services.AddSingleton<DexcomHttpClientFactory>();
 builder.Services.AddSingleton<IDexcomService, DexcomService>();
@@ -251,19 +260,19 @@ if (!RecipeBookSettings.TryGetBaseUri(app.Configuration[$"{RecipeBookConfigurati
 {
     throw new InvalidOperationException($"{RecipeBookConfigurationProvider.Section}:BaseUrl skal være en http(s)-adresse, fx https://opskriftsbog.ramskov.pro/api/v1.");
 }
-var mambenoBaseUrl = app.Configuration[$"{MambenoConfigurationProvider.Section}:BaseUrl"];
-if (!string.IsNullOrWhiteSpace(mambenoBaseUrl) && !MambenoSettings.TryGetBaseUri(mambenoBaseUrl, out _))
+var mambenoBaseUrl = app.Configuration[$"{MambenoSetup.Section}:BaseUrl"];
+if (!string.IsNullOrWhiteSpace(mambenoBaseUrl) && !MambenoSetup.TryGetBaseUri(mambenoBaseUrl, out _))
 {
-    throw new InvalidOperationException($"{MambenoConfigurationProvider.Section}:BaseUrl skal være tom eller en http(s)-adresse, fx https://mambeno.appcore.cc.");
+    throw new InvalidOperationException($"{MambenoSetup.Section}:BaseUrl skal være tom eller en http(s)-adresse, fx https://mambeno.appcore.cc.");
 }
-var printBaseUrl = app.Configuration[$"{PrintConfigurationProvider.Section}:BaseUrl"];
-if (!string.IsNullOrWhiteSpace(printBaseUrl) && !PrintSettings.TryGetBaseUri(printBaseUrl, out _))
+var printBaseUrl = app.Configuration[$"{PrintSetup.Section}:BaseUrl"];
+if (!string.IsNullOrWhiteSpace(printBaseUrl) && !PrintSetup.TryGetBaseUri(printBaseUrl, out _))
 {
-    throw new InvalidOperationException($"{PrintConfigurationProvider.Section}:BaseUrl skal være tom eller en http(s)-adresse, fx http://homelab.local:8080.");
+    throw new InvalidOperationException($"{PrintSetup.Section}:BaseUrl skal være tom eller en http(s)-adresse, fx https://print.appcore.cc.");
 }
-if (!PrintSettings.TryParsePrinterId(app.Configuration[$"{PrintConfigurationProvider.Section}:PrinterId"], out _))
+if (!PrintSetup.TryParsePrinterId(app.Configuration[$"{PrintSetup.Section}:PrinterId"], out _))
 {
-    throw new InvalidOperationException($"{PrintConfigurationProvider.Section}:PrinterId skal være tom eller et positivt heltal (printerens id på printserveren).");
+    throw new InvalidOperationException($"{PrintSetup.Section}:PrinterId skal være tom eller et GUID (printerens id på printserveren).");
 }
 var dexcomBaseUrl = app.Configuration[$"{DexcomConfigurationProvider.Section}:BaseUrl"];
 if (!string.IsNullOrWhiteSpace(dexcomBaseUrl) && !DexcomSettings.TryGetBaseUri(dexcomBaseUrl, out _))

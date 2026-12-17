@@ -1,0 +1,4444 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Print API",
+    "description": "![Production](https://img.shields.io/badge/env-Production-brightgreen)",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/Discovery/Start": {
+      "post": {
+        "tags": [
+          "Discovery"
+        ],
+        "description": "Access: Master key only.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StartDiscoveryRequestDto"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StartDiscoveryRequestDto"
+                  }
+                ]
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StartDiscoveryRequestDto"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartDiscoveryResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartDiscoveryResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartDiscoveryResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Discovery/GetById/{id}": {
+      "get": {
+        "tags": [
+          "Discovery"
+        ],
+        "description": "Access: Master key only.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdDiscoveryResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdDiscoveryResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdDiscoveryResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Health/Get": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "description": "Access: Everyone, also without a key.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetHealthResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetHealthResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetHealthResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetHealthResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetHealthResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetHealthResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/GetAll": {
+      "get": {
+        "tags": [
+          "Keys"
+        ],
+        "description": "Access: Master key only.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetAllKeysResponseDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetAllKeysResponseDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetAllKeysResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/GetById/{id}": {
+      "get": {
+        "tags": [
+          "Keys"
+        ],
+        "description": "Access: Master key only.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdKeysResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdKeysResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdKeysResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/Create": {
+      "post": {
+        "tags": [
+          "Keys"
+        ],
+        "description": "Access: Master key only.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKeysRequestDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKeysRequestDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKeysRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateKeysResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateKeysResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateKeysResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/Update/{id}": {
+      "put": {
+        "tags": [
+          "Keys"
+        ],
+        "description": "Access: Master key only.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKeysRequestDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKeysRequestDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKeysRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateKeysResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateKeysResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateKeysResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/Delete/{id}": {
+      "delete": {
+        "tags": [
+          "Keys"
+        ],
+        "description": "Access: Master key only.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/Keys/Rollover/{id}": {
+      "post": {
+        "tags": [
+          "Keys"
+        ],
+        "description": "Access: Master key only.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolloverKeysResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolloverKeysResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolloverKeysResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Logs/Search": {
+      "get": {
+        "tags": [
+          "Logs"
+        ],
+        "description": "Access: Master key only.",
+        "parameters": [
+          {
+            "name": "Level",
+            "in": "query",
+            "description": "Exact Serilog level: Verbose, Debug, Information, Warning, Error or Fatal.",
+            "schema": {
+              "maxLength": 20,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          {
+            "name": "Text",
+            "in": "query",
+            "description": "Substring to find in the rendered log message.",
+            "schema": {
+              "maxLength": 500,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          {
+            "name": "FromUtc",
+            "in": "query",
+            "description": "Only entries at or after this time (UTC, ISO 8601).",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "ToUtc",
+            "in": "query",
+            "description": "Only entries before this time (UTC, ISO 8601).",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "Page",
+            "in": "query",
+            "description": "Page number, starting at 1. Default 1.",
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "description": "Entries per page, 1-500. Default 50.",
+            "schema": {
+              "maximum": 500,
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchLogsResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchLogsResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchLogsResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Printers/GetAll": {
+      "get": {
+        "tags": [
+          "Printers"
+        ],
+        "description": "Access: Master key only.",
+        "parameters": [
+          {
+            "name": "IsActive",
+            "in": "query",
+            "description": "true = only active printers, false = only deactivated printers. Leave out to get all.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetAllPrintersResponseDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetAllPrintersResponseDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetAllPrintersResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Printers/GetById/{id}": {
+      "get": {
+        "tags": [
+          "Printers"
+        ],
+        "description": "Access: Master key only.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdPrintersResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdPrintersResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdPrintersResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Printers/Register": {
+      "post": {
+        "tags": [
+          "Printers"
+        ],
+        "description": "Access: Master key only.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterPrintersRequestDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterPrintersRequestDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterPrintersRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPrintersResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPrintersResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPrintersResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Printers/Update/{id}": {
+      "put": {
+        "tags": [
+          "Printers"
+        ],
+        "description": "Access: Master key only.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePrintersRequestDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePrintersRequestDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePrintersRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatePrintersResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatePrintersResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatePrintersResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Printers/Refresh/{id}": {
+      "post": {
+        "tags": [
+          "Printers"
+        ],
+        "description": "Access: Master key only.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshPrintersResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshPrintersResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshPrintersResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Printers/PrintTestPage/{id}": {
+      "post": {
+        "tags": [
+          "Printers"
+        ],
+        "description": "Access: Master key only.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintTestPagePrintersResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintTestPagePrintersResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintTestPagePrintersResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Printers/Delete/{id}": {
+      "delete": {
+        "tags": [
+          "Printers"
+        ],
+        "description": "Access: Master key only.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/PrintJobs/Submit": {
+      "post": {
+        "tags": [
+          "PrintJobs"
+        ],
+        "description": "Access: All keys (the master key and issued keys).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitPrintJobsRequestDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitPrintJobsRequestDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitPrintJobsRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitPrintJobsResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitPrintJobsResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitPrintJobsResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/PrintJobs/GetById/{id}": {
+      "get": {
+        "tags": [
+          "PrintJobs"
+        ],
+        "description": "Access: All keys (the master key and issued keys).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdPrintJobsResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdPrintJobsResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdPrintJobsResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/PrintJobs/GetAll": {
+      "get": {
+        "tags": [
+          "PrintJobs"
+        ],
+        "description": "Access: All keys (the master key and issued keys).",
+        "parameters": [
+          {
+            "name": "PrinterId",
+            "in": "query",
+            "description": "Only jobs for this printer (GUID). Leave out to get jobs for every printer.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Status",
+            "in": "query",
+            "description": "Only jobs with this status: Queued, Processing, Printing, Completed, Failed or Canceled. Leave out to get all.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Page",
+            "in": "query",
+            "description": "Page number, starting at 1. Default 1.",
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "description": "Jobs per page (1-500). Default 50.",
+            "schema": {
+              "maximum": 500,
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetAllPrintJobsResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetAllPrintJobsResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetAllPrintJobsResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/PrintJobs/Cancel/{id}": {
+      "post": {
+        "tags": [
+          "PrintJobs"
+        ],
+        "description": "Access: All keys (the master key and issued keys).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelPrintJobsResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelPrintJobsResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelPrintJobsResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CancelPrintJobsResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The job's id (GUID). Follow it with GetById (in MCP: print_jobs_get_by_id) until isFinished is true.",
+            "format": "uuid"
+          },
+          "printerId": {
+            "type": "string",
+            "description": "Id (GUID) of the printer the job is for.",
+            "format": "uuid"
+          },
+          "printerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Display name of the printer."
+          },
+          "documentSizeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Size of the PDF in bytes.",
+            "format": "int64"
+          },
+          "pageCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of pages in the PDF.",
+            "format": "int32"
+          },
+          "pages": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The selected pages, e.g. 2-9 or 1,3,5-7. Null = all pages."
+          },
+          "pagesToPrint": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of pages printed per copy.",
+            "format": "int32"
+          },
+          "copies": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of copies.",
+            "format": "int32"
+          },
+          "color": {
+            "type": "boolean",
+            "description": "True = color, false = black and white."
+          },
+          "duplex": {
+            "type": "boolean",
+            "description": "True = both sides of the paper (flipped on the long edge)."
+          },
+          "status": {
+            "type": "string",
+            "description": "Queued, Processing, Printing, Completed, Failed or Canceled."
+          },
+          "statusMessage": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the job failed, why it's waiting for a retry, or what the printer is stuck on (e.g. out of paper)."
+          },
+          "isFinished": {
+            "type": "boolean",
+            "description": "True once the job can no longer change (Completed, Failed or Canceled)."
+          },
+          "attempts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of attempts to send the job to the printer (at most 5).",
+            "format": "int32"
+          },
+          "nextAttemptAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the next attempt is made after a transient failure (UTC, ISO 8601). Null when no retry is waiting.",
+            "format": "date-time"
+          },
+          "documentFormatSent": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What was sent to the printer: application/pdf or image/pwg-raster. Null until sending starts."
+          },
+          "printerJobId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Job id assigned by the printer. Null until the printer accepted the job.",
+            "format": "int32"
+          },
+          "printerJobState": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The job's state on the printer: pending, processing, processing-stopped, completed, canceled or aborted."
+          },
+          "printerJobStateReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IPP job-state-reasons from the printer."
+          },
+          "printerImpressionsCompleted": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Number of pages (impressions) the printer reports as printed.",
+            "format": "int32"
+          },
+          "submittedBy": {
+            "type": "string",
+            "description": "Name of the API key that submitted the job, or master."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the job was submitted (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the job last changed (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the print queue first started sending the job (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "sentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the printer accepted the job (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the job finished (UTC, ISO 8601). Null until it has.",
+            "format": "date-time"
+          }
+        },
+        "description": "A print job and how far it has come."
+      },
+      "CreateKeysRequestDto": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string",
+            "description": "Name of the key, typically the client program or person that uses it. Required, at most 200 characters."
+          },
+          "contactName": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Contact person for the key. Optional, at most 200 characters."
+          },
+          "contactNote": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free-text note about the key. Optional, at most 1000 characters."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the key stops working (UTC, ISO 8601). Omit for a key that never expires.",
+            "format": "date-time"
+          }
+        },
+        "description": "A new API key."
+      },
+      "CreateKeysResponseDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The raw API key to send in the x-api-key header. Shown only this once; it can't be retrieved again."
+          },
+          "id": {
+            "type": "string",
+            "description": "The key's id (GUID).",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name of the key, typically the client program or person that uses it."
+          },
+          "keyPreview": {
+            "type": "string",
+            "description": "The first 12 characters of the raw key followed by '…', to recognize it."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False means the key is deactivated and is rejected immediately, in both the API and MCP."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Contact person for the key, if any."
+          },
+          "contactNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free-text note about the key, if any."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the key stops working (UTC, ISO 8601). Null means it never expires.",
+            "format": "date-time"
+          },
+          "rolledOverAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the key was last rolled over to a new value (UTC, ISO 8601). Null if never.",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the key was created (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the key was last changed (UTC, ISO 8601).",
+            "format": "date-time"
+          }
+        },
+        "description": "The API key including its new raw value in key. The raw key is shown only this once."
+      },
+      "DiscoveryPrinterDto": {
+        "type": "object",
+        "properties": {
+          "discoveredVia": {
+            "type": "string",
+            "description": "How the printer was found: mdns or subnet-scan."
+          },
+          "registeredPrinterId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Id (GUID) of the registered printer with the same uuid or host. Null if it isn't registered yet.",
+            "format": "uuid"
+          },
+          "inspectionError": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the IPP query failed, if it did. The printer is then described from mDNS data only."
+          },
+          "host": {
+            "type": "string",
+            "description": "Host (IP address or hostname) to register the printer with."
+          },
+          "ipAddress": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's IP address, if known."
+          },
+          "mdnsHostName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's own mDNS hostname, e.g. HPA1B2C3.local."
+          },
+          "port": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "IPP port, normally 631.",
+            "format": "int32"
+          },
+          "resourcePath": {
+            "type": "string",
+            "description": "IPP resource path, e.g. ipp/print."
+          },
+          "printerUri": {
+            "type": "string",
+            "description": "Full IPP URI, e.g. ipp://192.168.1.20:631/ipp/print."
+          },
+          "printerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name the printer reports about itself."
+          },
+          "manufacturer": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Manufacturer, e.g. HP."
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Model name."
+          },
+          "makeAndModel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Manufacturer and model as the printer reports them."
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Serial number."
+          },
+          "uuid": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's UUID, which identifies it even if its address changes."
+          },
+          "deviceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "IEEE 1284 device ID string (MFG/MDL/CMD/...)."
+          },
+          "firmwareVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Firmware version."
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Location as configured on the printer."
+          },
+          "info": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Description as configured on the printer."
+          },
+          "adminUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's embedded web server (admin page)."
+          },
+          "state": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "idle, processing or stopped."
+          },
+          "stateReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IPP printer-state-reasons, e.g. media-empty or toner-low."
+          },
+          "stateMessage": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's own state message, if any."
+          },
+          "supportsColor": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the printer can print in color. Null when it doesn't say."
+          },
+          "supportsDuplex": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the printer can print two-sided. Null when it doesn't say."
+          },
+          "documentFormats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "MIME types the printer accepts, e.g. application/pdf or image/pwg-raster."
+          },
+          "mediaSupported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Paper sizes the printer supports (IPP media names, e.g. iso_a4_210x297mm)."
+          },
+          "mediaDefault": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's default paper size."
+          },
+          "resolutions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Print resolutions the printer supports, e.g. 600x600dpi."
+          },
+          "ippVersions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IPP versions the printer supports."
+          },
+          "supplies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoveryPrinterSupplyDto"
+            },
+            "description": "Ink, toner and drum levels."
+          },
+          "mdnsServices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "DNS-SD service types the printer advertised, e.g. _ipp._tcp.local."
+          },
+          "isHp": {
+            "type": "boolean",
+            "description": "Whether the printer identifies itself as an HP printer. Only HP printers can be registered."
+          },
+          "ippAttributes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Every attribute from IPP Get-Printer-Attributes, values rendered as strings."
+          },
+          "mdnsTxtRecords": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Every mDNS TXT record key and value the printer advertised."
+          },
+          "infoRetrievedAt": {
+            "type": "string",
+            "description": "When the printer was read (UTC, ISO 8601).",
+            "format": "date-time"
+          }
+        },
+        "description": "A printer found on the network, with everything read from it, and whether it's already registered."
+      },
+      "DiscoveryPrinterSupplyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name as the printer reports it, e.g. black ink."
+          },
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "IPP marker type, e.g. toner, ink-cartridge or opc."
+          },
+          "color": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hex color(s), e.g. #000000."
+          },
+          "levelPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Remaining level in percent. Null when the printer doesn't report it.",
+            "format": "int32"
+          }
+        },
+        "description": "One ink cartridge, toner or drum."
+      },
+      "GetAllKeysResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The key's id (GUID).",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name of the key, typically the client program or person that uses it."
+          },
+          "keyPreview": {
+            "type": "string",
+            "description": "The first 12 characters of the raw key followed by '…', to recognize it."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False means the key is deactivated and is rejected immediately, in both the API and MCP."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Contact person for the key, if any."
+          },
+          "contactNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free-text note about the key, if any."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the key stops working (UTC, ISO 8601). Null means it never expires.",
+            "format": "date-time"
+          },
+          "rolledOverAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the key was last rolled over to a new value (UTC, ISO 8601). Null if never.",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the key was created (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the key was last changed (UTC, ISO 8601).",
+            "format": "date-time"
+          }
+        },
+        "description": "An issued API key. The raw key is never shown here, only its preview."
+      },
+      "GetAllPrintersResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The printer's id (GUID). Use it to print on the printer.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name, chosen at registration or the printer's own name."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free-text note, if any."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False means the printer is deactivated, and nothing is printed on it until it's activated again."
+          },
+          "host": {
+            "type": "string",
+            "description": "Host (IP address or hostname) the API uses to reach the printer."
+          },
+          "ipAddress": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's IP address, if known."
+          },
+          "mdnsHostName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's own mDNS hostname, e.g. HPA1B2C3.local."
+          },
+          "port": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "IPP port, normally 631.",
+            "format": "int32"
+          },
+          "resourcePath": {
+            "type": "string",
+            "description": "IPP resource path, e.g. ipp/print."
+          },
+          "printerUri": {
+            "type": "string",
+            "description": "Full IPP URI, e.g. ipp://192.168.1.20:631/ipp/print."
+          },
+          "printerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name the printer reports about itself."
+          },
+          "manufacturer": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Manufacturer, e.g. HP."
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Model name."
+          },
+          "makeAndModel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Manufacturer and model as the printer reports them, e.g. HP OfficeJet Pro 9010 series."
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Serial number."
+          },
+          "uuid": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's UUID, which identifies it even if its address changes."
+          },
+          "deviceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "IEEE 1284 device ID string (MFG/MDL/CMD/...)."
+          },
+          "firmwareVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Firmware version."
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Location as configured on the printer."
+          },
+          "info": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Description as configured on the printer."
+          },
+          "adminUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's embedded web server (admin page)."
+          },
+          "state": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "idle, processing or stopped when the printer was last read."
+          },
+          "stateReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IPP printer-state-reasons when the printer was last read, e.g. media-empty or toner-low."
+          },
+          "stateMessage": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's own state message, if any."
+          },
+          "supportsColor": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the printer can print in color. Null when it doesn't say."
+          },
+          "supportsDuplex": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the printer can print two-sided. Null when it doesn't say."
+          },
+          "documentFormats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "MIME types the printer accepts, e.g. application/pdf or image/pwg-raster."
+          },
+          "mediaSupported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Paper sizes the printer supports (IPP media names, e.g. iso_a4_210x297mm)."
+          },
+          "mediaDefault": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's default paper size."
+          },
+          "resolutions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Print resolutions the printer supports, e.g. 600x600dpi."
+          },
+          "ippVersions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IPP versions the printer supports."
+          },
+          "supplies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrinterSupplyDto"
+            },
+            "description": "Ink, toner and drum levels when the printer was last read."
+          },
+          "mdnsServices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "DNS-SD service types the printer advertised, e.g. _ipp._tcp.local."
+          },
+          "isHp": {
+            "type": "boolean",
+            "description": "Whether the printer identifies itself as an HP printer."
+          },
+          "ippAttributes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Every attribute from IPP Get-Printer-Attributes, values rendered as strings."
+          },
+          "mdnsTxtRecords": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Every mDNS TXT record key and value the printer advertised."
+          },
+          "infoRetrievedAt": {
+            "type": "string",
+            "description": "When the printer was last read (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the printer was registered (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the printer was last changed or read (UTC, ISO 8601).",
+            "format": "date-time"
+          }
+        },
+        "description": "A registered printer: its name and settings, and everything read from the printer itself (IPP and mDNS)."
+      },
+      "GetAllPrintJobsResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrintJobItemDto"
+            },
+            "description": "The jobs on this page."
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of jobs that match the filters, across all pages.",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "This page's number.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Jobs per page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of print jobs, newest first."
+      },
+      "GetByIdDiscoveryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The discovery's id (GUID). Follow it with GetById (in MCP: discovery_get_by_id) until isFinished is true.",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "description": "Queued, Running, Completed or Failed."
+          },
+          "isFinished": {
+            "type": "boolean",
+            "description": "True once printers (or error) is final."
+          },
+          "phase": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the discovery is doing right now: mdns, subnet-scan or inspecting. Null before it starts."
+          },
+          "hostsToProbe": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Subnet scan: number of addresses to probe for IPP port 631.",
+            "format": "int32"
+          },
+          "hostsProbed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Subnet scan: number of addresses probed so far.",
+            "format": "int32"
+          },
+          "devicesToInspect": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of devices found (via mDNS or the subnet scan) that are being queried over IPP.",
+            "format": "int32"
+          },
+          "devicesInspected": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of devices queried so far.",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the discovery was started (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the discovery began running (UTC, ISO 8601). Null while it's queued.",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the discovery finished (UTC, ISO 8601). Null until it has.",
+            "format": "date-time"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the discovery failed. Null unless status is Failed."
+          },
+          "printers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoveryPrinterDto"
+            },
+            "description": "The printers found. Empty until status is Completed."
+          }
+        },
+        "description": "A background search of the local network for printers: its progress, and the printers found once it's completed."
+      },
+      "GetByIdKeysResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The key's id (GUID).",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name of the key, typically the client program or person that uses it."
+          },
+          "keyPreview": {
+            "type": "string",
+            "description": "The first 12 characters of the raw key followed by '…', to recognize it."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False means the key is deactivated and is rejected immediately, in both the API and MCP."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Contact person for the key, if any."
+          },
+          "contactNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free-text note about the key, if any."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the key stops working (UTC, ISO 8601). Null means it never expires.",
+            "format": "date-time"
+          },
+          "rolledOverAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the key was last rolled over to a new value (UTC, ISO 8601). Null if never.",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the key was created (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the key was last changed (UTC, ISO 8601).",
+            "format": "date-time"
+          }
+        },
+        "description": "An issued API key. The raw key is never shown here, only its preview."
+      },
+      "GetByIdPrintersResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The printer's id (GUID). Use it to print on the printer.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name, chosen at registration or the printer's own name."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free-text note, if any."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False means the printer is deactivated, and nothing is printed on it until it's activated again."
+          },
+          "host": {
+            "type": "string",
+            "description": "Host (IP address or hostname) the API uses to reach the printer."
+          },
+          "ipAddress": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's IP address, if known."
+          },
+          "mdnsHostName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's own mDNS hostname, e.g. HPA1B2C3.local."
+          },
+          "port": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "IPP port, normally 631.",
+            "format": "int32"
+          },
+          "resourcePath": {
+            "type": "string",
+            "description": "IPP resource path, e.g. ipp/print."
+          },
+          "printerUri": {
+            "type": "string",
+            "description": "Full IPP URI, e.g. ipp://192.168.1.20:631/ipp/print."
+          },
+          "printerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name the printer reports about itself."
+          },
+          "manufacturer": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Manufacturer, e.g. HP."
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Model name."
+          },
+          "makeAndModel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Manufacturer and model as the printer reports them, e.g. HP OfficeJet Pro 9010 series."
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Serial number."
+          },
+          "uuid": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's UUID, which identifies it even if its address changes."
+          },
+          "deviceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "IEEE 1284 device ID string (MFG/MDL/CMD/...)."
+          },
+          "firmwareVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Firmware version."
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Location as configured on the printer."
+          },
+          "info": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Description as configured on the printer."
+          },
+          "adminUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's embedded web server (admin page)."
+          },
+          "state": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "idle, processing or stopped when the printer was last read."
+          },
+          "stateReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IPP printer-state-reasons when the printer was last read, e.g. media-empty or toner-low."
+          },
+          "stateMessage": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's own state message, if any."
+          },
+          "supportsColor": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the printer can print in color. Null when it doesn't say."
+          },
+          "supportsDuplex": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the printer can print two-sided. Null when it doesn't say."
+          },
+          "documentFormats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "MIME types the printer accepts, e.g. application/pdf or image/pwg-raster."
+          },
+          "mediaSupported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Paper sizes the printer supports (IPP media names, e.g. iso_a4_210x297mm)."
+          },
+          "mediaDefault": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's default paper size."
+          },
+          "resolutions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Print resolutions the printer supports, e.g. 600x600dpi."
+          },
+          "ippVersions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IPP versions the printer supports."
+          },
+          "supplies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrinterSupplyDto"
+            },
+            "description": "Ink, toner and drum levels when the printer was last read."
+          },
+          "mdnsServices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "DNS-SD service types the printer advertised, e.g. _ipp._tcp.local."
+          },
+          "isHp": {
+            "type": "boolean",
+            "description": "Whether the printer identifies itself as an HP printer."
+          },
+          "ippAttributes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Every attribute from IPP Get-Printer-Attributes, values rendered as strings."
+          },
+          "mdnsTxtRecords": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Every mDNS TXT record key and value the printer advertised."
+          },
+          "infoRetrievedAt": {
+            "type": "string",
+            "description": "When the printer was last read (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the printer was registered (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the printer was last changed or read (UTC, ISO 8601).",
+            "format": "date-time"
+          }
+        },
+        "description": "A registered printer: its name and settings, and everything read from the printer itself (IPP and mDNS)."
+      },
+      "GetByIdPrintJobsResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The job's id (GUID). Follow it with GetById (in MCP: print_jobs_get_by_id) until isFinished is true.",
+            "format": "uuid"
+          },
+          "printerId": {
+            "type": "string",
+            "description": "Id (GUID) of the printer the job is for.",
+            "format": "uuid"
+          },
+          "printerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Display name of the printer."
+          },
+          "documentSizeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Size of the PDF in bytes.",
+            "format": "int64"
+          },
+          "pageCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of pages in the PDF.",
+            "format": "int32"
+          },
+          "pages": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The selected pages, e.g. 2-9 or 1,3,5-7. Null = all pages."
+          },
+          "pagesToPrint": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of pages printed per copy.",
+            "format": "int32"
+          },
+          "copies": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of copies.",
+            "format": "int32"
+          },
+          "color": {
+            "type": "boolean",
+            "description": "True = color, false = black and white."
+          },
+          "duplex": {
+            "type": "boolean",
+            "description": "True = both sides of the paper (flipped on the long edge)."
+          },
+          "status": {
+            "type": "string",
+            "description": "Queued, Processing, Printing, Completed, Failed or Canceled."
+          },
+          "statusMessage": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the job failed, why it's waiting for a retry, or what the printer is stuck on (e.g. out of paper)."
+          },
+          "isFinished": {
+            "type": "boolean",
+            "description": "True once the job can no longer change (Completed, Failed or Canceled)."
+          },
+          "attempts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of attempts to send the job to the printer (at most 5).",
+            "format": "int32"
+          },
+          "nextAttemptAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the next attempt is made after a transient failure (UTC, ISO 8601). Null when no retry is waiting.",
+            "format": "date-time"
+          },
+          "documentFormatSent": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What was sent to the printer: application/pdf or image/pwg-raster. Null until sending starts."
+          },
+          "printerJobId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Job id assigned by the printer. Null until the printer accepted the job.",
+            "format": "int32"
+          },
+          "printerJobState": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The job's state on the printer: pending, processing, processing-stopped, completed, canceled or aborted."
+          },
+          "printerJobStateReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IPP job-state-reasons from the printer."
+          },
+          "printerImpressionsCompleted": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Number of pages (impressions) the printer reports as printed.",
+            "format": "int32"
+          },
+          "submittedBy": {
+            "type": "string",
+            "description": "Name of the API key that submitted the job, or master."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the job was submitted (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the job last changed (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the print queue first started sending the job (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "sentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the printer accepted the job (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the job finished (UTC, ISO 8601). Null until it has.",
+            "format": "date-time"
+          }
+        },
+        "description": "A print job and how far it has come."
+      },
+      "GetHealthResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Healthy when at least one active printer is online, otherwise Unhealthy."
+          },
+          "timestampUtc": {
+            "type": "string",
+            "description": "The server's current time (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "printersOnline": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of active printers that answered.",
+            "format": "int32"
+          },
+          "printersTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of active registered printers.",
+            "format": "int32"
+          },
+          "printers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrinterHealthDto"
+            },
+            "description": "Every active registered printer and whether it can be reached right now."
+          }
+        },
+        "description": "The server's status and whether the registered printers can be reached."
+      },
+      "LogItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The entry's id. Higher is newer.",
+            "format": "int64"
+          },
+          "timestampUtc": {
+            "type": "string",
+            "description": "When the entry was written (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "level": {
+            "type": "string",
+            "description": "Serilog level, e.g. Information, Warning or Error."
+          },
+          "message": {
+            "type": "string",
+            "description": "The rendered log message."
+          },
+          "exception": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The exception including stack trace, if the entry has one."
+          },
+          "properties": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The entry's structured properties as JSON, if any."
+          }
+        },
+        "description": "One log entry."
+      },
+      "PrinterHealthDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The printer's id (GUID).",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The printer's display name."
+          },
+          "isOnline": {
+            "type": "boolean",
+            "description": "True when the printer answered a status query within 3 seconds."
+          },
+          "state": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "idle, processing or stopped, as reported by the printer. Null when it's offline."
+          },
+          "stateReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IPP printer-state-reasons, e.g. media-empty or toner-low. Empty when offline."
+          },
+          "isAcceptingJobs": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the printer accepts new jobs. Null when it's offline or doesn't say."
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the printer counts as offline. Null when it's online."
+          }
+        },
+        "description": "One printer's reachability."
+      },
+      "PrinterSupplyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name as the printer reports it, e.g. black ink."
+          },
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "IPP marker type, e.g. toner, ink-cartridge or opc."
+          },
+          "color": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hex color(s), e.g. #000000."
+          },
+          "levelPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Remaining level in percent. Null when the printer doesn't report it.",
+            "format": "int32"
+          }
+        },
+        "description": "One ink cartridge, toner or drum."
+      },
+      "PrintJobItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The job's id (GUID). Follow it with GetById (in MCP: print_jobs_get_by_id) until isFinished is true.",
+            "format": "uuid"
+          },
+          "printerId": {
+            "type": "string",
+            "description": "Id (GUID) of the printer the job is for.",
+            "format": "uuid"
+          },
+          "printerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Display name of the printer."
+          },
+          "documentSizeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Size of the PDF in bytes.",
+            "format": "int64"
+          },
+          "pageCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of pages in the PDF.",
+            "format": "int32"
+          },
+          "pages": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The selected pages, e.g. 2-9 or 1,3,5-7. Null = all pages."
+          },
+          "pagesToPrint": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of pages printed per copy.",
+            "format": "int32"
+          },
+          "copies": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of copies.",
+            "format": "int32"
+          },
+          "color": {
+            "type": "boolean",
+            "description": "True = color, false = black and white."
+          },
+          "duplex": {
+            "type": "boolean",
+            "description": "True = both sides of the paper (flipped on the long edge)."
+          },
+          "status": {
+            "type": "string",
+            "description": "Queued, Processing, Printing, Completed, Failed or Canceled."
+          },
+          "statusMessage": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the job failed, why it's waiting for a retry, or what the printer is stuck on (e.g. out of paper)."
+          },
+          "isFinished": {
+            "type": "boolean",
+            "description": "True once the job can no longer change (Completed, Failed or Canceled)."
+          },
+          "attempts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of attempts to send the job to the printer (at most 5).",
+            "format": "int32"
+          },
+          "nextAttemptAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the next attempt is made after a transient failure (UTC, ISO 8601). Null when no retry is waiting.",
+            "format": "date-time"
+          },
+          "documentFormatSent": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What was sent to the printer: application/pdf or image/pwg-raster. Null until sending starts."
+          },
+          "printerJobId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Job id assigned by the printer. Null until the printer accepted the job.",
+            "format": "int32"
+          },
+          "printerJobState": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The job's state on the printer: pending, processing, processing-stopped, completed, canceled or aborted."
+          },
+          "printerJobStateReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IPP job-state-reasons from the printer."
+          },
+          "printerImpressionsCompleted": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Number of pages (impressions) the printer reports as printed.",
+            "format": "int32"
+          },
+          "submittedBy": {
+            "type": "string",
+            "description": "Name of the API key that submitted the job, or master."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the job was submitted (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the job last changed (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the print queue first started sending the job (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "sentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the printer accepted the job (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the job finished (UTC, ISO 8601). Null until it has.",
+            "format": "date-time"
+          }
+        },
+        "description": "A print job and how far it has come."
+      },
+      "PrintTestPagePrintersResponseDto": {
+        "type": "object",
+        "properties": {
+          "printerId": {
+            "type": "string",
+            "description": "The printer's id (GUID).",
+            "format": "uuid"
+          },
+          "printerName": {
+            "type": "string",
+            "description": "The printer's display name."
+          },
+          "jobId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Job id assigned by the printer. Null if it didn't return one.",
+            "format": "int32"
+          },
+          "jobUri": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The job's URI on the printer."
+          },
+          "jobState": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "pending, processing, completed, ... as reported right after the job was accepted."
+          },
+          "jobStateReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IPP job-state-reasons right after the job was accepted."
+          },
+          "ippStatusCode": {
+            "type": "string",
+            "description": "IPP status code of the request, e.g. 0x0000 (successful-ok)."
+          },
+          "ippStatusMessage": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "IPP status message, if any."
+          }
+        },
+        "description": "The job the printer created for the test page."
+      },
+      "RefreshPrintersResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The printer's id (GUID). Use it to print on the printer.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name, chosen at registration or the printer's own name."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free-text note, if any."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False means the printer is deactivated, and nothing is printed on it until it's activated again."
+          },
+          "host": {
+            "type": "string",
+            "description": "Host (IP address or hostname) the API uses to reach the printer."
+          },
+          "ipAddress": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's IP address, if known."
+          },
+          "mdnsHostName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's own mDNS hostname, e.g. HPA1B2C3.local."
+          },
+          "port": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "IPP port, normally 631.",
+            "format": "int32"
+          },
+          "resourcePath": {
+            "type": "string",
+            "description": "IPP resource path, e.g. ipp/print."
+          },
+          "printerUri": {
+            "type": "string",
+            "description": "Full IPP URI, e.g. ipp://192.168.1.20:631/ipp/print."
+          },
+          "printerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name the printer reports about itself."
+          },
+          "manufacturer": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Manufacturer, e.g. HP."
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Model name."
+          },
+          "makeAndModel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Manufacturer and model as the printer reports them, e.g. HP OfficeJet Pro 9010 series."
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Serial number."
+          },
+          "uuid": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's UUID, which identifies it even if its address changes."
+          },
+          "deviceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "IEEE 1284 device ID string (MFG/MDL/CMD/...)."
+          },
+          "firmwareVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Firmware version."
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Location as configured on the printer."
+          },
+          "info": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Description as configured on the printer."
+          },
+          "adminUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's embedded web server (admin page)."
+          },
+          "state": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "idle, processing or stopped when the printer was last read."
+          },
+          "stateReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IPP printer-state-reasons when the printer was last read, e.g. media-empty or toner-low."
+          },
+          "stateMessage": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's own state message, if any."
+          },
+          "supportsColor": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the printer can print in color. Null when it doesn't say."
+          },
+          "supportsDuplex": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the printer can print two-sided. Null when it doesn't say."
+          },
+          "documentFormats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "MIME types the printer accepts, e.g. application/pdf or image/pwg-raster."
+          },
+          "mediaSupported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Paper sizes the printer supports (IPP media names, e.g. iso_a4_210x297mm)."
+          },
+          "mediaDefault": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's default paper size."
+          },
+          "resolutions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Print resolutions the printer supports, e.g. 600x600dpi."
+          },
+          "ippVersions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IPP versions the printer supports."
+          },
+          "supplies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrinterSupplyDto"
+            },
+            "description": "Ink, toner and drum levels when the printer was last read."
+          },
+          "mdnsServices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "DNS-SD service types the printer advertised, e.g. _ipp._tcp.local."
+          },
+          "isHp": {
+            "type": "boolean",
+            "description": "Whether the printer identifies itself as an HP printer."
+          },
+          "ippAttributes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Every attribute from IPP Get-Printer-Attributes, values rendered as strings."
+          },
+          "mdnsTxtRecords": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Every mDNS TXT record key and value the printer advertised."
+          },
+          "infoRetrievedAt": {
+            "type": "string",
+            "description": "When the printer was last read (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the printer was registered (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the printer was last changed or read (UTC, ISO 8601).",
+            "format": "date-time"
+          }
+        },
+        "description": "A registered printer: its name and settings, and everything read from the printer itself (IPP and mDNS)."
+      },
+      "RegisterPrintersRequestDto": {
+        "required": [
+          "host"
+        ],
+        "type": "object",
+        "properties": {
+          "host": {
+            "maxLength": 255,
+            "minLength": 0,
+            "type": "string",
+            "description": "IP address or hostname of the printer, e.g. 192.168.1.20. Find it with a discovery."
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Display name. Leave out to use the printer's own name."
+          },
+          "note": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free-text note."
+          }
+        },
+        "description": "The printer to register. Only host is required: everything else is read from the printer itself."
+      },
+      "RegisterPrintersResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The printer's id (GUID). Use it to print on the printer.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name, chosen at registration or the printer's own name."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free-text note, if any."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False means the printer is deactivated, and nothing is printed on it until it's activated again."
+          },
+          "host": {
+            "type": "string",
+            "description": "Host (IP address or hostname) the API uses to reach the printer."
+          },
+          "ipAddress": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's IP address, if known."
+          },
+          "mdnsHostName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's own mDNS hostname, e.g. HPA1B2C3.local."
+          },
+          "port": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "IPP port, normally 631.",
+            "format": "int32"
+          },
+          "resourcePath": {
+            "type": "string",
+            "description": "IPP resource path, e.g. ipp/print."
+          },
+          "printerUri": {
+            "type": "string",
+            "description": "Full IPP URI, e.g. ipp://192.168.1.20:631/ipp/print."
+          },
+          "printerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name the printer reports about itself."
+          },
+          "manufacturer": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Manufacturer, e.g. HP."
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Model name."
+          },
+          "makeAndModel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Manufacturer and model as the printer reports them, e.g. HP OfficeJet Pro 9010 series."
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Serial number."
+          },
+          "uuid": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's UUID, which identifies it even if its address changes."
+          },
+          "deviceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "IEEE 1284 device ID string (MFG/MDL/CMD/...)."
+          },
+          "firmwareVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Firmware version."
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Location as configured on the printer."
+          },
+          "info": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Description as configured on the printer."
+          },
+          "adminUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's embedded web server (admin page)."
+          },
+          "state": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "idle, processing or stopped when the printer was last read."
+          },
+          "stateReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IPP printer-state-reasons when the printer was last read, e.g. media-empty or toner-low."
+          },
+          "stateMessage": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's own state message, if any."
+          },
+          "supportsColor": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the printer can print in color. Null when it doesn't say."
+          },
+          "supportsDuplex": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the printer can print two-sided. Null when it doesn't say."
+          },
+          "documentFormats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "MIME types the printer accepts, e.g. application/pdf or image/pwg-raster."
+          },
+          "mediaSupported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Paper sizes the printer supports (IPP media names, e.g. iso_a4_210x297mm)."
+          },
+          "mediaDefault": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's default paper size."
+          },
+          "resolutions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Print resolutions the printer supports, e.g. 600x600dpi."
+          },
+          "ippVersions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IPP versions the printer supports."
+          },
+          "supplies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrinterSupplyDto"
+            },
+            "description": "Ink, toner and drum levels when the printer was last read."
+          },
+          "mdnsServices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "DNS-SD service types the printer advertised, e.g. _ipp._tcp.local."
+          },
+          "isHp": {
+            "type": "boolean",
+            "description": "Whether the printer identifies itself as an HP printer."
+          },
+          "ippAttributes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Every attribute from IPP Get-Printer-Attributes, values rendered as strings."
+          },
+          "mdnsTxtRecords": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Every mDNS TXT record key and value the printer advertised."
+          },
+          "infoRetrievedAt": {
+            "type": "string",
+            "description": "When the printer was last read (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the printer was registered (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the printer was last changed or read (UTC, ISO 8601).",
+            "format": "date-time"
+          }
+        },
+        "description": "A registered printer: its name and settings, and everything read from the printer itself (IPP and mDNS)."
+      },
+      "RolloverKeysResponseDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The raw API key to send in the x-api-key header. Shown only this once; it can't be retrieved again."
+          },
+          "id": {
+            "type": "string",
+            "description": "The key's id (GUID).",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name of the key, typically the client program or person that uses it."
+          },
+          "keyPreview": {
+            "type": "string",
+            "description": "The first 12 characters of the raw key followed by '…', to recognize it."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False means the key is deactivated and is rejected immediately, in both the API and MCP."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Contact person for the key, if any."
+          },
+          "contactNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free-text note about the key, if any."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the key stops working (UTC, ISO 8601). Null means it never expires.",
+            "format": "date-time"
+          },
+          "rolledOverAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the key was last rolled over to a new value (UTC, ISO 8601). Null if never.",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the key was created (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the key was last changed (UTC, ISO 8601).",
+            "format": "date-time"
+          }
+        },
+        "description": "The API key including its new raw value in key. The raw key is shown only this once."
+      },
+      "SearchLogsResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LogItemDto"
+            },
+            "description": "The entries on this page, newest first."
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of entries that match the filters in total.",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "This page's number, starting at 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Entries per page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of log entries, newest first."
+      },
+      "StartDiscoveryRequestDto": {
+        "type": "object",
+        "properties": {
+          "timeoutSeconds": {
+            "maximum": 30,
+            "minimum": 1,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How long to listen for mDNS answers, in seconds (1-30). Default 3.",
+            "format": "int32"
+          },
+          "scanSubnet": {
+            "type": "boolean",
+            "description": "Also probe every address on the server's local subnet(s) (/16 or smaller) for IPP port 631. Finds printers that don't advertise via mDNS, but a /16 takes about 2 minutes. Default false."
+          },
+          "includeNonHp": {
+            "type": "boolean",
+            "description": "Include printers that aren't HP. Default false."
+          }
+        },
+        "description": "How to search. Every field is optional."
+      },
+      "StartDiscoveryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The discovery's id (GUID). Follow it with GetById (in MCP: discovery_get_by_id) until isFinished is true.",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "description": "Queued, Running, Completed or Failed."
+          },
+          "isFinished": {
+            "type": "boolean",
+            "description": "True once printers (or error) is final."
+          },
+          "phase": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the discovery is doing right now: mdns, subnet-scan or inspecting. Null before it starts."
+          },
+          "hostsToProbe": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Subnet scan: number of addresses to probe for IPP port 631.",
+            "format": "int32"
+          },
+          "hostsProbed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Subnet scan: number of addresses probed so far.",
+            "format": "int32"
+          },
+          "devicesToInspect": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of devices found (via mDNS or the subnet scan) that are being queried over IPP.",
+            "format": "int32"
+          },
+          "devicesInspected": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of devices queried so far.",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the discovery was started (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the discovery began running (UTC, ISO 8601). Null while it's queued.",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the discovery finished (UTC, ISO 8601). Null until it has.",
+            "format": "date-time"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the discovery failed. Null unless status is Failed."
+          },
+          "printers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoveryPrinterDto"
+            },
+            "description": "The printers found. Empty until status is Completed."
+          }
+        },
+        "description": "A background search of the local network for printers: its progress, and the printers found once it's completed."
+      },
+      "SubmitPrintJobsRequestDto": {
+        "required": [
+          "printerId",
+          "documentBase64"
+        ],
+        "type": "object",
+        "properties": {
+          "printerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Id (GUID) of a registered printer.",
+            "format": "uuid"
+          },
+          "documentBase64": {
+            "type": "string",
+            "description": "The PDF, base64-encoded. A data:application/pdf;base64, prefix is allowed. Anything that isn't a PDF is rejected."
+          },
+          "copies": {
+            "maximum": 99,
+            "minimum": 1,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of copies (1-99). Default 1.",
+            "format": "int32"
+          },
+          "color": {
+            "type": "boolean",
+            "description": "Print in color. Default false (black and white)."
+          },
+          "duplex": {
+            "type": "boolean",
+            "description": "Print on both sides of the paper (flipped on the long edge, like a book). Default false."
+          },
+          "pages": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Which pages to print, e.g. 2-9, 5, 1,3,5-7 or 3- (page 3 to the end). Default: all pages."
+          }
+        },
+        "description": "The PDF to print and how. Only printerId and documentBase64 are required; every other field has a default."
+      },
+      "SubmitPrintJobsResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The job's id (GUID). Follow it with GetById (in MCP: print_jobs_get_by_id) until isFinished is true.",
+            "format": "uuid"
+          },
+          "printerId": {
+            "type": "string",
+            "description": "Id (GUID) of the printer the job is for.",
+            "format": "uuid"
+          },
+          "printerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Display name of the printer."
+          },
+          "documentSizeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Size of the PDF in bytes.",
+            "format": "int64"
+          },
+          "pageCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of pages in the PDF.",
+            "format": "int32"
+          },
+          "pages": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The selected pages, e.g. 2-9 or 1,3,5-7. Null = all pages."
+          },
+          "pagesToPrint": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of pages printed per copy.",
+            "format": "int32"
+          },
+          "copies": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of copies.",
+            "format": "int32"
+          },
+          "color": {
+            "type": "boolean",
+            "description": "True = color, false = black and white."
+          },
+          "duplex": {
+            "type": "boolean",
+            "description": "True = both sides of the paper (flipped on the long edge)."
+          },
+          "status": {
+            "type": "string",
+            "description": "Queued, Processing, Printing, Completed, Failed or Canceled."
+          },
+          "statusMessage": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the job failed, why it's waiting for a retry, or what the printer is stuck on (e.g. out of paper)."
+          },
+          "isFinished": {
+            "type": "boolean",
+            "description": "True once the job can no longer change (Completed, Failed or Canceled)."
+          },
+          "attempts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of attempts to send the job to the printer (at most 5).",
+            "format": "int32"
+          },
+          "nextAttemptAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the next attempt is made after a transient failure (UTC, ISO 8601). Null when no retry is waiting.",
+            "format": "date-time"
+          },
+          "documentFormatSent": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What was sent to the printer: application/pdf or image/pwg-raster. Null until sending starts."
+          },
+          "printerJobId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Job id assigned by the printer. Null until the printer accepted the job.",
+            "format": "int32"
+          },
+          "printerJobState": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The job's state on the printer: pending, processing, processing-stopped, completed, canceled or aborted."
+          },
+          "printerJobStateReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IPP job-state-reasons from the printer."
+          },
+          "printerImpressionsCompleted": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Number of pages (impressions) the printer reports as printed.",
+            "format": "int32"
+          },
+          "submittedBy": {
+            "type": "string",
+            "description": "Name of the API key that submitted the job, or master."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the job was submitted (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the job last changed (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the print queue first started sending the job (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "sentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the printer accepted the job (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the job finished (UTC, ISO 8601). Null until it has.",
+            "format": "date-time"
+          }
+        },
+        "description": "A print job and how far it has come."
+      },
+      "UpdateKeysRequestDto": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string",
+            "description": "Name of the key. Required, at most 200 characters."
+          },
+          "contactName": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Contact person for the key. At most 200 characters. Null removes it."
+          },
+          "contactNote": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free-text note about the key. At most 1000 characters. Null removes it."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the key stops working (UTC, ISO 8601). Null means it never expires.",
+            "format": "date-time"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False deactivates the key immediately, in both the API and MCP. Default true."
+          }
+        },
+        "description": "All fields of an API key. Overwrites every field, so send the current values for fields that shouldn't change."
+      },
+      "UpdateKeysResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The key's id (GUID).",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name of the key, typically the client program or person that uses it."
+          },
+          "keyPreview": {
+            "type": "string",
+            "description": "The first 12 characters of the raw key followed by '…', to recognize it."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False means the key is deactivated and is rejected immediately, in both the API and MCP."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Contact person for the key, if any."
+          },
+          "contactNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free-text note about the key, if any."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the key stops working (UTC, ISO 8601). Null means it never expires.",
+            "format": "date-time"
+          },
+          "rolledOverAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the key was last rolled over to a new value (UTC, ISO 8601). Null if never.",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the key was created (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the key was last changed (UTC, ISO 8601).",
+            "format": "date-time"
+          }
+        },
+        "description": "An issued API key. The raw key is never shown here, only its preview."
+      },
+      "UpdatePrintersRequestDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New display name."
+          },
+          "note": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New note. Send an empty string to remove the note."
+          },
+          "isActive": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "false deactivates the printer, so nothing is printed on it until it's activated again; true activates it."
+          },
+          "host": {
+            "maxLength": 255,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New IP address or hostname, if the printer has moved. The printer is read again at the new address, and it must be the same printer."
+          }
+        },
+        "description": "The changes. Every field is optional, and only the fields you send are changed."
+      },
+      "UpdatePrintersResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The printer's id (GUID). Use it to print on the printer.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name, chosen at registration or the printer's own name."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Free-text note, if any."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False means the printer is deactivated, and nothing is printed on it until it's activated again."
+          },
+          "host": {
+            "type": "string",
+            "description": "Host (IP address or hostname) the API uses to reach the printer."
+          },
+          "ipAddress": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's IP address, if known."
+          },
+          "mdnsHostName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's own mDNS hostname, e.g. HPA1B2C3.local."
+          },
+          "port": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "IPP port, normally 631.",
+            "format": "int32"
+          },
+          "resourcePath": {
+            "type": "string",
+            "description": "IPP resource path, e.g. ipp/print."
+          },
+          "printerUri": {
+            "type": "string",
+            "description": "Full IPP URI, e.g. ipp://192.168.1.20:631/ipp/print."
+          },
+          "printerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name the printer reports about itself."
+          },
+          "manufacturer": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Manufacturer, e.g. HP."
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Model name."
+          },
+          "makeAndModel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Manufacturer and model as the printer reports them, e.g. HP OfficeJet Pro 9010 series."
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Serial number."
+          },
+          "uuid": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's UUID, which identifies it even if its address changes."
+          },
+          "deviceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "IEEE 1284 device ID string (MFG/MDL/CMD/...)."
+          },
+          "firmwareVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Firmware version."
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Location as configured on the printer."
+          },
+          "info": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Description as configured on the printer."
+          },
+          "adminUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's embedded web server (admin page)."
+          },
+          "state": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "idle, processing or stopped when the printer was last read."
+          },
+          "stateReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IPP printer-state-reasons when the printer was last read, e.g. media-empty or toner-low."
+          },
+          "stateMessage": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's own state message, if any."
+          },
+          "supportsColor": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the printer can print in color. Null when it doesn't say."
+          },
+          "supportsDuplex": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the printer can print two-sided. Null when it doesn't say."
+          },
+          "documentFormats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "MIME types the printer accepts, e.g. application/pdf or image/pwg-raster."
+          },
+          "mediaSupported": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Paper sizes the printer supports (IPP media names, e.g. iso_a4_210x297mm)."
+          },
+          "mediaDefault": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The printer's default paper size."
+          },
+          "resolutions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Print resolutions the printer supports, e.g. 600x600dpi."
+          },
+          "ippVersions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IPP versions the printer supports."
+          },
+          "supplies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrinterSupplyDto"
+            },
+            "description": "Ink, toner and drum levels when the printer was last read."
+          },
+          "mdnsServices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "DNS-SD service types the printer advertised, e.g. _ipp._tcp.local."
+          },
+          "isHp": {
+            "type": "boolean",
+            "description": "Whether the printer identifies itself as an HP printer."
+          },
+          "ippAttributes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Every attribute from IPP Get-Printer-Attributes, values rendered as strings."
+          },
+          "mdnsTxtRecords": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Every mDNS TXT record key and value the printer advertised."
+          },
+          "infoRetrievedAt": {
+            "type": "string",
+            "description": "When the printer was last read (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the printer was registered (UTC, ISO 8601).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the printer was last changed or read (UTC, ISO 8601).",
+            "format": "date-time"
+          }
+        },
+        "description": "A registered printer: its name and settings, and everything read from the printer itself (IPP and mDNS)."
+      }
+    },
+    "securitySchemes": {
+      "ApiKey": {
+        "type": "apiKey",
+        "description": "API key required for every request. Use the master key from configuration, or a standard key issued via Keys/Create.",
+        "name": "x-api-key",
+        "in": "header"
+      }
+    }
+  },
+  "security": [
+    {
+      "ApiKey": [ ]
+    }
+  ],
+  "tags": [
+    {
+      "name": "Discovery"
+    },
+    {
+      "name": "Health"
+    },
+    {
+      "name": "Keys"
+    },
+    {
+      "name": "Logs"
+    },
+    {
+      "name": "Printers"
+    },
+    {
+      "name": "PrintJobs"
+    }
+  ]
+}

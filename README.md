@@ -38,7 +38,7 @@ Imaget bygges på serveren ud fra kildekoden. Åbn derefter `http://<server>:808
 |---|---|
 | `Google__ClientId`, `Google__ClientSecret` | OAuth-klient af typen *Webapplikation* fra et Google Cloud-projekt med Google Calendar API slået til. Uden dem virker kalenderen ikke. |
 | `RecipeBook__ApiKey` (og evt. `RecipeBook__BaseUrl`) | Opskriftsbogen til madplanen. Adressen skal slutte med `/api/v1`. |
-| `Print__BaseUrl`, `Print__ApiKey`, `Print__PrinterId` | Printserveren. Tom adresse eller nøgle = ingen printknapper. `Print__PrinterId` må være tom, når printserveren kun har én printer. |
+| `Print__ApiKey`, `Print__PrinterId` (og evt. `Print__BaseUrl`) | Printserveren. Tom nøgle = ingen printknapper. `Print__PrinterId` er printerens id (et GUID) på printserveren og må være tom, når printserveren kun har én printer. |
 | `Dexcom__ApiKey` (og evt. `Dexcom__BaseUrl`) | API'et med blodsukkermålinger (Dexcom v2). Hvilke familiemedlemmer der vises, vælges på skærmen under **Dexcom → Indstillinger**. |
 | `Mambeno__ApiKey` (og evt. `Mambeno__BaseUrl`) | Inspiration til madplanen. |
 | `Lists__MasterPin` | Masterkoden (4-8 cifre) til **Glemt koden?** på en liste med pinkode. Tom = en glemt kode kan ikke nulstilles. |

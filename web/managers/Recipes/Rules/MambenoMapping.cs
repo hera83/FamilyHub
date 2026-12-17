@@ -1,30 +1,42 @@
 using web.Managers.Recipes.Dtos;
-using web.Services.Mambeno.Dtos.Categories;
-using web.Services.Mambeno.Dtos.Recipes;
+using web.Services.Mambeno.Dtos;
 
 namespace web.Managers.Recipes.Rules;
 
-/// <summary>Translation between the Mambeno API's JSON and the inspiration's recipes. Pure functions with tests.</summary>
+/// <summary>Translation between the Mambeno client's Dtos and the inspiration's recipes. Pure functions with tests.</summary>
 public static class MambenoMapping
 {
-    public static SearchRecipesRequestDto ToRequest(this MambenoQuery query) => new()
+    /// <summary>
+    /// The search as the client sends it. Empty filters are left out, and the page and the page size are kept within the API's limits,
+    /// because the client refuses anything else before sending.
+    /// </summary>
+    public static SearchRecipesRequestDto ToRequest(this MambenoQuery query)
     {
-        Search = query.Search,
-        Category = query.Category,
-        CategoryId = query.CategoryId,
-        MaxTotalMinutes = query.MaxTotalMinutes,
-        Ingredients = query.Ingredients,
-        ModifiedSince = query.ModifiedSince,
-        Sort = query.Sort == MambenoSort.Title ? null : query.Sort.ToString(),
-        Page = query.Page,
-        PageSize = query.PageSize,
-    };
+        ArgumentNullException.ThrowIfNull(query);
+        var ingredients = query.Ingredients.Where(i => !string.IsNullOrWhiteSpace(i)).Select(i => i.Trim()).ToList();
+        return new SearchRecipesRequestDto
+        {
+            Search = OrNull(query.Search),
+            Category = OrNull(query.Category),
+            CategoryId = query.CategoryId,
+            MaxTotalMinutes = query.MaxTotalMinutes is > 0 and var minutes ? minutes : null,
+            Ingredient = ingredients.Count > 0 ? ingredients : null,
+
+            // UTC, so the query never depends on the server's time zone.
+            ModifiedSince = query.ModifiedSince?.ToUniversalTime(),
+
+            // Title is the API's own default.
+            Sort = query.Sort == MambenoSort.Title ? null : query.Sort.ToString(),
+            Page = Math.Max(1, query.Page),
+            PageSize = Math.Clamp(query.PageSize, 1, MambenoQuery.MaxPageSize),
+        };
+    }
 
     /// <summary>Categories without an id or a name are left out.</summary>
-    public static IReadOnlyList<MambenoCategory> ToCategories(this IEnumerable<CategoryResponseDto?> list) =>
+    public static IReadOnlyList<MambenoCategory> ToCategories(this IEnumerable<GetCategoryByIdResponseDto?> list) =>
         [.. list.Select(TryToCategory).OfType<MambenoCategory>()];
 
-    public static MambenoCategory? TryToCategory(this CategoryResponseDto? dto) =>
+    public static MambenoCategory? TryToCategory(this GetCategoryByIdResponseDto? dto) =>
         dto is { Id: { } id, Name: { } name } && !string.IsNullOrWhiteSpace(name)
             ? new MambenoCategory { Id = id, Name = name.Trim(), RecipeCount = Math.Max(0, dto.RecipeCount ?? 0), ParentId = dto.ParentId }
             : null;
@@ -46,7 +58,7 @@ public static class MambenoMapping
     }
 
     /// <summary>Null for a recipe without an id or a title.</summary>
-    public static MambenoRecipe? TryToRecipe(this RecipeResponseDto? dto)
+    public static MambenoRecipe? TryToRecipe(this RecipeItemDto? dto)
     {
         if (dto is not { Id: { } id, Title: { } title } || string.IsNullOrWhiteSpace(title))
         {
@@ -64,7 +76,7 @@ public static class MambenoMapping
             [
                 .. (dto.Categories ?? [])
                     .Where(c => c is { Id: not null } && !string.IsNullOrWhiteSpace(c.Name))
-                    .Select(c => new MambenoCategoryRef(c!.Id!.Value, c.Name!.Trim())),
+                    .Select(c => new MambenoCategoryRef(c.Id!.Value, c.Name!.Trim())),
             ],
             PrepTimeMinutes = Math.Max(0, dto.PrepTimeMinutes ?? 0),
             CookTimeMinutes = Math.Max(0, dto.CookTimeMinutes ?? 0),
@@ -81,7 +93,7 @@ public static class MambenoMapping
                     .Where(i => i is not null && !string.IsNullOrWhiteSpace(i.Name))
                     .Select(i => new MambenoIngredient
                     {
-                        Amount = Text(i!.Amount),
+                        Amount = Text(i.Amount),
                         Quantity = i.Quantity is { } q && double.IsFinite(q) ? q : null,
                         Unit = Text(i.Unit),
                         Name = i.Name!.Trim(),
@@ -89,7 +101,7 @@ public static class MambenoMapping
                         LinkedRecipeId = i.LinkedRecipeId,
                     }),
             ],
-            Steps = [.. (dto.Steps ?? []).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!.Trim())],
+            Steps = [.. (dto.Steps ?? []).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim())],
         };
     }
 

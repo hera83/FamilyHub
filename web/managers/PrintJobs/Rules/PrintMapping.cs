@@ -1,82 +1,117 @@
+using System.Text.Json;
 using web.Managers.PrintJobs.Dtos;
-using web.Services.Print.Dtos.Health;
-using web.Services.Print.Dtos.Print;
+using web.Services.Print.Dtos;
 
 namespace web.Managers.PrintJobs.Rules;
 
-/// <summary>Translation between the print server's Dtos and Family Hub's print jobs and printers. Pure functions, unit-tested.</summary>
+/// <summary>Translation between the print client's Dtos and Family Hub's print jobs and printers. Pure functions, unit-tested.</summary>
 public static class PrintMapping
 {
-    public static PrintServerStatus ToStatus(HealthResponseDto dto, DateTimeOffset now)
+    private static readonly JsonSerializerOptions JobJson = new(JsonSerializerDefaults.Web);
+
+    /// <summary>Printers without an id are left out: nothing can be sent to them.</summary>
+    public static PrintServerStatus ToStatus(GetHealthResponseDto dto, DateTimeOffset now)
     {
-        var printers = (dto.Printers ?? []).Select(ToPrinter).ToList();
+        ArgumentNullException.ThrowIfNull(dto);
+        var printers = (dto.Printers ?? []).Select(TryToPrinter).OfType<PrinterInfo>().ToList();
         return new PrintServerStatus
         {
             IsHealthy = printers.Any(p => p.IsOnline),
             Printers = printers,
-            CheckedAt = dto.TimestampUtc is null ? now : Utc(dto.TimestampUtc),
+            CheckedAt = dto.TimestampUtc is { } checkedAt ? Utc(checkedAt) : now,
         };
     }
 
-    public static PrinterInfo ToPrinter(PrinterHealthDto dto) => new()
-    {
-        Id = dto.Id,
-        Name = Text(dto.Name) is { Length: > 0 } name ? name : $"Printer {dto.Id}",
-        IsOnline = dto.IsOnline,
-        State = Blank(dto.State),
-        StateReasons = List(dto.StateReasons),
-        IsAcceptingJobs = dto.IsAcceptingJobs,
-        Error = Blank(dto.Error),
-    };
+    public static PrinterInfo? TryToPrinter(PrinterHealthDto? dto) => dto is { Id: { } id } && id != Guid.Empty
+        ? new PrinterInfo
+        {
+            Id = id,
+            Name = Text(dto.Name) is { Length: > 0 } name ? name : "Printer",
+            IsOnline = dto.IsOnline ?? false,
+            State = Blank(dto.State),
+            StateReasons = List(dto.StateReasons),
+            IsAcceptingJobs = dto.IsAcceptingJobs,
+            Error = Blank(dto.Error),
+        }
+        : null;
 
-    public static PrintJob ToJob(PrintJobResponseDto dto)
+    // The print server answers Submit, GetById and Cancel with the same job as in the job list, but the client has a Dto for each.
+    public static PrintJob ToJob(SubmitPrintJobsResponseDto dto) => ToJob(AsItem(dto));
+
+    public static PrintJob ToJob(GetByIdPrintJobsResponseDto dto) => ToJob(AsItem(dto));
+
+    public static PrintJob ToJob(CancelPrintJobsResponseDto dto) => ToJob(AsItem(dto));
+
+    /// <summary>A job without an id cannot be followed: that answer is unexpected (<see cref="JsonException"/>, like an answer that cannot be read).</summary>
+    public static PrintJob ToJob(PrintJobItemDto dto) =>
+        TryToJob(dto) ?? throw new JsonException("Printserveren svarede med et printjob uden id.");
+
+    /// <summary>Null for a job without an id.</summary>
+    public static PrintJob? TryToJob(PrintJobItemDto? dto)
     {
+        if (dto is not { Id: { } id } || id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var isFinished = dto.IsFinished ?? false;
+
         // An unknown status (a newer print server) is treated as "still going" unless the server says it is done.
         var status = Enum.TryParse<PrintJobStatus>(dto.Status, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed)
             ? parsed
-            : dto.IsFinished ? PrintJobStatus.Completed : PrintJobStatus.Queued;
+            : isFinished ? PrintJobStatus.Completed : PrintJobStatus.Queued;
         return new PrintJob
         {
-            Id = dto.Id,
-            PrinterId = dto.PrinterId,
+            Id = id,
+            PrinterId = dto.PrinterId ?? Guid.Empty,
             PrinterName = Text(dto.PrinterName),
             Status = status,
-            IsFinished = dto.IsFinished || status.IsFinished(),
+            IsFinished = isFinished || status.IsFinished(),
             StatusMessage = Blank(dto.StatusMessage),
-            PageCount = Math.Max(0, dto.PageCount),
-            PagesToPrint = Math.Max(0, dto.PagesToPrint),
+            PageCount = Math.Max(0, dto.PageCount ?? 0),
+            PagesToPrint = Math.Max(0, dto.PagesToPrint ?? 0),
             Pages = Blank(dto.Pages),
-            Copies = Math.Max(1, dto.Copies),
-            Color = dto.Color,
-            Duplex = dto.Duplex,
-            Attempts = Math.Max(0, dto.Attempts),
-            NextAttemptAt = dto.NextAttemptAt is null ? null : Utc(dto.NextAttemptAt),
+            Copies = Math.Max(1, dto.Copies ?? 1),
+            Color = dto.Color ?? false,
+            Duplex = dto.Duplex ?? false,
+            Attempts = Math.Max(0, dto.Attempts ?? 0),
+            NextAttemptAt = dto.NextAttemptAt is { } next ? Utc(next) : null,
             PrinterJobState = Blank(dto.PrinterJobState),
             PrinterJobStateReasons = List(dto.PrinterJobStateReasons),
             ImpressionsCompleted = dto.PrinterImpressionsCompleted,
-            CreatedAt = Utc(dto.CreatedAt),
-            UpdatedAt = Utc(dto.UpdatedAt),
-            FinishedAt = dto.FinishedAt is null ? null : Utc(dto.FinishedAt),
+            CreatedAt = dto.CreatedAt is { } created ? Utc(created) : DateTimeOffset.MinValue,
+            UpdatedAt = dto.UpdatedAt is { } updated ? Utc(updated) : DateTimeOffset.MinValue,
+            FinishedAt = dto.FinishedAt is { } finished ? Utc(finished) : null,
         };
     }
 
-    public static PrintJobPage ToPage(PrintJobSearchResponseDto dto) => new()
+    /// <summary>Jobs without an id are left out.</summary>
+    public static PrintJobPage ToPage(GetAllPrintJobsResponseDto dto)
     {
-        Items = [.. (dto.Items ?? []).Select(ToJob)],
-        TotalCount = Math.Max(0, dto.TotalCount),
-        Page = Math.Max(1, dto.Page),
-        PageSize = Math.Max(0, dto.PageSize),
-    };
+        ArgumentNullException.ThrowIfNull(dto);
+        return new PrintJobPage
+        {
+            Items = [.. (dto.Items ?? []).Select(TryToJob).OfType<PrintJob>()],
+            TotalCount = Math.Max(0, dto.TotalCount ?? 0),
+            Page = Math.Max(1, dto.Page ?? 1),
+            PageSize = Math.Max(0, dto.PageSize ?? 0),
+        };
+    }
 
-    public static SearchPrintJobsRequestDto ToRequest(PrintJobQuery query) => new()
+    /// <summary>The page and the page size are kept within the print server's limits: the client refuses anything else before sending.</summary>
+    public static GetAllPrintJobsRequestDto ToRequest(PrintJobQuery query)
     {
-        PrinterId = query.PrinterId,
-        Status = query.Status?.ToString(),
-        Page = query.Page,
-        PageSize = query.PageSize,
-    };
+        ArgumentNullException.ThrowIfNull(query);
+        return new GetAllPrintJobsRequestDto
+        {
+            PrinterId = query.PrinterId,
+            Status = query.Status?.ToString(),
+            Page = Math.Max(1, query.Page),
+            PageSize = Math.Clamp(query.PageSize, 1, PrintJobQuery.MaxPageSize),
+        };
+    }
 
-    public static SubmitPrintJobRequestDto ToRequest(int printerId, ReadOnlySpan<byte> pdf, PrintOptions options) => new()
+    public static SubmitPrintJobsRequestDto ToRequest(Guid printerId, ReadOnlySpan<byte> pdf, PrintOptions options) => new()
     {
         PrinterId = printerId,
         DocumentBase64 = Convert.ToBase64String(pdf),
@@ -86,15 +121,21 @@ public static class PrintMapping
         Pages = string.IsNullOrWhiteSpace(options.Pages) ? null : options.Pages.Trim(),
     };
 
-    /// <summary>The print server sends UTC, with or without "Z" (EF Core reads it back without a kind).</summary>
-    public static DateTimeOffset Utc(DateTime? value) => value switch
-    {
-        null => DateTimeOffset.MinValue,
-        { Kind: DateTimeKind.Unspecified } v => new DateTimeOffset(DateTime.SpecifyKind(v, DateTimeKind.Utc)),
-        { } v => new DateTimeOffset(v.ToUniversalTime()),
-    };
+    /// <summary>
+    /// The print server's times are UTC (its documentation). It sends them with or without "Z" (EF Core reads them back without a
+    /// kind), and System.Text.Json reads a time without an offset as the machine's local time. So the clock time is kept and read as UTC.
+    /// </summary>
+    public static DateTimeOffset Utc(DateTimeOffset value) =>
+        value.Offset == TimeSpan.Zero ? value : new DateTimeOffset(value.DateTime, TimeSpan.Zero);
 
-    private static IReadOnlyList<string> List(List<string?>? values) =>
+    // The four job Dtos have the same JSON (PrintMappingTests checks it), so one translation serves them all.
+    private static PrintJobItemDto AsItem<T>(T dto) where T : class
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+        return JsonSerializer.SerializeToElement(dto, JobJson).Deserialize<PrintJobItemDto>(JobJson)!;
+    }
+
+    private static IReadOnlyList<string> List(List<string>? values) =>
         [.. (values ?? []).Select(Text).Where(v => v.Length > 0)];
 
     private static string Text(string? value) => value?.Trim() ?? string.Empty;

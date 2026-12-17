@@ -1,0 +1,2404 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Mambeno API",
+    "description": "![Production](https://img.shields.io/badge/env-Production-brightgreen)",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1/categories": {
+      "get": {
+        "tags": [
+          "Categories"
+        ],
+        "summary": "Get all categories with their recipe count.",
+        "description": "Access: All keys (the master key and issued keys).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetAllCategoriesResponseDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetAllCategoriesResponseDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetAllCategoriesResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/categories/{id}": {
+      "get": {
+        "tags": [
+          "Categories"
+        ],
+        "summary": "Get a single category.",
+        "description": "Access: All keys (the master key and issued keys).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdCategoriesResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdCategoriesResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdCategoriesResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Health/Get": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Get the API status, including when the recipe data was last synced from Mambeno.",
+        "description": "Returns 503 with status \"Unhealthy\" if the recipe data has never been synced or the last successful sync is older than RecipeSync:MaxDataAgeDays (default 7 days).\n\nAccess: Anyone, also without a key.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetHealthResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetHealthResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetHealthResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetHealthResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetHealthResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetHealthResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Images/GetDefault": {
+      "get": {
+        "tags": [
+          "Images"
+        ],
+        "summary": "Get the default image.",
+        "description": "The picture imageUrl points to when Mambeno has no picture of a recipe or a category. A PNG (1200×800) with the Danish text \"Billede ikke fundet\" (picture not found). No key needed, so it can be used directly in an <img> tag. Cached for a day.\n\nAccess: Anyone, also without a key.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Ingredients/Search": {
+      "get": {
+        "tags": [
+          "Ingredients"
+        ],
+        "summary": "List the ingredients used in the recipes, the most used first.",
+        "description": "Shows whether each ingredient is a pantry staple (isStaple) and whether that is a manual correction (isManual) or decided by the built-in rules. All filters are optional and combined (AND).\n\nAccess: All keys (the master key and issued keys).",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Text in the ingredient's name (case-insensitive). The names are in Danish, e.g. \"smør\" or \"mel\".",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "isStaple",
+            "in": "query",
+            "description": "true = only pantry staples, false = only groceries to buy. Leave out for both.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "isManual",
+            "in": "query",
+            "description": "true = only manually corrected ingredients, false = only those decided by the rules. Leave out for both.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number, starting at 1.",
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "Ingredients per page (1–500). Default 50.",
+            "schema": {
+              "maximum": 500,
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchIngredientsResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchIngredientsResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchIngredientsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Ingredients/GetById/{id}": {
+      "get": {
+        "tags": [
+          "Ingredients"
+        ],
+        "summary": "Get a single ingredient with its classification.",
+        "description": "The id is Mambeno's ingredient id, the same as ingredientId on the ingredients of a recipe.\n\nAccess: All keys (the master key and issued keys).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdIngredientsResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdIngredientsResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdIngredientsResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Ingredients/Update/{id}": {
+      "put": {
+        "tags": [
+          "Ingredients"
+        ],
+        "summary": "Correct whether an ingredient is a pantry staple.",
+        "description": "isStaple true = pantry staple, false = grocery to buy, null = remove the correction so the built-in rules decide again. Applies immediately to the ingredient in every recipe, in the API and in MCP.\n\nAccess: Master key only.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIngredientsRequestDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIngredientsRequestDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIngredientsRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateIngredientsResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateIngredientsResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateIngredientsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/GetAll": {
+      "get": {
+        "tags": [
+          "Keys"
+        ],
+        "summary": "Get all API keys, sorted by name. The key values are never shown.",
+        "description": "Access: Master key only.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetAllKeysResponseDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetAllKeysResponseDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GetAllKeysResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/GetById/{id}": {
+      "get": {
+        "tags": [
+          "Keys"
+        ],
+        "summary": "Get a single API key. The key value is never shown.",
+        "description": "Access: Master key only.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdKeysResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdKeysResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdKeysResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/Create": {
+      "post": {
+        "tags": [
+          "Keys"
+        ],
+        "summary": "Create an API key.",
+        "description": "The raw key is returned in the field key. It is shown only in this response.\n\nAccess: Master key only.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKeysRequestDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKeysRequestDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKeysRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateKeysResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateKeysResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateKeysResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/Update/{id}": {
+      "put": {
+        "tags": [
+          "Keys"
+        ],
+        "summary": "Update an API key.",
+        "description": "Overwrites all fields. isActive: false disables the key immediately.\n\nAccess: Master key only.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKeysRequestDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKeysRequestDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKeysRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateKeysResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateKeysResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateKeysResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/Delete/{id}": {
+      "delete": {
+        "tags": [
+          "Keys"
+        ],
+        "summary": "Delete an API key. It stops working immediately.",
+        "description": "Access: Master key only.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Keys/Rollover/{id}": {
+      "post": {
+        "tags": [
+          "Keys"
+        ],
+        "summary": "Give an API key a new value.",
+        "description": "The old value stops working immediately. The new raw key is returned in the field key and is shown only in this response.\n\nAccess: Master key only.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolloverKeysResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolloverKeysResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolloverKeysResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Logs/Search": {
+      "get": {
+        "tags": [
+          "Logs"
+        ],
+        "summary": "Search the application log, newest first.",
+        "description": "All filters are optional and combined (AND). Times are UTC.\n\nAccess: Master key only.",
+        "parameters": [
+          {
+            "name": "level",
+            "in": "query",
+            "description": "Exact Serilog level, e.g. Information, Warning or Error.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "text",
+            "in": "query",
+            "description": "Text in the log message (case-insensitive for a-z). % and _ are ordinary characters.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fromUtc",
+            "in": "query",
+            "description": "Only entries at or after this time (UTC if no time zone is given).",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "toUtc",
+            "in": "query",
+            "description": "Only entries before this time (UTC if no time zone is given).",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number, starting at 1.",
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "Entries per page (1–500). Default 50.",
+            "schema": {
+              "maximum": 500,
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchLogsResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchLogsResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchLogsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recipes": {
+      "get": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Search and filter recipes.",
+        "description": "All filters are combined (AND). Text search is case-insensitive for a-z. Use servings to scale the ingredient amounts of the recipes on the page.\n\nAccess: All keys (the master key and issued keys).",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Free text in title, description, category, notes or ingredient names.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "description": "Exact category name.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "categoryId",
+            "in": "query",
+            "description": "Category id.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "difficulty",
+            "in": "query",
+            "description": "Difficulty. Mambeno doesn't specify a difficulty, so this filter always returns an empty list.",
+            "schema": {
+              "$ref": "#/components/schemas/Difficulty"
+            }
+          },
+          {
+            "name": "maxTotalMinutes",
+            "in": "query",
+            "description": "Max total time (kitchen time + waiting time) in minutes. Recipes without a specified time (0 min.) are excluded.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "ingredient",
+            "in": "query",
+            "description": "The recipe must contain an ingredient whose name contains the text. Can be specified multiple times (all must match).",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "modifiedSince",
+            "in": "query",
+            "description": "Only recipes modified at or after this time (UTC if no time zone is given) — useful for synchronization.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Sort order.",
+            "schema": {
+              "$ref": "#/components/schemas/RecipeSort"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number (starts at 1).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "Items per page (1–200).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "servings",
+            "in": "query",
+            "description": "Extra parameter (not in Mors Opskrifter): scale the ingredient amounts of every recipe on the page to this number of servings (1-100). One serving is one person; most Mambeno recipes are for 4 servings = 2 adults and 2 children. Leave out to get the server's default: each recipe's own servings, unless the server is set up with a default number (Recipes:DefaultServings). Recipes without servings (0) are returned unchanged.",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchRecipesResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchRecipesResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchRecipesResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recipes/{id}": {
+      "get": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Get a single recipe.",
+        "description": "Use servings to scale the ingredient amounts to another number of servings (people), e.g. ?servings=5. Without it, the recipe is returned as at Mambeno (usually 4 servings = 2 adults and 2 children).\n\nAccess: All keys (the master key and issued keys).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "servings",
+            "in": "query",
+            "description": "Scale the ingredient amounts to this number of servings (1-100). One serving is one person; most Mambeno recipes are for 4 servings = 2 adults and 2 children, so adults may need more. Leave out to get the server's default: the recipe's own servings, unless the server is set up with a default number (Recipes:DefaultServings). Amounts are rounded to kitchen-friendly values, and eggs, buns, tortillas, sausages, garlic cloves and slices to whole pieces; lines without an amount, steps and times are unchanged. A recipe without servings (0) can't be scaled and is returned unchanged.",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdRecipesResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdRecipesResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetByIdRecipesResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CreateKeysRequestDto": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string",
+            "description": "Name that identifies the key, e.g. the client that uses it. Required, at most 200 characters."
+          },
+          "contactName": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional contact person for the key. At most 200 characters."
+          },
+          "contactNote": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional note, e.g. what the key is used for. At most 1000 characters."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional expiry time (UTC). After it, the key is rejected. Null means it never expires.",
+            "format": "date-time"
+          }
+        },
+        "description": "The new API key. The key value is generated by the server."
+      },
+      "CreateKeysResponseDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The raw API key. It is shown only in this response: store it now and give it to the client, who sends it in the x-api-key header."
+          },
+          "id": {
+            "type": "string",
+            "description": "The key's id (GUID). Use it with GetById, Update, Delete and Rollover.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name that identifies the key, e.g. the client that uses it."
+          },
+          "keyPreview": {
+            "type": "string",
+            "description": "The first 12 characters of the key followed by '…'. The full key is never shown again."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False when the key is disabled. A disabled key is rejected with 401."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional contact person for the key."
+          },
+          "contactNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional note, e.g. what the key is used for."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional expiry time (UTC). After it, the key is rejected. Null means it never expires.",
+            "format": "date-time"
+          },
+          "rolledOverAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the key last got a new value via Rollover (UTC), or null.",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the key was created (UTC).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the key was last changed (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "The new API key, including the raw key, which is shown only this once."
+      },
+      "Difficulty": {
+        "enum": [
+          "Let",
+          "Middel",
+          "Svær",
+          null
+        ],
+        "description": "Difficulty as in Mors Opskrifter: Let (easy), Middel (medium) or Svær (hard). Mambeno doesn't specify a difficulty."
+      },
+      "GetAllCategoriesResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The category's id. Use it as categoryId when searching recipes.",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string",
+            "description": "The category's name."
+          },
+          "icon": {
+            "type": "string",
+            "description": "Icon name (Material Symbols). \"cookie\" if none is set."
+          },
+          "recipeCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of recipes in the category.",
+            "format": "int32"
+          },
+          "parentId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Extra field: id of the parent category (e.g. \"Aftensmad\" for \"Gæstemad\"), null for a top-level category.",
+            "format": "int32"
+          },
+          "imageUrl": {
+            "type": "string",
+            "description": "Extra field: absolute URL of the category's picture on mambeno.dk (no API key needed). When Mambeno has no picture of the category, the URL of the default image (\"Billede ikke fundet\", GET /api/Images/GetDefault). Never null."
+          }
+        },
+        "description": "A category and how many recipes it has. Same shape as CategoryDto in Mors Opskrifter."
+      },
+      "GetAllKeysResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The key's id (GUID). Use it with GetById, Update, Delete and Rollover.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name that identifies the key, e.g. the client that uses it."
+          },
+          "keyPreview": {
+            "type": "string",
+            "description": "The first 12 characters of the key followed by '…'. The full key is never shown again."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False when the key is disabled. A disabled key is rejected with 401."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional contact person for the key."
+          },
+          "contactNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional note, e.g. what the key is used for."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional expiry time (UTC). After it, the key is rejected. Null means it never expires.",
+            "format": "date-time"
+          },
+          "rolledOverAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the key last got a new value via Rollover (UTC), or null.",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the key was created (UTC).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the key was last changed (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "An API key without its value."
+      },
+      "GetByIdCategoriesResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The category's id. Use it as categoryId when searching recipes.",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string",
+            "description": "The category's name."
+          },
+          "icon": {
+            "type": "string",
+            "description": "Icon name (Material Symbols). \"cookie\" if none is set."
+          },
+          "recipeCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of recipes in the category.",
+            "format": "int32"
+          },
+          "parentId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Extra field: id of the parent category (e.g. \"Aftensmad\" for \"Gæstemad\"), null for a top-level category.",
+            "format": "int32"
+          },
+          "imageUrl": {
+            "type": "string",
+            "description": "Extra field: absolute URL of the category's picture on mambeno.dk (no API key needed). When Mambeno has no picture of the category, the URL of the default image (\"Billede ikke fundet\", GET /api/Images/GetDefault). Never null."
+          }
+        },
+        "description": "A category and how many recipes it has. Same shape as CategoryDto in Mors Opskrifter."
+      },
+      "GetByIdIngredientsResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Mambeno's ingredient id. The same as ingredientId on the ingredients of a recipe.",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string",
+            "description": "The ingredient's name in Danish, without notes. If it is spelled in more than one way, the most used spelling."
+          },
+          "isStaple": {
+            "type": "boolean",
+            "description": "true for a pantry staple normally already in a kitchen (salt, spices, oil, flour …), false for a grocery to buy. The same value as isStaple on the ingredient in every recipe."
+          },
+          "isManual": {
+            "type": "boolean",
+            "description": "true if isStaple is a manual correction, false if it is decided by the built-in rules from the name. Reset a correction with isStaple: null in the update."
+          },
+          "recipeCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of recipes that use the ingredient.",
+            "format": "int32"
+          }
+        },
+        "description": "One ingredient with its classification. Same fields as the items in the ingredient search."
+      },
+      "GetByIdKeysResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The key's id (GUID). Use it with GetById, Update, Delete and Rollover.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name that identifies the key, e.g. the client that uses it."
+          },
+          "keyPreview": {
+            "type": "string",
+            "description": "The first 12 characters of the key followed by '…'. The full key is never shown again."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False when the key is disabled. A disabled key is rejected with 401."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional contact person for the key."
+          },
+          "contactNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional note, e.g. what the key is used for."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional expiry time (UTC). After it, the key is rejected. Null means it never expires.",
+            "format": "date-time"
+          },
+          "rolledOverAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the key last got a new value via Rollover (UTC), or null.",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the key was created (UTC).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the key was last changed (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "An API key without its value."
+      },
+      "GetByIdRecipesResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The recipe's id in this API.",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string",
+            "description": "The recipe's title."
+          },
+          "categoryId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The most specific of the recipe's categories (the one with the fewest recipes). See categories for all of them. Null if the recipe has no category.",
+            "format": "int32"
+          },
+          "category": {
+            "type": "string",
+            "description": "Name of the category in categoryId (empty if the recipe has no category)."
+          },
+          "categoryIcon": {
+            "type": "string",
+            "description": "Icon name (Material Symbols) of the category in categoryId. \"cookie\" if none is set."
+          },
+          "prepTimeMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Mambeno's \"Køkkentid\" (hands-on time) in minutes. 0 if not specified.",
+            "format": "int32"
+          },
+          "cookTimeMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Mambeno's \"Ventetid\" (waiting time) in minutes. 0 if not specified.",
+            "format": "int32"
+          },
+          "totalTimeMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Hands-on time + waiting time in minutes. 0 if not specified.",
+            "format": "int32"
+          },
+          "servings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of servings the ingredient amounts are for: the requested servings if the recipe was scaled, otherwise the recipe's own (see originalServings). 0 if not specified.",
+            "format": "int32"
+          },
+          "difficulty": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Always null. Mambeno doesn't specify a difficulty.",
+                "$ref": "#/components/schemas/Difficulty"
+              }
+            ]
+          },
+          "author": {
+            "type": "string",
+            "description": "Always \"Mambeno\"."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Mambeno's \"Tip\" for the recipe (empty if none)."
+          },
+          "lastModified": {
+            "type": "string",
+            "description": "When the recipe was last modified at Mambeno (UTC).",
+            "format": "date-time"
+          },
+          "imageUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Absolute URL of the recipe's picture on mambeno.dk (no API key needed; the picture itself isn't copied). When Mambeno has no picture of the recipe, the URL of the default image (\"Billede ikke fundet\", GET /api/Images/GetDefault). Never null here; nullable only to match Mors Opskrifter."
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IngredientDto"
+            },
+            "description": "The ingredients in order."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The method's steps in order. If the steps are grouped (e.g. \"Dag 1\"/\"Dag 2\"), the group is written in front of the first step in the group."
+          },
+          "description": {
+            "type": "string",
+            "description": "Extra field: Mambeno's description of the dish (empty if none)."
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeCategoryDto"
+            },
+            "description": "Extra field: all the categories the recipe is in, sorted by name."
+          },
+          "sourceUrl": {
+            "type": "string",
+            "description": "Extra field: link to the recipe on mambeno.dk."
+          },
+          "originalServings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Extra field: the recipe's own number of servings at Mambeno, before any scaling. 0 if not specified.",
+            "format": "int32"
+          },
+          "servingsDescription": {
+            "type": "string",
+            "description": "Extra field: Mambeno's text for the recipe's own servings, e.g. \"2 voksne og 2 børn\" or \"12 stk.\" (empty if none). Describes originalServings, also when the recipe is scaled."
+          }
+        },
+        "description": "A recipe with ingredients and method. Same fields as the items in the recipe search."
+      },
+      "GetHealthResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "\"Healthy\", or \"Unhealthy\" if the recipe data has never been synced or is older than RecipeSync:MaxDataAgeDays."
+          },
+          "timestampUtc": {
+            "type": "string",
+            "description": "The server's current time (UTC).",
+            "format": "date-time"
+          },
+          "dataLastUpdatedUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the recipe data was last successfully synced from Mambeno (UTC), or null if it never has been.",
+            "format": "date-time"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the status is \"Unhealthy\"; null when healthy."
+          }
+        },
+        "description": "The API status and how fresh the recipe data is."
+      },
+      "IngredientDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "The amount exactly as at Mambeno, e.g. \"0.5\" or \"1/2\". When the recipe is scaled, the scaled and rounded amount with a dot as decimal separator, e.g. \"2.5\". Empty if there is no amount."
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The amount as a number (scaled and rounded when the recipe is scaled), or null if there is no amount.",
+            "format": "double"
+          },
+          "unit": {
+            "type": "string",
+            "description": "The unit, e.g. \"dl\" or \"stk\". Empty if there is none."
+          },
+          "name": {
+            "type": "string",
+            "description": "The ingredient's name including Mambeno's note, e.g. \"grillost - også kaldet halloumi\"."
+          },
+          "group": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Extra field: Mambeno's ingredient group, e.g. \"Dressing\" or \"Dej\". Null when the recipe isn't grouped."
+          },
+          "linkedRecipeId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Extra field: id of another recipe in this API if the ingredient is itself a recipe (e.g. burger buns), otherwise null.",
+            "format": "int32"
+          },
+          "text": {
+            "type": "string",
+            "description": "Extra field: the whole line ready to show, in Danish, e.g. \"2½ dl mælk\", \"1,2 kg hakket oksekød\", \"3 dåser hakkede tomater\" or \"salt\". Fractions are written ¼ ½ ¾ and decimals with a comma, 1000 g or more as kg when it's a round number (\"1,2 kg\", but \"1050 g\"), 10 dl or more as l, and units in plural from 2. Follows the scaled amount when the recipe is scaled. Use it to present the ingredient; use amount, quantity and unit to calculate."
+          },
+          "ingredientId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Extra field: Mambeno's id for the ingredient. It's the same across recipes (e.g. salt always has the same id), so it can be used to recognize or group an ingredient. Null if Mambeno has none.",
+            "format": "int32"
+          },
+          "isStaple": {
+            "type": "boolean",
+            "description": "Extra field: true if the ingredient is a pantry staple that's normally already in a kitchen (salt, pepper, dried spices, oil, vinegar, flour, sugar, baking powder, stock, soy sauce, ketchup, mustard, honey, tomato paste, garlic, butter, water, baking paper …), false if it's a grocery to buy for the recipe (milk, meat, fish, eggs, fruit, vegetables, fresh herbs, pasta, rice, bread, cans …). Decided by the server from the ingredient's name, the same in every recipe. Use it to split a shopping list into what to buy and what to check at home."
+          }
+        },
+        "description": "An ingredient line, e.g. \"2 dl mælk\". Same shape as IngredientDto in Mors Opskrifter."
+      },
+      "IngredientItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Mambeno's ingredient id. The same as ingredientId on the ingredients of a recipe.",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string",
+            "description": "The ingredient's name in Danish, without notes. If it is spelled in more than one way, the most used spelling."
+          },
+          "isStaple": {
+            "type": "boolean",
+            "description": "true for a pantry staple normally already in a kitchen (salt, spices, oil, flour …), false for a grocery to buy. The same value as isStaple on the ingredient in every recipe."
+          },
+          "isManual": {
+            "type": "boolean",
+            "description": "true if isStaple is a manual correction, false if it is decided by the built-in rules from the name. Reset a correction with isStaple: null in the update."
+          },
+          "recipeCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of recipes that use the ingredient.",
+            "format": "int32"
+          }
+        },
+        "description": "An ingredient used in the recipes, with its classification as a pantry staple or a grocery to buy."
+      },
+      "LogItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The entry's id. Higher ids are newer.",
+            "format": "int64"
+          },
+          "timestampUtc": {
+            "type": "string",
+            "description": "When the entry was written (UTC).",
+            "format": "date-time"
+          },
+          "level": {
+            "type": "string",
+            "description": "Serilog level, e.g. Information, Warning or Error."
+          },
+          "message": {
+            "type": "string",
+            "description": "The rendered log message."
+          },
+          "exception": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The exception with stack trace, or null."
+          },
+          "properties": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The entry's structured properties as JSON, or null."
+          }
+        },
+        "description": "One log entry."
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RecipeCategoryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The category's id (see GET /api/v1/categories).",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string",
+            "description": "The category's name."
+          },
+          "icon": {
+            "type": "string",
+            "description": "Icon name (Material Symbols). \"cookie\" if none is set."
+          }
+        },
+        "description": "One of the categories a recipe is in."
+      },
+      "RecipeItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The recipe's id in this API.",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string",
+            "description": "The recipe's title."
+          },
+          "categoryId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The most specific of the recipe's categories (the one with the fewest recipes). See categories for all of them. Null if the recipe has no category.",
+            "format": "int32"
+          },
+          "category": {
+            "type": "string",
+            "description": "Name of the category in categoryId (empty if the recipe has no category)."
+          },
+          "categoryIcon": {
+            "type": "string",
+            "description": "Icon name (Material Symbols) of the category in categoryId. \"cookie\" if none is set."
+          },
+          "prepTimeMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Mambeno's \"Køkkentid\" (hands-on time) in minutes. 0 if not specified.",
+            "format": "int32"
+          },
+          "cookTimeMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Mambeno's \"Ventetid\" (waiting time) in minutes. 0 if not specified.",
+            "format": "int32"
+          },
+          "totalTimeMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Hands-on time + waiting time in minutes. 0 if not specified.",
+            "format": "int32"
+          },
+          "servings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of servings the ingredient amounts are for: the requested servings if the recipe was scaled, otherwise the recipe's own (see originalServings). 0 if not specified.",
+            "format": "int32"
+          },
+          "difficulty": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Always null. Mambeno doesn't specify a difficulty.",
+                "$ref": "#/components/schemas/Difficulty"
+              }
+            ]
+          },
+          "author": {
+            "type": "string",
+            "description": "Always \"Mambeno\"."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Mambeno's \"Tip\" for the recipe (empty if none)."
+          },
+          "lastModified": {
+            "type": "string",
+            "description": "When the recipe was last modified at Mambeno (UTC).",
+            "format": "date-time"
+          },
+          "imageUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Absolute URL of the recipe's picture on mambeno.dk (no API key needed; the picture itself isn't copied). When Mambeno has no picture of the recipe, the URL of the default image (\"Billede ikke fundet\", GET /api/Images/GetDefault). Never null here; nullable only to match Mors Opskrifter."
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IngredientDto"
+            },
+            "description": "The ingredients in order."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The method's steps in order. If the steps are grouped (e.g. \"Dag 1\"/\"Dag 2\"), the group is written in front of the first step in the group."
+          },
+          "description": {
+            "type": "string",
+            "description": "Extra field: Mambeno's description of the dish (empty if none)."
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeCategoryDto"
+            },
+            "description": "Extra field: all the categories the recipe is in, sorted by name."
+          },
+          "sourceUrl": {
+            "type": "string",
+            "description": "Extra field: link to the recipe on mambeno.dk."
+          },
+          "originalServings": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Extra field: the recipe's own number of servings at Mambeno, before any scaling. 0 if not specified.",
+            "format": "int32"
+          },
+          "servingsDescription": {
+            "type": "string",
+            "description": "Extra field: Mambeno's text for the recipe's own servings, e.g. \"2 voksne og 2 børn\" or \"12 stk.\" (empty if none). Describes originalServings, also when the recipe is scaled."
+          }
+        },
+        "description": "A recipe with ingredients and method. The fields up to and including steps have the same name, type and order as RecipeDto in Mors Opskrifter; the fields after them are extra Mambeno data."
+      },
+      "RecipeSort": {
+        "enum": [
+          "Title",
+          "LastModified",
+          "TotalTime"
+        ],
+        "description": "Sort order: Title (alphabetical), LastModified (most recently modified first) or TotalTime (shortest total time first, recipes without a time last)."
+      },
+      "RolloverKeysResponseDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The raw API key. It is shown only in this response: store it now and give it to the client, who sends it in the x-api-key header."
+          },
+          "id": {
+            "type": "string",
+            "description": "The key's id (GUID). Use it with GetById, Update, Delete and Rollover.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name that identifies the key, e.g. the client that uses it."
+          },
+          "keyPreview": {
+            "type": "string",
+            "description": "The first 12 characters of the key followed by '…'. The full key is never shown again."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False when the key is disabled. A disabled key is rejected with 401."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional contact person for the key."
+          },
+          "contactNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional note, e.g. what the key is used for."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional expiry time (UTC). After it, the key is rejected. Null means it never expires.",
+            "format": "date-time"
+          },
+          "rolledOverAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the key last got a new value via Rollover (UTC), or null.",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the key was created (UTC).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the key was last changed (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "The API key with its new raw value, which is shown only this once. The old value no longer works."
+      },
+      "SearchIngredientsResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IngredientItemDto"
+            },
+            "description": "The ingredients on this page, sorted by the number of recipes (most first), then by name."
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of ingredients that match the filters.",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page number.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Ingredients per page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of ingredients, the most used first."
+      },
+      "SearchLogsResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LogItemDto"
+            },
+            "description": "The log entries on this page, newest first."
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of entries that match the filters.",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page number.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Entries per page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of log entries, newest first."
+      },
+      "SearchRecipesResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeItemDto"
+            },
+            "description": "The recipes on this page."
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of recipes that match the filters.",
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The page number (corrected to at least 1).",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Recipes per page (corrected to 1–200).",
+            "format": "int32"
+          },
+          "totalPages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of pages.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of the recipe list. Same shape as in Mors Opskrifter."
+      },
+      "Stream": {
+        "type": "string",
+        "format": "binary"
+      },
+      "UpdateIngredientsRequestDto": {
+        "type": "object",
+        "properties": {
+          "isStaple": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "true = pantry staple, false = grocery to buy. null (or left out) removes the manual correction, so the built-in rules decide again."
+          }
+        },
+        "description": "The ingredient's classification. Applies to the ingredient in every recipe."
+      },
+      "UpdateIngredientsResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Mambeno's ingredient id. The same as ingredientId on the ingredients of a recipe.",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string",
+            "description": "The ingredient's name in Danish, without notes. If it is spelled in more than one way, the most used spelling."
+          },
+          "isStaple": {
+            "type": "boolean",
+            "description": "true for a pantry staple normally already in a kitchen (salt, spices, oil, flour …), false for a grocery to buy. The same value as isStaple on the ingredient in every recipe."
+          },
+          "isManual": {
+            "type": "boolean",
+            "description": "true if isStaple is a manual correction, false if it is decided by the built-in rules from the name. Reset a correction with isStaple: null in the update."
+          },
+          "recipeCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of recipes that use the ingredient.",
+            "format": "int32"
+          }
+        },
+        "description": "The ingredient after the update, with its classification."
+      },
+      "UpdateKeysRequestDto": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string",
+            "description": "Name that identifies the key, e.g. the client that uses it. Required, at most 200 characters."
+          },
+          "contactName": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional contact person for the key. At most 200 characters."
+          },
+          "contactNote": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional note, e.g. what the key is used for. At most 1000 characters."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional expiry time (UTC). After it, the key is rejected. Null means it never expires.",
+            "format": "date-time"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False disables the key immediately. Default true."
+          }
+        },
+        "description": "All fields of the API key. Fields left out are cleared, so send the current values for the fields you don't change."
+      },
+      "UpdateKeysResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The key's id (GUID). Use it with GetById, Update, Delete and Rollover.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name that identifies the key, e.g. the client that uses it."
+          },
+          "keyPreview": {
+            "type": "string",
+            "description": "The first 12 characters of the key followed by '…'. The full key is never shown again."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False when the key is disabled. A disabled key is rejected with 401."
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional contact person for the key."
+          },
+          "contactNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional note, e.g. what the key is used for."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional expiry time (UTC). After it, the key is rejected. Null means it never expires.",
+            "format": "date-time"
+          },
+          "rolledOverAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the key last got a new value via Rollover (UTC), or null.",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the key was created (UTC).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When the key was last changed (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "The updated API key without its value."
+      },
+      "ValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "ApiKey": {
+        "type": "apiKey",
+        "description": "API key required for every request. Use the master key from configuration, or a standard key issued via Keys/Create.",
+        "name": "x-api-key",
+        "in": "header"
+      }
+    }
+  },
+  "security": [
+    {
+      "ApiKey": [ ]
+    }
+  ],
+  "tags": [
+    {
+      "name": "Categories"
+    },
+    {
+      "name": "Health"
+    },
+    {
+      "name": "Images"
+    },
+    {
+      "name": "Ingredients"
+    },
+    {
+      "name": "Keys"
+    },
+    {
+      "name": "Logs"
+    },
+    {
+      "name": "Recipes"
+    }
+  ]
+}

@@ -7,16 +7,21 @@ using web.Managers.Recipes.Interfaces;
 using web.Managers.Recipes.Rules;
 using web.Repositories.RecipeBookSnapshots.Dtos;
 using web.Repositories.RecipeBookSnapshots.Interfaces;
-using web.Services.Mambeno;
-using web.Services.Mambeno.Interfaces;
+using GetAllCategoriesRequestDto = web.Services.Mambeno.Dtos.GetAllCategoriesRequestDto;
+using web.Services.Mambeno.Interface;
 using web.Services.RecipeBook;
 using web.Services.RecipeBook.Interfaces;
 
 namespace web.Managers.Recipes;
 
+/// <param name="mambeno">
+/// Creates the Mambeno client for one call. The client needs a valid address when it is created, and the inspiration may be without
+/// one, so it is only created once <see cref="MambenoSetup"/> says it is set up (Program.cs).
+/// </param>
 public sealed class RecipeManager(
     IRecipeBookService recipeBook,
-    IMambenoService mambeno,
+    Func<IMambeno> mambeno,
+    IConfiguration configuration,
     IRecipeBookSnapshotRepository snapshotRepository,
     IHubClock clock,
     ILogger<RecipeManager> logger) : IRecipeManager
@@ -211,31 +216,14 @@ public sealed class RecipeManager(
 
     // ------------------------------------------------------------------ inspiration (Mambeno)
 
-    public async Task<IReadOnlyList<MambenoCategory>> GetInspirationCategoriesAsync(CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            return (await mambeno.GetCategoriesAsync(cancellationToken)).ToCategories();
-        }
-        catch (MambenoException ex)
-        {
-            LogInspirationFailure(ex);
-            throw;
-        }
-    }
+    public async Task<IReadOnlyList<MambenoCategory>> GetInspirationCategoriesAsync(CancellationToken cancellationToken = default) =>
+        (await InspireAsync((client, token) => client.GetAllCategoriesAsync(new GetAllCategoriesRequestDto(), token), cancellationToken)).ToCategories();
 
     public async Task<MambenoRecipePage> SearchInspirationAsync(MambenoQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
-        try
-        {
-            return (await mambeno.SearchRecipesAsync(query.ToRequest(), cancellationToken)).ToPage();
-        }
-        catch (MambenoException ex)
-        {
-            LogInspirationFailure(ex);
-            throw;
-        }
+        var request = query.ToRequest();
+        return (await InspireAsync((client, token) => client.SearchRecipesAsync(request, token), cancellationToken)).ToPage();
     }
 
     public RecipeDto? FindInBook(MambenoRecipe recipe) => Inspiration.FindInBook(recipe, snapshot.Recipes);
@@ -249,7 +237,7 @@ public sealed class RecipeManager(
     private async Task<bool> CheckConfigurationAsync(CancellationToken cancellationToken)
     {
         var configured = await recipeBook.IsConfiguredAsync(cancellationToken);
-        var inspiration = await mambeno.IsConfiguredAsync(cancellationToken);
+        var inspiration = MambenoSetup.From(configuration).IsConfigured;
         if (configured != isConfigured || inspiration != hasInspiration)
         {
             isConfigured = configured;
@@ -308,6 +296,33 @@ public sealed class RecipeManager(
         {
             // The recipe book itself has the change. The copy is saved again at the next refresh.
             logger.LogWarning(ex, "Could not save the local copy of the recipe book");
+        }
+    }
+
+    /// <summary>
+    /// One call to Mambeno with its own timeout (Mambeno:RequestTimeoutSeconds). The client's failures become a
+    /// <see cref="MambenoException"/> with a Danish message (<see cref="MambenoErrors"/>) and are logged once, here.
+    /// </summary>
+    private async Task<T> InspireAsync<T>(Func<IMambeno, CancellationToken, Task<T>> call, CancellationToken cancellationToken)
+    {
+        var setup = MambenoSetup.From(configuration);
+        if (!setup.IsConfigured)
+        {
+            var notConfigured = MambenoErrors.NotConfigured();
+            LogInspirationFailure(notConfigured);
+            throw notConfigured;
+        }
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(setup.RequestTimeout);
+        try
+        {
+            return await call(mambeno(), timeout.Token);
+        }
+        catch (Exception ex) when (MambenoErrors.Translate(ex, cancellationToken.IsCancellationRequested) is { } failure)
+        {
+            LogInspirationFailure(failure);
+            throw failure;
         }
     }
 

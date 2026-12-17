@@ -9,7 +9,7 @@ namespace web.Managers.PrintJobs.Interfaces;
 /// <summary>
 /// Printing for every menu: makes the PDF, sends it to the family's print server and follows the job until it is printed.
 /// <see cref="JobChanged"/> tells every screen when a job moves on ("Udskriver" → "Udskrevet") or needs attention
-/// ("Printeren mangler papir."). Failures are thrown as <see cref="web.Services.Print.PrintException"/> with a short Danish message.
+/// ("Printeren mangler papir."). Failures are thrown as <see cref="web.Managers.PrintJobs.Dtos.PrintException"/> with a short Danish message.
 /// </summary>
 public interface IPrintJobManager
 {

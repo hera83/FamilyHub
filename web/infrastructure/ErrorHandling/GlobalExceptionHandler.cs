@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Diagnostics;
+using web.Managers.PrintJobs.Dtos;
+using web.Managers.Recipes.Dtos;
 using web.Services.Dexcom;
 using web.Services.Google;
-using web.Services.Mambeno;
-using web.Services.Print;
 using web.Services.RecipeBook;
 using web.Services.SchoolCalendar;
 
@@ -18,7 +18,8 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
     {
         var statusCode = exception switch
         {
-            // One line per service with its own exception (services.md rule 14).
+            // One line per service with its own exception (services.md rule 14). Mambeno and the printer have generated clients,
+            // so their exceptions are made by the managers (managers/Recipes/Rules/MambenoErrors, managers/PrintJobs/Rules/PrintErrors).
             GoogleException ex => (int)ex.StatusCode,
             SchoolCalendarException ex => (int)ex.StatusCode,
             RecipeBookException ex => (int)ex.StatusCode,

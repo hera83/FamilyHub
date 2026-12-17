@@ -10,5 +10,5 @@ public sealed record PrintServerStatus
 
     public DateTimeOffset CheckedAt { get; init; }
 
-    public PrinterInfo? Find(int id) => Printers.FirstOrDefault(p => p.Id == id);
+    public PrinterInfo? Find(Guid id) => Printers.FirstOrDefault(p => p.Id == id);
 }

@@ -9,7 +9,7 @@ public sealed record PrintOptions
     public static PrintOptions Default { get; } = new();
 
     /// <summary>The printer. Null = <c>Print:PrinterId</c>, or the only printer on the print server.</summary>
-    public int? PrinterId { get; init; }
+    public Guid? PrinterId { get; init; }
 
     /// <summary>1–99.</summary>
     public int Copies { get; init; } = 1;

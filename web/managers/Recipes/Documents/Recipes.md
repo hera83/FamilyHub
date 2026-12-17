@@ -3,7 +3,7 @@
 **Formål:** Familiens opskriftsbog, som alle skærme deler: en lokal kopi af alle opskrifter og opslag i `app.db`, så madplanen viser opskrifterne med det samme, også efter en genstart uden internet. Læsning sker fra kopien, og skrivning går direkte til opskriftsbogen og opdaterer kopien. Desuden inspirationen fra Mambeno, som kopieres ind i opskriftsbogen, når en ret vælges.
 **Brug det når:** en side skal vise, søge i, oprette, rette eller slette opskrifter, fotos eller kategorier, eller vise og kopiere inspiration fra Mambeno.
 **Brug det ikke til:** madplanen og indkøbslisten (`managers/MealPlans/` og `managers/ShoppingLists/`) eller print (`managers/PrintJobs/`). De bruger opskrifterne herfra.
-**Bruger:** `IRecipeBookService` (`services/RecipeBook/`), `IMambenoService` (`services/Mambeno/`) og `IRecipeBookSnapshotRepository`. Desuden `IHubClock` til at vise `LastSuccess` i husstandens tid.
+**Bruger:** `IRecipeBookService` (`services/RecipeBook/`), den genererede klient `IMambeno` (`services/Mambeno/`, en ny klient pr. kald via `Func<IMambeno>`, kun `GetAllCategoriesAsync` og `SearchRecipesAsync`), `IConfiguration` (sektionen `Mambeno`, læst ved hvert kald i `MambenoSetup`) og `IRecipeBookSnapshotRepository`. Desuden `IHubClock` til at vise `LastSuccess` i husstandens tid.
 
 Manageren er singleton og logger alle fejl fra de to services (aldrig nøgler). `RecipeSyncWorker` henter bogen ved start, hvert `RecipeBook:WorkerIntervalSeconds` (standard 900) og 2 minutter efter en fejl.
 
@@ -22,14 +22,16 @@ Manageren er singleton og logger alle fejl fra de to services (aldrig nøgler). 
 | `DeleteRecipeAsync(id)`, `RestoreRecipeAsync(deleted)` | Sletter med det samme og returnerer det slettede til "Fortryd". Fortryd opretter opskriften igen med et nyt id og uden foto. En opskrift, der allerede er væk, tæller som slettet. |
 | `SetRecipeImageAsync(id, image, fileName)`, `RemoveRecipeImageAsync(id)` | Fotoet (jpg, png, webp eller gif, højst 10 MB). |
 | `CreateCategoryAsync(draft)`, `UpdateCategoryAsync(id, draft)`, `DeleteCategoryAsync(id)` | Kategorier. Opskrifterne følger med ved omdøbning og beholdes uden kategori ved sletning. |
-| `GetInspirationCategoriesAsync()`, `SearchInspirationAsync(query)` | Mambenos kategorier og én side opskrifter. Kaster `MambenoException`, som logges her. |
+| `GetInspirationCategoriesAsync()`, `SearchInspirationAsync(query)` | Mambenos kategorier og én side opskrifter. Kaster `MambenoException` (`Dtos/MambenoException.cs`, `Problem` er `NotConfigured`, `Offline`, `Unauthorized`, `Invalid` eller `Failed`), som logges her. Hvert kald må tage `Mambeno:RequestTimeoutSeconds` (standard 20). |
 | `FindInBook(recipe)` | Opskriftsbogens kopi af en Mambeno-opskrift (samme titel), eller `null`. |
 | `CopyInspirationAsync(recipe, course)` | Kopierer en Mambeno-opskrift ind i opskriftsbogen i en kategori, bogen har, eller returnerer kopien, der allerede er der. |
 
 ## Regler (`Rules/`)
 - `RecipeRules`: extension-egenskaber på opskrifterne (fx `HasImage`, `IsHeading` og sværhedsgradens tekst), `RecipeDraft.From(recipe)` og `ParseDifficulty`.
 - `RecipeBookMapping`: opskriftsbogens Dtos til appens opskrifter og tilbage. Tider fra API'et læses som UTC.
-- `MambenoMapping`: Mambenos Dtos til inspirationens modeller (`MambenoRecipe`, `MambenoCategory`, `MambenoRecipePage`) og forespørgslen til API'et.
+- `MambenoSetup`: sektionen `Mambeno` (sat op og timeout) og tjekket af adressen, som `Program.cs` også bruger ved start.
+- `MambenoErrors`: klientens fejl som `MambenoException` med en kort dansk besked (401 bliver 502, fordi det er appens egen nøgle).
+- `MambenoMapping`: Mambenos Dtos til inspirationens modeller (`MambenoRecipe`, `MambenoCategory`, `MambenoRecipePage`) og forespørgslen til API'et inden for klientens grænser (side 1 og frem, højst 200 pr. side).
 - `Inspiration`: find en kopieret opskrift, vælg kategori ud fra retten (forret, hovedret, dessert) og byg kladden til kopien.
 - `RecipeSearch`: søgning, filtre og sortering på dansk i kopien.
 - `RecipeMath`: skalering til antal personer, mængder som tekst og sammenlægning til indkøbslisten.

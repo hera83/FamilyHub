@@ -9,8 +9,8 @@ using web.Managers.ShoppingLists.Dtos;
 using web.Repositories.FamilyLists.Dtos;
 using web.Repositories.Households.Dtos;
 using web.Repositories.RecipeBookSnapshots.Dtos;
-using web.Services.Print;
-using web.Services.Print.Interfaces;
+using web.Services.Print.Dtos;
+using web.Services.Print.Interface;
 using web.Services.RecipeBook;
 using web.Services.RecipeBook.Interfaces;
 
@@ -18,10 +18,15 @@ namespace web.Managers.PrintJobs;
 
 /// <summary>
 /// Printing for every menu (see <see cref="IPrintJobManager"/>). The jobs are followed in memory only, for at most
-/// <see cref="FollowFor"/>: they live on the print server. Logs what goes wrong with the print server, which the service does not.
+/// <see cref="FollowFor"/>: they live on the print server. Logs what goes wrong with the print server once, with the client's own detail.
 /// </summary>
+/// <param name="print">
+/// Creates the print client for one call. The client needs a valid address when it is created, and printing may be without one, so it
+/// is only created once <see cref="PrintSetup"/> says printing is set up (Program.cs).
+/// </param>
 public sealed class PrintJobManager(
-    IPrintService print,
+    Func<IPrint> print,
+    IConfiguration configuration,
     IRecipeBookService recipeBook,
     IHubClock clock,
     TimeProvider time,
@@ -61,18 +66,18 @@ public sealed class PrintJobManager(
         }
     }
 
-    public Task<bool> IsConfiguredAsync(CancellationToken cancellationToken = default) => print.IsConfiguredAsync(cancellationToken);
+    public Task<bool> IsConfiguredAsync(CancellationToken cancellationToken = default) => Task.FromResult(PrintSetup.From(configuration).IsConfigured);
 
     public async Task<PrintServerStatus> GetStatusAsync(CancellationToken cancellationToken = default)
     {
-        var health = await CallAsync("GET /Health", () => print.GetHealthAsync(cancellationToken));
+        var health = await CallAsync(PrintCall.Health, (client, token) => client.GetHealthAsync(new GetHealthRequestDto(), token), cancellationToken);
         return PrintMapping.ToStatus(health, time.GetUtcNow());
     }
 
     public async Task<PrintJob> PrintRecipeAsync(RecipeDto recipe, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(recipe);
-        await EnsureConfiguredAsync(cancellationToken);
+        EnsureConfigured();
 
         var photo = await TryDownloadPhotoAsync(recipe, cancellationToken);
         var today = clock.Today;
@@ -87,7 +92,7 @@ public sealed class PrintJobManager(
     public async Task<PrintJob> PrintShoppingListAsync(ShoppingList list, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(list);
-        await EnsureConfiguredAsync(cancellationToken);
+        EnsureConfigured();
 
         var today = clock.Today;
         var pdf = await Task.Run(() => ShoppingListPdf.Create(list, today), cancellationToken);
@@ -101,7 +106,7 @@ public sealed class PrintJobManager(
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(members);
-        await EnsureConfiguredAsync(cancellationToken);
+        EnsureConfigured();
 
         var today = clock.Today;
         var pdf = await Task.Run(() => FamilyListPdf.Create(list, members, today), cancellationToken);
@@ -116,16 +121,17 @@ public sealed class PrintJobManager(
     public async Task<PrintJob> PrintPdfAsync(ReadOnlyMemory<byte> pdf, PrintOptions? printOptions = null, CancellationToken cancellationToken = default)
     {
         printOptions ??= PrintOptions.Default;
-        await EnsureConfiguredAsync(cancellationToken);
+        var setup = EnsureConfigured();
 
         if (PrintValidation.Validate(pdf.Span, printOptions) is { } problem)
         {
             throw new PrintException(HttpStatusCode.BadRequest, PrintProblem.Invalid, problem);
         }
 
-        var printerId = printOptions.PrinterId ?? await print.GetConfiguredPrinterIdAsync(cancellationToken) ?? await FindOnlyPrinterAsync(cancellationToken);
+        var printerId = printOptions.PrinterId ?? setup.PrinterId ?? await FindOnlyPrinterAsync(cancellationToken);
         var request = PrintMapping.ToRequest(printerId, pdf.Span, printOptions);
-        var job = PrintMapping.ToJob(await CallAsync("POST /Print/Submit", () => print.SubmitAsync(request, cancellationToken)));
+        var job = await CallAsync(PrintCall.Submit,
+            async (client, token) => PrintMapping.ToJob(await client.SubmitPrintJobsAsync(request, token)), cancellationToken);
         logger.LogInformation("Print job {JobId} sent to printer {PrinterId}: {Pages} page(s) × {Copies}", job.Id, printerId, job.PagesToPrint, job.Copies);
 
         Follow(job);
@@ -147,14 +153,13 @@ public sealed class PrintJobManager(
 
     public async Task<PrintJob?> GetJobAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var dto = await CallAsync("GET /Print/GetStatus", () => print.GetJobAsync(id, cancellationToken));
-        if (dto is null)
+        var job = await CallAsync(PrintCall.Job, (client, token) => FindJobAsync(client, id, token), cancellationToken);
+        if (job is null)
         {
             Forget(id);
             return null;
         }
 
-        var job = PrintMapping.ToJob(dto);
         Update(job);
         return job;
     }
@@ -162,12 +167,15 @@ public sealed class PrintJobManager(
     public async Task<PrintJobPage> GetJobsAsync(PrintJobQuery? query = null, CancellationToken cancellationToken = default)
     {
         var request = PrintMapping.ToRequest(query ?? new PrintJobQuery());
-        return PrintMapping.ToPage(await CallAsync("GET /Print/GetAll", () => print.SearchJobsAsync(request, cancellationToken)));
+        return await CallAsync(PrintCall.Job, async (client, token) => PrintMapping.ToPage(await client.GetAllPrintJobsAsync(request, token)), cancellationToken);
     }
 
     public async Task<PrintJob> CancelAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var job = PrintMapping.ToJob(await CallAsync("POST /Print/Cancel", () => print.CancelAsync(id, cancellationToken)));
+        // A 409 means "being sent right now" for a job Family Hub still follows, otherwise "already done".
+        var request = new CancelPrintJobsRequestDto { Id = id };
+        var job = await CallAsync(PrintCall.Cancel,
+            async (client, token) => PrintMapping.ToJob(await client.CancelPrintJobsAsync(request, token)), cancellationToken, jobUnfinished: IsFollowed(id));
         Update(job);
         return job;
     }
@@ -192,7 +200,7 @@ public sealed class PrintJobManager(
             PrintJob? fresh;
             try
             {
-                fresh = await print.GetJobAsync(job.Id, cancellationToken) is { } dto ? PrintMapping.ToJob(dto) : null;
+                fresh = await SendAsync(PrintCall.Job, (client, token) => FindJobAsync(client, job.Id, token), cancellationToken);
             }
             catch (PrintException ex)
             {
@@ -223,16 +231,19 @@ public sealed class PrintJobManager(
         }
     }
 
-    private async Task EnsureConfiguredAsync(CancellationToken cancellationToken)
+    private PrintSetup EnsureConfigured()
     {
-        if (!await print.IsConfiguredAsync(cancellationToken))
+        var setup = PrintSetup.From(configuration);
+        if (!setup.IsConfigured)
         {
-            // Print:ApiKey or Print:BaseUrl is missing (Documents/Print.md).
-            throw new PrintException(HttpStatusCode.InternalServerError, PrintProblem.NotConfigured, "Printeren er ikke sat op endnu.");
+            // Print:ApiKey or Print:BaseUrl is missing (the manual, section 7).
+            throw PrintErrors.NotConfigured();
         }
+
+        return setup;
     }
 
-    private async Task<int> FindOnlyPrinterAsync(CancellationToken cancellationToken)
+    private async Task<Guid> FindOnlyPrinterAsync(CancellationToken cancellationToken)
     {
         var status = await GetStatusAsync(cancellationToken);
         return status.Printers switch
@@ -264,19 +275,59 @@ public sealed class PrintJobManager(
         }
     }
 
-    // Every call to the print server goes through here, so its failures are logged once, with the print server's own detail.
-    private async Task<T> CallAsync<T>(string call, Func<Task<T>> send)
+    // Every call to the print server goes through here, so its failures are logged once. The client's own exception (endpoint and
+    // status code, never the key) is the inner exception.
+    private async Task<T> CallAsync<T>(PrintCall call, Func<IPrint, CancellationToken, Task<T>> send, CancellationToken cancellationToken, bool jobUnfinished = false)
     {
         try
         {
-            return await send();
+            return await SendAsync(call, send, cancellationToken, jobUnfinished);
         }
         catch (PrintException ex)
         {
             var level = ex.Problem is PrintProblem.Offline or PrintProblem.Unauthorized or PrintProblem.Failed ? LogLevel.Warning : LogLevel.Debug;
-            logger.Log(level, ex, "Print server call {Call} failed ({Problem}, {Status}): {Detail}",
-                call, ex.Problem, (int?)ex.UpstreamStatusCode, ex.UpstreamDetail);
+            logger.Log(level, ex, "Print server call {Call} failed ({Problem}, {Status})", call, ex.Problem, (int?)ex.UpstreamStatusCode);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// One call with its own timeout (Print:RequestTimeoutSeconds, three times as long for a document). The client's failures become a
+    /// <see cref="PrintException"/> with a Danish message (<see cref="PrintErrors"/>). Not logged: <see cref="CallAsync"/> does that.
+    /// </summary>
+    private async Task<T> SendAsync<T>(PrintCall call, Func<IPrint, CancellationToken, Task<T>> send, CancellationToken cancellationToken, bool jobUnfinished = false)
+    {
+        var setup = EnsureConfigured();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(setup.TimeoutFor(call));
+        try
+        {
+            return await send(print(), timeout.Token);
+        }
+        catch (Exception ex) when (PrintErrors.Translate(ex, call, cancellationToken.IsCancellationRequested, jobUnfinished) is { } failure)
+        {
+            throw failure;
+        }
+    }
+
+    /// <summary>The job, or null if the print server no longer has it (404).</summary>
+    private static async Task<PrintJob?> FindJobAsync(IPrint client, Guid id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return PrintMapping.ToJob(await client.GetByIdPrintJobsAsync(new GetByIdPrintJobsRequestDto { Id = id }, cancellationToken));
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    private bool IsFollowed(Guid id)
+    {
+        lock (gate)
+        {
+            return active.ContainsKey(id);
         }
     }
 
