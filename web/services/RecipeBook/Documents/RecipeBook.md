@@ -50,6 +50,6 @@ Alle fejl kastes som `RecipeBookException` med `StatusCode` (det, appen ville sv
 
 ## Faldgruber
 - Sværhedsgraderne hedder "Let", "Middel" og "Svær" i API'et. `RecipeRules.ParseDifficulty` skelner mellem store og små bogstaver.
-- Et foto vises på skærmen fra API'ets egen adresse (`imageUrl`). Servicen henter kun billeder til print og til at kopiere Mambenos billede ind i opskriftsbogen (`DownloadImageAsync`), og altid uden nøgle, fordi adressen kan pege på en anden host end API'et (fx mambeno.dk).
+- Et foto vises på skærmen fra API'ets egen adresse (`imageUrl`). Servicen henter kun billeder til print (`DownloadImageAsync`), også Mambenos billede af en ret fra Mambeno på madplanen, og altid uden nøgle, fordi adressen kan pege på en anden host end API'et (fx mambeno.dk).
 - API'et tager ikke imod en billedadresse i opskriften (`RecipeRequestDto` har ingen `imageUrl`). Et billede kan kun komme ind som en fil med `SetRecipeImageAsync`.
 - `BaseUrl` skal pege på API-versionen (`/api/v1`). Uden den rammer alle kald forkert og giver 404.

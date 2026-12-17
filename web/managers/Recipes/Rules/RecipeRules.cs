@@ -13,6 +13,9 @@ public static class RecipeRules
 
         public bool HasImage => !string.IsNullOrEmpty(recipe.ImageUrl);
 
+        /// <summary>A recipe from Mambeno that the meal plan keeps with the dish – it is not in the recipe book.</summary>
+        public bool IsFromMambeno => recipe.MambenoId is not null;
+
         /// <summary>The recipe says how many people it is for, so it can be scaled.</summary>
         public bool CanScale => recipe.Servings > 0;
 

@@ -109,6 +109,10 @@ namespace web.data.Migrations
                     b.Property<DateOnly>("Date")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("MambenoRecipe")
+                        .HasMaxLength(200000)
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("RecipeId")
                         .HasColumnType("INTEGER");
 

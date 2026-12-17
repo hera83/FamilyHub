@@ -10,6 +10,7 @@ public class DinnerConfiguration : IEntityTypeConfiguration<Dinner>
     {
         builder.Property(x => x.Course).HasConversion<string>().HasMaxLength(20);
         builder.Property(x => x.Title).HasMaxLength(Dinner.MaxTitleLength);
+        builder.Property(x => x.MambenoRecipe).HasMaxLength(Dinner.MaxMambenoRecipeLength);
         builder.HasIndex(x => new { x.Date, x.Course }).IsUnique();
     }
 }

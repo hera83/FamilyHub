@@ -88,7 +88,8 @@ public sealed class ShoppingListManager(
             Week = monday,
             From = first,
             Servings = MealPlanRules.ClampServings(preference?.Servings ?? 0),
-            Dishes = [.. dishes.Select(d => (d, d.RecipeId is { } id ? book.GetValueOrDefault(id) : null))],
+            // A recipe from Mambeno comes with its dish; the book's recipes are looked up.
+            Dishes = [.. dishes.Select(d => (d, d.RecipeFrom(id => book.GetValueOrDefault(id))))],
             FixedItems = items,
             Rules = rules.ToDictionary(r => r.Key, StringComparer.Ordinal),
             Marks = marks.ToDictionary(m => m.Key, m => m.Marks, StringComparer.Ordinal),

@@ -1,21 +1,23 @@
 using web.Data.Models;
 using web.Extensions;
-using web.Managers.MealPlans.Rules;
 using web.Managers.Recipes.Dtos;
 using web.Repositories.RecipeBookSnapshots.Dtos;
 
 namespace web.Managers.Recipes.Rules;
 
 /// <summary>
-/// "Inspiration": recipes from Mambeno, copied into the family's recipe book when chosen, so they can be edited
-/// like the family's own. Pure functions – unit-tested.
+/// "Inspiration": recipes from Mambeno. A chosen one is kept with the dish on the meal plan – never copied into the family's
+/// recipe book, which would fill it with duplicates. Pure functions – unit-tested.
 /// </summary>
 public static class Inspiration
 {
     /// <summary>Written as the recipe's author, so the family can see where it came from.</summary>
     public const string Author = "Mambeno";
 
-    /// <summary>The recipe book's copy of a Mambeno recipe: same title (case and spacing ignored). Null = not copied yet.</summary>
+    /// <summary>
+    /// The recipe book's recipe with a Mambeno recipe's title (case and spacing ignored) – the family's own or a copy from before the
+    /// meal plan kept Mambeno's recipes itself. Null = the book does not have it.
+    /// </summary>
     public static RecipeDto? FindInBook(MambenoRecipe recipe, IEnumerable<RecipeDto> book)
     {
         ArgumentNullException.ThrowIfNull(recipe);
@@ -39,31 +41,30 @@ public static class Inspiration
     }
 
     /// <summary>
-    /// The recipe as a draft for the recipe book. The category is one the book already has – one of the recipe's own
-    /// Mambeno categories ("Aftensmad") or the course's ("Dessert") – so the book never fills up with Mambeno's 47 categories.
-    /// Groups ("Dressing") become sub-headings ("Dressing:"), the way the book writes them.
+    /// The recipe as the app's own, for the meal plan to keep with the dish – it is never copied into the recipe book.
+    /// <c>MambenoId</c> (and <c>Id</c>) are Mambeno's id, the category is Mambeno's main category, and the amounts are the ones
+    /// Mambeno gave (for the family's number of people when it was asked for them). Groups ("Dressing") become sub-headings
+    /// ("Dressing:"), the way the recipe book writes them, so the dialog, the shopping list and the printout read it like the book's.
     /// </summary>
-    public static RecipeDraft ToDraft(MambenoRecipe recipe, IEnumerable<RecipeCategoryDto> bookCategories, DinnerCourse course)
+    public static RecipeDto ToRecipe(MambenoRecipe recipe)
     {
         ArgumentNullException.ThrowIfNull(recipe);
-        var categories = bookCategories.ToList();
-        var names = new[] { recipe.Category }.Concat(recipe.Categories.Select(c => c.Name));
-        var categoryId = names
-            .Select(name => categories.FirstOrDefault(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase))?.Id)
-            .FirstOrDefault(id => id is not null)
-            ?? MealPlanRules.CategoryFor(course, categories);
-
-        return new RecipeDraft
+        return new RecipeDto
         {
+            Id = recipe.Id,
+            MambenoId = recipe.Id,
             Title = Cut(recipe.Title, RecipeDraft.MaxTitleLength),
-            CategoryId = categoryId,
-            PrepTimeMinutes = Math.Clamp(recipe.PrepTimeMinutes, 0, RecipeDraft.MaxMinutes),
-            CookTimeMinutes = Math.Clamp(recipe.CookTimeMinutes, 0, RecipeDraft.MaxMinutes),
-            Servings = Math.Clamp(recipe.Servings, 0, RecipeDraft.MaxServings),
+            Category = recipe.Category.Trim(),
+            PrepTimeMinutes = Math.Max(0, recipe.PrepTimeMinutes),
+            CookTimeMinutes = Math.Max(0, recipe.CookTimeMinutes),
+            TotalTimeMinutes = Math.Max(0, recipe.TotalTimeMinutes),
+            Servings = Math.Max(0, recipe.Servings),
             Author = Author,
             Notes = Notes(recipe),
+            LastModified = recipe.LastModified,
+            ImageUrl = recipe.ImageUrl,
             Ingredients = Ingredients(recipe.Ingredients),
-            Steps = [.. recipe.Steps],
+            Steps = [.. recipe.Steps.Where(step => !string.IsNullOrWhiteSpace(step)).Select(step => step.Trim())],
         };
     }
 
@@ -90,25 +91,32 @@ public static class Inspiration
         return string.Join(' ', new[] { amount, ingredient.Unit, ingredient.Name }.Where(p => p.Length > 0));
     }
 
-    private static IReadOnlyList<IngredientDraft> Ingredients(IReadOnlyList<MambenoIngredient> ingredients)
+    private static IReadOnlyList<RecipeIngredientDto> Ingredients(IReadOnlyList<MambenoIngredient> ingredients)
     {
-        var lines = new List<IngredientDraft>();
+        var lines = new List<RecipeIngredientDto>();
         var grouped = ingredients.Any(i => i.Group is not null);
         string? group = null;
         foreach (var ingredient in ingredients)
         {
-            if (grouped && ingredient.Group is { } name && name != group)
+            if (ingredient.Name.Trim().Length == 0)
             {
-                lines.Add(new IngredientDraft { Name = Cut(name.TrimEnd(':'), IngredientDraft.MaxNameLength - 1) + ":" });
+                continue;
+            }
+
+            if (grouped && ingredient.Group is { } name && name != group && name.Trim().TrimEnd(':').Trim() is { Length: > 0 } heading)
+            {
+                lines.Add(new RecipeIngredientDto { Name = heading + ":" });
             }
 
             group = ingredient.Group;
-            lines.Add(new IngredientDraft
+            var quantity = ingredient.Quantity is { } number and > 0 ? number : (double?)null;
+            lines.Add(new RecipeIngredientDto
             {
-                // The book reads both "0.5" and "0,5"; the comma is how the family writes it.
-                Amount = Cut(ingredient.Amount.Replace('.', ','), IngredientDraft.MaxAmountLength),
-                Unit = Cut(ingredient.Unit, IngredientDraft.MaxUnitLength),
-                Name = Cut(ingredient.Name, IngredientDraft.MaxNameLength),
+                // "0.5" from Mambeno is written "½" here, the way the dialog and the printout write the book's amounts.
+                Amount = quantity is { } q ? RecipeMath.FormatQuantity(q) : ingredient.Amount.Trim().Replace('.', ','),
+                Quantity = quantity,
+                Unit = ingredient.Unit.Trim(),
+                Name = ingredient.Name.Trim(),
             });
         }
 

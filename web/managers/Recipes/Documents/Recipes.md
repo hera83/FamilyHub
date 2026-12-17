@@ -1,7 +1,7 @@
 # Recipes (manager)
 
-**Formål:** Familiens opskriftsbog, som alle skærme deler: en lokal kopi af alle opskrifter og opslag i `app.db`, så madplanen viser opskrifterne med det samme, også efter en genstart uden internet. Læsning sker fra kopien, og skrivning går direkte til opskriftsbogen og opdaterer kopien. Desuden inspirationen fra Mambeno, som kopieres ind i opskriftsbogen, når en ret vælges.
-**Brug det når:** en side skal vise, søge i, oprette, rette eller slette opskrifter, fotos eller kategorier, eller vise og kopiere inspiration fra Mambeno.
+**Formål:** Familiens opskriftsbog, som alle skærme deler: en lokal kopi af alle opskrifter og opslag i `app.db`, så madplanen viser opskrifterne med det samme, også efter en genstart uden internet. Læsning sker fra kopien, og skrivning går direkte til opskriftsbogen og opdaterer kopien. Desuden inspirationen fra Mambeno, som kun læses: en valgt ret gemmes med retten på madplanen (`DinnerDto.MambenoRecipe`) og kopieres aldrig ind i opskriftsbogen.
+**Brug det når:** en side skal vise, søge i, oprette, rette eller slette opskrifter, fotos eller kategorier, eller vise inspiration fra Mambeno.
 **Brug det ikke til:** madplanen og indkøbslisten (`managers/MealPlans/` og `managers/ShoppingLists/`) eller print (`managers/PrintJobs/`). De bruger opskrifterne herfra.
 **Bruger:** `IRecipeBookService` (`services/RecipeBook/`), den genererede klient `IMambeno` (`services/Mambeno/`, en ny klient pr. kald via `Func<IMambeno>`, kun `GetAllCategoriesAsync` og `SearchRecipesAsync`), `IConfiguration` (sektionen `Mambeno`, læst ved hvert kald i `MambenoSetup`) og `IRecipeBookSnapshotRepository`. Desuden `IHubClock` til at vise `LastSuccess` i husstandens tid.
 
@@ -23,17 +23,16 @@ Manageren er singleton og logger alle fejl fra de to services (aldrig nøgler). 
 | `SetRecipeImageAsync(id, image, fileName)`, `RemoveRecipeImageAsync(id)` | Fotoet (jpg, png, webp eller gif, højst 10 MB). |
 | `CreateCategoryAsync(draft)`, `UpdateCategoryAsync(id, draft)`, `DeleteCategoryAsync(id)` | Kategorier. Opskrifterne følger med ved omdøbning og beholdes uden kategori ved sletning. |
 | `GetInspirationCategoriesAsync()`, `SearchInspirationAsync(query)` | Mambenos kategorier og én side opskrifter. `query.Servings` (1-100) får Mambeno til at regne mængderne om til så mange personer (hele æg, fed og skiver), og opskrifterne kommer tilbage med det antal. Madplanen sender familiens antal. Kaster `MambenoException` (`Dtos/MambenoException.cs`, `Problem` er `NotConfigured`, `Offline`, `Unauthorized`, `Invalid` eller `Failed`), som logges her. Hvert kald må tage `Mambeno:RequestTimeoutSeconds` (standard 20). |
-| `FindInBook(recipe)` | Opskriftsbogens kopi af en Mambeno-opskrift (samme titel), eller `null`. |
-| `CopyInspirationAsync(recipe, course)` | Kopierer en Mambeno-opskrift ind i opskriftsbogen i en kategori, bogen har, eller returnerer kopien, der allerede er der. Har kopien intet foto, og har Mambeno et billede af retten, så kopieres billedet bagefter i baggrunden (hentes med `DownloadImageAsync` uden nøgle og lægges op med `SetRecipeImageAsync` som `mambeno-<id>.<endelse>`). Kaldet venter ikke på billedet, og der kopieres højst ét billede ad gangen pr. opskrift. |
+| `FindInBook(recipe)` | Opskriftsbogens opskrift med samme titel som en Mambeno-opskrift (familiens egen eller en kopi fra før step 40), eller `null`. Har bogen den, planlægger madplanen bogens udgave, så familiens egne rettelser kommer med. |
 
 ## Regler (`Rules/`)
-- `RecipeRules`: extension-egenskaber på opskrifterne (fx `HasImage`, `IsHeading` og sværhedsgradens tekst), `RecipeDraft.From(recipe)` og `ParseDifficulty`.
+- `RecipeRules`: extension-egenskaber på opskrifterne (fx `HasImage`, `IsHeading`, `IsFromMambeno` og sværhedsgradens tekst), `RecipeDraft.From(recipe)` og `ParseDifficulty`.
 - `RecipeBookMapping`: opskriftsbogens Dtos til appens opskrifter og tilbage. Tider fra API'et læses som UTC.
 - `MambenoSetup`: sektionen `Mambeno` (sat op og timeout) og tjekket af adressen, som `Program.cs` også bruger ved start.
 - `MambenoErrors`: klientens fejl som `MambenoException` med en kort dansk besked (401 bliver 502, fordi det er appens egen nøgle).
 - `MambenoMapping`: Mambenos Dtos til inspirationens modeller (`MambenoRecipe`, `MambenoCategory`, `MambenoRecipePage`) og forespørgslen til API'et inden for klientens grænser (side 1 og frem, højst 200 pr. side). `MambenoRecipe.ImageUrl` er Mambenos billede af retten eller `null` (se `MambenoImages`). Kategoriernes `imageUrl` bruges ikke, fordi kategorierne er knapper uden billeder.
-- `MambenoImages`: om en adresse er et rigtigt billede (en fuld http(s)-adresse, og ikke Mambenos standardbillede "Billede ikke fundet" på `/api/Images/GetDefault`), og billedets format ud fra de første bytes (jpg, png, webp eller gif, som opskriftsbogen tager imod) med filnavnet `mambeno-<id>.<endelse>`.
-- `Inspiration`: find en kopieret opskrift, vælg kategori ud fra retten (forret, hovedret, dessert) og byg kladden til kopien.
+- `MambenoImages`: om en adresse er et rigtigt billede (en fuld http(s)-adresse, og ikke Mambenos standardbillede "Billede ikke fundet" på `/api/Images/GetDefault`). Skærmene viser billedet direkte fra Mambeno, og printet henter det med `DownloadImageAsync`.
+- `Inspiration`: find bogens opskrift med samme titel (`FindInBook`), vælg Mambenos kategori ud fra retten (forret, hovedret, dessert) og gør en Mambeno-opskrift til appens opskrift (`ToRecipe`: `Id` og `MambenoId` er Mambenos id, forfatteren er »Mambeno«, grupper bliver underoverskrifter som i bogen), som madplanen gemmer med retten.
 - `RecipeSearch`: søgning, filtre og sortering på dansk i kopien.
 - `RecipeMath`: skalering til antal personer (`Factor`, `Scale` og `ForServings`, en kopi af opskriften med mængder og intervaller regnet om, som rettens dialog viser og printeren får), mængder som tekst og sammenlægning til indkøbslisten.
 - `RecipeValidation`: feltfejl på en opskrift eller kategori, før den sendes.
@@ -46,6 +45,3 @@ Manageren er singleton og logger alle fejl fra de to services (aldrig nøgler). 
 | Fejl ved skrivning | `RecipeBookException` kastes videre, så dialogen kan vise beskeden og feltfejlene. |
 | Kopien kan ikke gemmes i `app.db` | Logges. Bogen i hukommelsen er stadig opdateret. |
 | En skrivning før første fulde hentning | Ændringen vises, men kopien gemmes først, når hele bogen er hentet, så en halv kopi aldrig gemmes. |
-| Mambenos billede kan ikke hentes eller lægges op | Logges som advarsel med opskriftens id og problemet (aldrig adressen): `Could not copy Mambeno's picture to recipe <id> (<problem>)`. Retten er valgt og kopieret, bare uden billede, og skærmen siger intet. Næste gang retten vælges, prøves igen. |
-| Billedet er ikke jpg, png, webp eller gif | Logges som advarsel og lægges ikke op. |
-| Familien har selv lagt et foto på kopien | Mambenos billede bruges aldrig: familiens foto vinder, også hvis det kommer, mens billedet hentes. |

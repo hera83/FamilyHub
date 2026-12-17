@@ -1,4 +1,3 @@
-using web.Data.Models;
 using web.Managers.Recipes.Dtos;
 using web.Repositories.RecipeBookSnapshots.Dtos;
 
@@ -7,8 +6,8 @@ namespace web.Managers.Recipes.Interfaces;
 /// <summary>
 /// The family's recipe book, shared by every screen (singleton). Keeps a copy of every recipe and the lookups in app.db, so the meal plan
 /// shows recipes at once, also after a restart without internet. Reads come from the copy; writes go straight to the recipe book and
-/// update the copy. Also the inspiration from Mambeno, which is copied into the recipe book when chosen. <c>RecipeSyncWorker</c> refreshes
-/// the copy in the background, and <see cref="Changed"/> tells the screens.
+/// update the copy. Also the inspiration from Mambeno, which is only read: a chosen Mambeno recipe goes on the meal plan, never into the
+/// recipe book. <c>RecipeSyncWorker</c> refreshes the copy in the background, and <see cref="Changed"/> tells the screens.
 /// </summary>
 public interface IRecipeManager
 {
@@ -81,13 +80,10 @@ public interface IRecipeManager
     /// <summary>One page of Mambeno recipes. Throws <c>MambenoException</c>.</summary>
     Task<MambenoRecipePage> SearchInspirationAsync(MambenoQuery query, CancellationToken cancellationToken = default);
 
-    /// <summary>The recipe book's copy of a Mambeno recipe (same title), or null if it has not been copied.</summary>
-    RecipeDto? FindInBook(MambenoRecipe recipe);
-
     /// <summary>
-    /// Copies a Mambeno recipe into the recipe book in a category the book has, or returns the copy that is already there.
-    /// A copy without a photo gets Mambeno's picture in the background (downloaded and uploaded to the recipe book); a failure is
-    /// only logged, and the family's own photo is never replaced.
+    /// The recipe book's recipe with a Mambeno recipe's title (case and spacing ignored), or null. The meal plan then uses the book's
+    /// recipe – the family's own edits included – instead of Mambeno's. A chosen Mambeno recipe is never copied into the book: the
+    /// meal plan keeps it with the dish (<c>Inspiration.ToRecipe</c>).
     /// </summary>
-    Task<RecipeDto> CopyInspirationAsync(MambenoRecipe recipe, DinnerCourse course, CancellationToken cancellationToken = default);
+    RecipeDto? FindInBook(MambenoRecipe recipe);
 }

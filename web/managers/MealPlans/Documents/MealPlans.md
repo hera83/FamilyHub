@@ -12,14 +12,14 @@
 | `LoadAsync()` | Læser antallet fra `app.db`. Kaldes én gang i `Program.cs` ved opstart. Intet gemt = 4. |
 | `SetServingsAsync(int count)` | Gemmer antallet inden for 1-20 og returnerer det gemte. Sender `Changed`. Bruges af **Madplan-indstillinger**. |
 | `GetDishesAsync(DateOnly from, DateOnly toExclusive)` | Retterne i perioden pr. dag i menu-rækkefølge (forret, hovedret, dessert). Dage uden retter er udeladt. |
-| `PlanRecipeAsync(DateOnly date, DinnerCourse course, RecipeDto recipe)` | Planlægger en opskrift som dagens ret. Erstatter retten, hvis den var planlagt. |
+| `PlanRecipeAsync(DateOnly date, DinnerCourse course, RecipeDto recipe)` | Planlægger en opskrift som dagens ret. Erstatter retten, hvis den var planlagt. En opskrift fra Mambeno (`MambenoId` sat) gemmes hel med retten (`MambenoRecipe`, ingen `RecipeId`) i stedet for at blive kopieret ind i opskriftsbogen. |
 | `PlanTextAsync(DateOnly date, DinnerCourse course, string title)` | Planlægger familiens egen ret ("Rester"). `ArgumentException` uden tekst. |
 | `RemoveAsync(DateOnly date, DinnerCourse course)` | Fjerner én ret med det samme og returnerer den til **Fortryd**, eller `null`. |
 | `RestoreAsync(DinnerDto dish)` | **Fortryd**: lægger en fjernet ret tilbage. |
 | `MoveAsync(DateOnly from, DateOnly to)` | Flytter hele dagens middag. Har den anden dag retter, bytter de to dage. Gemmes i én gemning. |
 
 ## Regler (`Rules/`)
-- `MealPlanRules`: antal personer (`MinServings` 1, `MaxServings` 20, `DefaultServings` 4, `ClampServings` til et gemt antal, hvor 0 er "ikke valgt", og `ServingsText` "5 personer"), `MaxTitleLength` (100) og `CleanTitle` til egne retter, uger (`WeekStart`, `WeekDays`, `WeekTitle`, `WeekDetail`), aftenens middag på forsiden (`ShowTonight` 06:00-19:00, `Headline`), flytning (`Move`), ledige retter (`FreeCourses`, `NextCourse`), opskriftsbogens kategori til en ret (`CategoryFor`) og extension-property'en `dish.IsFromRecipeBook`.
+- `MealPlanRules`: antal personer (`MinServings` 1, `MaxServings` 20, `DefaultServings` 4, `ClampServings` til et gemt antal, hvor 0 er "ikke valgt", og `ServingsText` "5 personer"), `MaxTitleLength` (100) og `CleanTitle` til egne retter, uger (`WeekStart`, `WeekDays`, `WeekTitle`, `WeekDetail`), aftenens middag på forsiden (`ShowTonight` 06:00-19:00, `Headline`), flytning (`Move`), ledige retter (`FreeCourses`, `NextCourse`), opskriftsbogens kategori til en ret (`CategoryFor`) og extension-members på retten: `dish.IsFromRecipeBook`, `dish.IsFromMambeno` og `dish.RecipeFrom(find)` (rettens opskrift: Mambenos, der er gemt med retten, ellers bogens opslået med `find`), som ugen, dialogen, forsidekortet og indkøbslisten bruger.
 - `DinnerCourses`: rækkefølgen (`MenuOrder`), navnene (`Label`) og sortering (`Position`).
 
 ## Faldgruber

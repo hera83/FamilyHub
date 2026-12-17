@@ -1,9 +1,22 @@
+using System.Text.Json.Serialization;
+
 namespace web.Repositories.RecipeBookSnapshots.Dtos;
 
-/// <summary>A recipe from the recipe book, with ingredients and method. The rules for it are in <c>managers/Recipes/Rules/RecipeRules</c>.</summary>
+/// <summary>
+/// A recipe from the recipe book, with ingredients and method – or a recipe from Mambeno that the family planned without saving it in
+/// the book (<see cref="MambenoId"/>). The rules for it are in <c>managers/Recipes/Rules/RecipeRules</c>.
+/// </summary>
 public sealed record RecipeDto
 {
+    /// <summary>The recipe book's id – for a recipe from Mambeno the same number as <see cref="MambenoId"/>.</summary>
     public required int Id { get; init; }
+
+    /// <summary>
+    /// Set for a recipe from Mambeno, which the meal plan keeps with the dish instead of in the recipe book. Null for the book's own
+    /// recipes (and then not written, so the book's copy keeps its format).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MambenoId { get; init; }
 
     public required string Title { get; init; }
 

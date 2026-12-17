@@ -1,5 +1,4 @@
 using System.Text.Json;
-using web.Data.Models;
 using web.Extensions;
 using web.Infrastructure.Time;
 using web.Managers.Recipes.Dtos;
@@ -36,10 +35,6 @@ public sealed class RecipeManager(
     private volatile RecipeSyncStatus status = RecipeSyncStatus.Never;
     private volatile bool isConfigured;
     private volatile bool hasInspiration;
-
-    // Mambeno pictures being copied into the recipe book, per recipe, so one recipe never gets two copies at once.
-    private readonly Lock pictureLock = new();
-    private readonly Dictionary<int, Task> pictureCopies = [];
 
     public event Action? Changed;
 
@@ -231,81 +226,6 @@ public sealed class RecipeManager(
     }
 
     public RecipeDto? FindInBook(MambenoRecipe recipe) => Inspiration.FindInBook(recipe, snapshot.Recipes);
-
-    public async Task<RecipeDto> CopyInspirationAsync(MambenoRecipe recipe, DinnerCourse course, CancellationToken cancellationToken = default)
-    {
-        var copy = FindInBook(recipe) ?? await CreateRecipeAsync(Inspiration.ToDraft(recipe, Categories, course), cancellationToken);
-        StartPictureCopy(copy, recipe);
-        return copy;
-    }
-
-    /// <summary>
-    /// Gives the copy Mambeno's picture in the background, so choosing the dish never waits for it. The recipe book only takes a
-    /// file, so the picture is downloaded and uploaded. A copy that has a photo keeps it: the family's own photo always wins.
-    /// </summary>
-    private void StartPictureCopy(RecipeDto copy, MambenoRecipe recipe)
-    {
-        if (copy.HasImage || recipe.ImageUrl is not { } url || !isConfigured)
-        {
-            return;
-        }
-
-        lock (pictureLock)
-        {
-            if (!pictureCopies.ContainsKey(copy.Id))
-            {
-                pictureCopies[copy.Id] = Task.Run(() => CopyPictureAsync(copy.Id, recipe.Id, url));
-            }
-        }
-    }
-
-    /// <summary>Never throws: a picture is nice to have, so a failure is only logged, and the copy stays without one.</summary>
-    private async Task CopyPictureAsync(int recipeId, int mambenoId, string url)
-    {
-        try
-        {
-            var picture = await recipeBook.DownloadImageAsync(url);
-            if (MambenoImages.FileName(mambenoId, picture) is not { } fileName)
-            {
-                logger.LogWarning("Mambeno's picture for recipe {RecipeId} is not a jpg, png, webp or gif and was not copied", recipeId);
-                return;
-            }
-
-            // The family may have added a photo or deleted the recipe while the picture was downloaded.
-            if (Find(recipeId) is not { HasImage: false })
-            {
-                return;
-            }
-
-            using var stream = new MemoryStream(picture, writable: false);
-            await SetRecipeImageAsync(recipeId, stream, fileName);
-            logger.LogInformation("Copied Mambeno's picture to recipe {RecipeId} ({Bytes} bytes)", recipeId, picture.Length);
-        }
-        catch (RecipeBookException ex)
-        {
-            logger.LogWarning(ex, "Could not copy Mambeno's picture to recipe {RecipeId} ({Problem})", recipeId, ex.Problem);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Could not copy Mambeno's picture to recipe {RecipeId}", recipeId);
-        }
-        finally
-        {
-            lock (pictureLock)
-            {
-                pictureCopies.Remove(recipeId);
-            }
-        }
-    }
-
-    /// <summary>Completes when the pictures being copied right now are done. For tests.</summary>
-    internal Task PictureCopiesAsync()
-    {
-        lock (pictureLock)
-        {
-            return Task.WhenAll(pictureCopies.Values.ToList());
-        }
-    }
 
     // ------------------------------------------------------------------ plumbing
 

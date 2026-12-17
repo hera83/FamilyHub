@@ -11,7 +11,7 @@
 *@
 @if (MealPlanRules.Headline(dishes) is { } dinner && MealPlanRules.ShowTonight(TimeOnly.FromDateTime(Clock.Now.DateTime)))
 {
-    var recipe = dinner.RecipeId is { } id ? Recipes.Find(id) : null;
+    var recipe = dinner.RecipeFrom(Recipes.Find);
     var others = dishes.Where(d => d != dinner).ToList();
     <HubCard Title="I aften" Icon="IconName.Utensils" Href="@MealPlanRoutes.Path.TrimStart('/')" Class="mp-tonight">
         <div class="mp-tonight__dish">
@@ -34,7 +34,7 @@
                 {
                     <li>
                         <span class="mp-tonight__course">@dish.Course.Label()</span>
-                        <span>@DinnerLook.Title(dish, dish.RecipeId is { } otherId ? Recipes.Find(otherId) : null)</span>
+                        <span>@DinnerLook.Title(dish, dish.RecipeFrom(Recipes.Find))</span>
                     </li>
                 }
             </ul>

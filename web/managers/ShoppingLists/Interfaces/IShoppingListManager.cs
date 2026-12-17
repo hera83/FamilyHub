@@ -30,7 +30,8 @@ public interface IShoppingListManager
     /// <summary>
     /// The shopping list for the week containing <paramref name="week"/>, with the dishes from <paramref name="from"/>
     /// (a day in the week; earlier days are left out – e.g. the rest of this week). <paramref name="recipes"/> is the recipe
-    /// book (<c>IRecipeManager.Recipes</c>): planned recipes not in it are dishes without ingredients. The amounts are for the
+    /// book (<c>IRecipeManager.Recipes</c>): planned recipes not in it are dishes without ingredients. A recipe from Mambeno comes with
+    /// its dish (<c>DinnerDto.MambenoRecipe</c>). The amounts are for the
     /// number of people the family cooks for (<c>IMealPlanManager.Servings</c>, read from app.db). The list does not change by itself
     /// when that number changes: <c>IMealPlanManager.Changed</c> says so. Staples follow Mambeno's ingredient list (<see cref="StapleStatus"/>),
     /// and the catalogue until it has been fetched.

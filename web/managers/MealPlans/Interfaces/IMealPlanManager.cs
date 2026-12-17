@@ -27,7 +27,10 @@ public interface IMealPlanManager
     /// </summary>
     Task<IReadOnlyDictionary<DateOnly, IReadOnlyList<DinnerDto>>> GetDishesAsync(DateOnly from, DateOnly toExclusive, CancellationToken cancellationToken = default);
 
-    /// <summary>Plans a recipe as the day's <paramref name="course"/> – replaces that course if it was planned.</summary>
+    /// <summary>
+    /// Plans a recipe as the day's <paramref name="course"/> – replaces that course if it was planned. A recipe from the recipe book is
+    /// planned by its id; a recipe from Mambeno (<c>RecipeDto.MambenoId</c>) is kept whole with the dish and never copied into the book.
+    /// </summary>
     Task<DinnerDto> PlanRecipeAsync(DateOnly date, DinnerCourse course, RecipeDto recipe, CancellationToken cancellationToken = default);
 
     /// <summary>Plans the family's own dish ("Rester", "Pizza ude") as the day's <paramref name="course"/>. Throws <see cref="ArgumentException"/> without text.</summary>

@@ -42,7 +42,7 @@
                     <div class="mp-menu" data-dinner="@Iso(day)">
                     @foreach (var dish in dishes)
                     {
-                        var recipe = dish.RecipeId is { } id ? FindRecipe(id) : null;
+                        var recipe = dish.RecipeFrom(FindRecipe);
                         <HubPressable Class="mp-dish" OnClick="() => OnDishSelected.InvokeAsync(dish)" AriaLabel="@AriaLabel(dish, recipe)">
                             @if (dish.Course == DinnerCourse.Main)
                             {
@@ -109,7 +109,7 @@
     [Parameter, EditorRequired]
     public IReadOnlyDictionary<DateOnly, IReadOnlyList<DinnerDto>> Dishes { get; set; } = new Dictionary<DateOnly, IReadOnlyList<DinnerDto>>();
 
-    /// <summary>Looks a recipe up in the local copy of the recipe book.</summary>
+    /// <summary>Looks a recipe up in the local copy of the recipe book. A recipe from Mambeno comes with its dish.</summary>
     [Parameter, EditorRequired]
     public Func<int, RecipeDto?> FindRecipe { get; set; } = id => null;
 

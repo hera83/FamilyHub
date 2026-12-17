@@ -3,7 +3,7 @@
 **Formål:** Print for alle menuer: laver PDF'en (opskriftsark og indkøbsliste med QuestPDF), sender den til printserveren og følger jobbet, til det er udskrevet. Delt mellem alle skærme (singleton) med `event Action<PrintJob>? JobChanged`, så hver skærm kan fortælle om sine egne udskrifter.
 **Brug det når:** opgaven skal printe noget eller vise printerens og udskrifternes status.
 **Brug det ikke til:** at hente opskrifter eller indkøbslisten. Skærmen giver dem med (`RecipeDto`, `ShoppingList`), så manageren ikke kalder andre managers.
-**Bruger:** den genererede klient `IPrint` (`services/Print/`, en ny klient pr. kald via `Func<IPrint>`, så en ny nøgle virker uden genstart), `IConfiguration` (sektionen `Print`, læst ved hvert kald i `PrintSetup`) og `services/RecipeBook/` (kun `DownloadImageAsync` til opskriftens foto). Appen bruger kun `GetHealthAsync`, `SubmitPrintJobsAsync`, `GetByIdPrintJobsAsync`, `GetAllPrintJobsAsync` og `CancelPrintJobsAsync`.
+**Bruger:** den genererede klient `IPrint` (`services/Print/`, en ny klient pr. kald via `Func<IPrint>`, så en ny nøgle virker uden genstart), `IConfiguration` (sektionen `Print`, læst ved hvert kald i `PrintSetup`) og `services/RecipeBook/` (kun `DownloadImageAsync` til opskriftens foto, også Mambenos billede af en ret fra Mambeno). Appen bruger kun `GetHealthAsync`, `SubmitPrintJobsAsync`, `GetByIdPrintJobsAsync`, `GetAllPrintJobsAsync` og `CancelPrintJobsAsync`.
 
 ## Metoder
 | Metode | Beskrivelse |

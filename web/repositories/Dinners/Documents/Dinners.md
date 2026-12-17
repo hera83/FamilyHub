@@ -1,6 +1,6 @@
 # Dinners (repository)
 
-**Formål:** Madplanens retter: pr. dag en hovedret og eventuelt en forret og en dessert, enten en opskrift fra opskriftsbogen eller familiens egen tekst ("Rester").
+**Formål:** Madplanens retter: pr. dag en hovedret og eventuelt en forret og en dessert, enten en opskrift fra opskriftsbogen, en ret fra Mambeno med hele opskriften gemt på retten eller familiens egen tekst ("Rester").
 **Brug det når:** madplanen eller indkøbslisten skal læse eller gemme ugens retter.
 **Brug det ikke til:** opskrifterne selv (det er repositoriet `RecipeBookSnapshots` og servicen `RecipeBook`).
 **Tabeller/filer:** `Dinners` (unikt indeks på `Date` og `Course`)
@@ -18,3 +18,4 @@
 ## Faldgruber
 - Dato og ret-type er unikke. `ReplaceDaysAsync` lader rækkerne beholde dato og ret-type og skifter kun indholdet, så indekset aldrig brydes midt i en gemning.
 - `Course` gemmes som tekst (`Main`, `Starter`, `Dessert`). `RecipeId` er opskriftsbogens id uden fremmednøgle. En slettet opskrift står stadig med sin titel.
+- `MambenoRecipe` er en ret fra Mambeno: hele opskriften (`RecipeDto` med `MambenoId`) som JSON i samme format som opskriftsbogens kopi, og `RecipeId` er da `null`. Den følger retten, når den flyttes, og fortryd giver den tilbage. JSON, der ikke kan læses, giver `null`, så retten står med sin titel som en egen ret. Mambeno-retter kopieres aldrig ind i opskriftsbogen.

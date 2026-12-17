@@ -8,19 +8,19 @@
     be used as the family's own dish ("Rester", "Pizza ude"). "Skift ret" (Replacing) keeps the course, so the choice
     is left out.
 
-    Tapping a Mambeno recipe shows it first (InspirationPreview); "Vælg retten" copies it into the recipe book, so the
-    meal plan only ever points at the book, and the family can edit it there. A Mambeno recipe the book already has in
-    the list is shown once, as the book's row – with Mambeno's picture when the book's copy has none.
+    Tapping a Mambeno recipe shows it first (InspirationPreview); "Vælg retten" plans it with its whole recipe kept on the
+    dish – it is never copied into the recipe book, which would fill it with duplicates. A Mambeno recipe the book already
+    has (same title – the family's own or a copy from before) is planned as the book's recipe, and when that is in the list
+    it is shown once, as the book's row.
 *@
 @inject IRecipeManager Recipes
-@inject IToastService Toasts
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
 <HubDialog Open="Day is not null" OpenChanged="OnOpenChanged" Title="@DialogTitle" Size="DialogSize.Large" Footer="@(preview is null ? null : PreviewFooter)">
     @if (preview is { } shown)
     {
-        <InspirationPreview Recipe="shown" InBook="@(Recipes.FindInBook(shown) is not null)" CanCopy="Recipes.IsConfigured" />
+        <InspirationPreview Recipe="shown" InBook="@(Recipes.FindInBook(shown) is not null)" />
     }
 
     @* Kept alive (only hidden) behind the preview, so "Tilbage" returns to the same search, filters and pages. *@
@@ -52,16 +52,14 @@
             }
             else
             {
-                var twins = Twins();
-                var fromMambeno = MambenoRows(twins);
+                var fromMambeno = MambenoRows();
                 @if (results.Count > 0 || Typed is not null || fromMambeno.Count > 0)
                 {
                     <HubList>
                         @foreach (var recipe in results)
                         {
-                            var twin = twins.GetValueOrDefault(recipe.Id);
-                            <HubListItem Title="@recipe.Title" Subtitle="@NullIfEmpty(DinnerLook.Summary(recipe))" OnClick="() => PickBookAsync(recipe, twin)">
-                                <Leading>@Thumb(recipe.ImageUrl ?? twin?.ImageUrl, fromMambeno: false)</Leading>
+                            <HubListItem Title="@recipe.Title" Subtitle="@NullIfEmpty(DinnerLook.Summary(recipe))" OnClick="() => OnPickRecipe.InvokeAsync(recipe)">
+                                <Leading>@Thumb(recipe.ImageUrl, fromMambeno: false)</Leading>
                                 <Trailing>
                                     @if (recipe.Id == CurrentRecipeId)
                                     {
@@ -81,7 +79,11 @@
                             <HubListItem Title="@recipe.Title" Subtitle="@NullIfEmpty(Inspiration.Summary(recipe))" OnClick="() => ShowPreview(recipe)">
                                 <Leading>@Thumb(recipe.ImageUrl, fromMambeno: true)</Leading>
                                 <Trailing>
-                                    @if (Recipes.FindInBook(recipe) is not null)
+                                    @if (recipe.Id == CurrentMambenoId)
+                                    {
+                                        <HubBadge Tone="HubTone.Success">Valgt</HubBadge>
+                                    }
+                                    else if (Recipes.FindInBook(recipe) is not null)
                                     {
                                         <HubBadge Tone="HubTone.Success">I opskriftsbogen</HubBadge>
                                     }
@@ -167,11 +169,18 @@
     [Parameter]
     public int Servings { get; set; }
 
-    /// <summary>The recipe being replaced (marked "Valgt").</summary>
+    /// <summary>The recipe book's recipe being replaced (marked "Valgt").</summary>
     [Parameter]
     public int? CurrentRecipeId { get; set; }
 
-    /// <summary>A recipe from the book – also a Mambeno recipe, once it has been copied into the book.</summary>
+    /// <summary>The Mambeno recipe being replaced (marked "Valgt").</summary>
+    [Parameter]
+    public int? CurrentMambenoId { get; set; }
+
+    /// <summary>
+    /// A recipe from the book, or a recipe from Mambeno (<c>Inspiration.ToRecipe</c>, <c>MambenoId</c> set) that the meal plan keeps
+    /// with the dish.
+    /// </summary>
     [Parameter]
     public EventCallback<RecipeDto> OnPickRecipe { get; set; }
 
@@ -199,7 +208,7 @@
 
     private RenderFragment PreviewFooter => @<text>
         <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.ArrowLeft" OnClick="BackToList">Tilbage</HubButton>
-        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Check" OnClick="ChooseInspirationAsync" ErrorMessage="Retten blev ikke gemt i opskriftsbogen">Vælg retten</HubButton>
+        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Check" OnClick="ChooseInspirationAsync" ErrorMessage="Retten blev ikke valgt">Vælg retten</HubButton>
     </text>;
 
     /// <summary>The dish's picture with a badge for where it comes from. Without a picture (or until it loads): utensils.</summary>
@@ -303,48 +312,19 @@
         return mambeno.SearchAsync(search, course, Servings, delay);
     }
 
-    /// <summary>Mambeno recipes whose copy in the book is already in the list, by the book's id – shown once, as the book's row.</summary>
-    private Dictionary<int, MambenoRecipe> Twins()
-    {
-        var twins = new Dictionary<int, MambenoRecipe>();
-        if (!ShowsInspiration || mambeno.Items.Count == 0)
-        {
-            return twins;
-        }
-
-        var shown = results.Select(r => r.Id).ToHashSet();
-        foreach (var recipe in mambeno.Items)
-        {
-            if (Recipes.FindInBook(recipe) is { } copy && shown.Contains(copy.Id))
-            {
-                twins.TryAdd(copy.Id, recipe);
-            }
-        }
-
-        return twins;
-    }
-
-    private IReadOnlyList<MambenoRecipe> MambenoRows(Dictionary<int, MambenoRecipe> twins)
+    /// <summary>
+    /// Mambeno's recipes for the list – without those whose recipe in the book (same title) is already in the list, so a dish is
+    /// shown once, as the book's row.
+    /// </summary>
+    private IReadOnlyList<MambenoRecipe> MambenoRows()
     {
         if (!ShowsInspiration)
         {
             return [];
         }
 
-        var shownOnce = twins.Values.Select(r => r.Id).ToHashSet();
-        return [.. mambeno.Items.Where(r => !shownOnce.Contains(r.Id))];
-    }
-
-    // A book recipe with a twin from Mambeno goes through the copy, so a copy without a photo gets Mambeno's picture.
-    private async Task PickBookAsync(RecipeDto recipe, MambenoRecipe? twin)
-    {
-        if (twin is null)
-        {
-            await OnPickRecipe.InvokeAsync(recipe);
-            return;
-        }
-
-        await Toasts.TryAsync(async () => await OnPickRecipe.InvokeAsync(await Recipes.CopyInspirationAsync(twin, course)), "Retten blev ikke valgt");
+        var shown = results.Select(r => r.Id).ToHashSet();
+        return [.. mambeno.Items.Where(r => Recipes.FindInBook(r) is not { } inBook || !shown.Contains(inBook.Id))];
     }
 
     private async Task UseTypedAsync()
@@ -407,7 +387,7 @@
         }
     }
 
-    // Called by the footer's HubButton, which shows busy and the error toast if it fails.
+    // Called by the footer's HubButton, which shows busy and the error toast if it fails. No message: the dish shows up on the day.
     private async Task ChooseInspirationAsync()
     {
         if (preview is not { } recipe)
@@ -415,24 +395,9 @@
             return;
         }
 
-        // Already copied (same title): use the book's recipe – also if the family has edited it since. Through the manager, so a
-        // copy without a photo still gets Mambeno's picture.
-        if (Recipes.FindInBook(recipe) is not null)
-        {
-            await OnPickRecipe.InvokeAsync(await Recipes.CopyInspirationAsync(recipe, course));
-            return;
-        }
-
-        // Without the recipe book the dish can still be planned by name.
-        if (!Recipes.IsConfigured)
-        {
-            await OnPickText.InvokeAsync(MealPlanRules.CleanTitle(recipe.Title) ?? recipe.Title);
-            return;
-        }
-
-        var copy = await Recipes.CopyInspirationAsync(recipe, course);
-        Toasts.Success($"{copy.Title} er gemt i opskriftsbogen");
-        await OnPickRecipe.InvokeAsync(copy);
+        // The book has it (same title): use the book's recipe – also if the family has edited it since. Otherwise the meal plan keeps
+        // Mambeno's recipe with the dish, so nothing is copied into the book (and it works without the recipe book).
+        await OnPickRecipe.InvokeAsync(Recipes.FindInBook(recipe) ?? Inspiration.ToRecipe(recipe));
     }
 
     private async Task OnOpenChanged(bool open)

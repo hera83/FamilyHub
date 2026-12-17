@@ -31,6 +31,16 @@ public static class MealPlanRules
     {
         /// <summary>A recipe from the recipe book, not the family's own text.</summary>
         public bool IsFromRecipeBook => dish.RecipeId is not null;
+
+        /// <summary>A recipe from Mambeno, kept with the dish (it is not in the recipe book).</summary>
+        public bool IsFromMambeno => dish.MambenoRecipe is not null;
+
+        /// <summary>
+        /// The dish's recipe: Mambeno's, kept with the dish, or the recipe book's, looked up with <paramref name="findInBook"/>
+        /// (<c>IRecipeManager.Find</c>). Null for the family's own text, or a recipe the book no longer has (or has not fetched yet).
+        /// </summary>
+        public RecipeDto? RecipeFrom(Func<int, RecipeDto?> findInBook) =>
+            dish.MambenoRecipe ?? (dish.RecipeId is { } id ? findInBook(id) : null);
     }
 
     /// <summary>Trimmed, single spaces, capital first letter, at most <see cref="MaxTitleLength"/> characters. Null when nothing is left.</summary>

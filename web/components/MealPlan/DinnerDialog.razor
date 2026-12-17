@@ -90,7 +90,10 @@
     [Parameter]
     public DinnerDto? Dish { get; set; }
 
-    /// <summary>The dish's recipe from the local copy of the recipe book, if it has one (and it still exists).</summary>
+    /// <summary>
+    /// The dish's recipe (<c>dish.RecipeFrom(...)</c>): from the local copy of the recipe book, if it still exists, or the recipe
+    /// from Mambeno kept with the dish.
+    /// </summary>
     [Parameter]
     public RecipeDto? Recipe { get; set; }
 
@@ -148,6 +151,12 @@
         if (recipe.HasCategory)
         {
             facts.Add((DinnerLook.Icon(recipe), recipe.Category));
+        }
+
+        // Kept with the dish, not in the recipe book: the family can see why it is not there.
+        if (recipe.IsFromMambeno)
+        {
+            facts.Add((IconName.Sparkles, "Fra Mambeno"));
         }
 
         return facts;

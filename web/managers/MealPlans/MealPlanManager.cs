@@ -2,6 +2,7 @@ using web.Data.Models;
 using web.Managers.MealPlans.Interfaces;
 using web.Managers.MealPlans.Rules;
 using web.Managers.Recipes.Dtos;
+using web.Managers.Recipes.Rules;
 using web.Repositories.Dinners.Dtos;
 using web.Repositories.Dinners.Interfaces;
 using web.Repositories.MealPlanPreferences.Dtos;
@@ -65,7 +66,12 @@ public sealed class MealPlanManager(
     public Task<DinnerDto> PlanRecipeAsync(DateOnly date, DinnerCourse course, RecipeDto recipe, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(recipe);
-        return SaveAsync(new DinnerDto(date, course, recipe.Id, MealPlanRules.Limit(recipe.Title, RecipeDraft.MaxTitleLength)), cancellationToken);
+        var title = MealPlanRules.Limit(recipe.Title, RecipeDraft.MaxTitleLength);
+
+        // A recipe from Mambeno is kept with the dish, never copied into the recipe book.
+        return SaveAsync(recipe.IsFromMambeno
+            ? new DinnerDto(date, course, null, title, recipe)
+            : new DinnerDto(date, course, recipe.Id, title), cancellationToken);
     }
 
     public Task<DinnerDto> PlanTextAsync(DateOnly date, DinnerCourse course, string title, CancellationToken cancellationToken = default)

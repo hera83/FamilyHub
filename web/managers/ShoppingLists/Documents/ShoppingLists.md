@@ -8,7 +8,7 @@
 ## Metoder
 | Metode | Beskrivelse |
 |---|---|
-| `GetAsync(DateOnly week, DateOnly from, IEnumerable<RecipeDto> recipes)` | Ugens indkøbsliste med retterne fra `from` (resten af ugen). `recipes` er opskriftsbogen (`IRecipeManager.Recipes`), så manageren ikke kalder en anden manager. Mængderne regnes om fra hver opskrifts eget antal personer til familiens (læst fra `MealPlanPreferences`, standard 4). `ShoppingList.Servings` er antallet, og `NotScaled` er retter, hvis opskrift intet antal har, så deres mængder er som i opskriften. |
+| `GetAsync(DateOnly week, DateOnly from, IEnumerable<RecipeDto> recipes)` | Ugens indkøbsliste med retterne fra `from` (resten af ugen). `recipes` er opskriftsbogen (`IRecipeManager.Recipes`), så manageren ikke kalder en anden manager. En ret fra Mambeno har sin egen opskrift med (`DinnerDto.MambenoRecipe`) og bruger den i stedet for bogen. Mængderne regnes om fra hver opskrifts eget antal personer til familiens (læst fra `MealPlanPreferences`, standard 4). `ShoppingList.Servings` er antallet, og `NotScaled` er retter, hvis opskrift intet antal har, så deres mængder er som i opskriften. |
 | `AddItemAsync(FixedItemDraft draft)` | Tilføjer en fast vare. `ArgumentException` uden navn. |
 | `UpdateItemAsync(Guid id, FixedItemDraft draft)` | Retter en fast vare, eller `null`, hvis den er slettet på en anden skærm. |
 | `RemoveItemAsync(Guid id)` | Sletter en fast vare med det samme og returnerer den til **Fortryd**. |

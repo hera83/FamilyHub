@@ -1,6 +1,7 @@
 @*
     A Mambeno recipe shown in the recipe picker before it is chosen: facts, introduction, ingredients (by group) and
-    steps – enough to decide. "Vælg retten" (in the picker's footer) copies it into the recipe book.
+    steps – enough to decide. "Vælg retten" (in the picker's footer) plans it with the recipe kept on the dish – it is not
+    copied into the recipe book.
 *@
 
 <article class="mp-preview">
@@ -24,14 +25,14 @@
     @if (InBook)
     {
         <InfoBox Tone="HubTone.Success" Title="Retten ligger allerede i opskriftsbogen">
-            Den bliver ikke kopieret igen – madplanen bruger opskriftsbogens udgave.
+            Madplanen bruger opskriftsbogens udgave, så jeres egne rettelser kommer med.
         </InfoBox>
     }
-    else if (CanCopy)
+    else
     {
         <p class="mp-preview__hint">
-            <Icon Name="IconName.BookOpen" />
-            <span>Vælger du retten, gemmes opskriften i opskriftsbogen, så I kan rette i den.</span>
+            <Icon Name="IconName.Calendar" />
+            <span>Vælger du retten, kommer opskriften med på madplanen. Den gemmes ikke i opskriftsbogen.</span>
         </p>
     }
 
@@ -86,10 +87,6 @@
     /// <summary>The recipe book already has it (same title).</summary>
     [Parameter]
     public bool InBook { get; set; }
-
-    /// <summary>The recipe book is set up, so choosing the dish copies it there.</summary>
-    [Parameter]
-    public bool CanCopy { get; set; } = true;
 
     private IReadOnlyList<(IconName Icon, string Text)> Facts =>
         new (IconName, string?)[]

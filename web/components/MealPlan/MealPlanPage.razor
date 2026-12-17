@@ -61,11 +61,12 @@
 
 <RecipePickerDialog Day="pickerDay" @bind-Course="pickerCourse" Replacing="pickerReplacing" TakenCourses="PickerTaken" Servings="MealPlan.Servings"
                     CurrentRecipeId="@(pickerReplacing ? Find(pickerDay, pickerCourse)?.RecipeId : null)"
+                    CurrentMambenoId="@(pickerReplacing ? Find(pickerDay, pickerCourse)?.MambenoRecipe?.MambenoId : null)"
                     OnPickRecipe="PickRecipeAsync" OnPickText="PickTextAsync" OnClose="() => pickerDay = null" />
 
 <ShoppingListDialog @bind-Open="shoppingOpen" Week="monday" Today="today" />
 
-<DinnerDialog Dish="Shown" Recipe="@(Shown?.RecipeId is { } id ? Recipes.Find(id) : null)" Servings="MealPlan.Servings" Today="today"
+<DinnerDialog Dish="Shown" Recipe="@(Shown?.RecipeFrom(Recipes.Find))" Servings="MealPlan.Servings" Today="today"
               OnChange="ChangeDish" OnRemove="RemoveAsync" OnClose="() => shown = null" />
 
 @code {
@@ -240,7 +241,7 @@
             return;
         }
 
-        var title = Shown is { } dish ? DinnerLook.Title(dish, dish.RecipeId is { } id ? Recipes.Find(id) : null) : "Retten";
+        var title = Shown is { } dish ? DinnerLook.Title(dish, dish.RecipeFrom(Recipes.Find)) : "Retten";
         var removed = await MealPlan.RemoveAsync(s.Day, s.Course);
         shown = null;
         if (removed is not null)
