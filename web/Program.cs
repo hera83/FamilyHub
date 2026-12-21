@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Serilog;
 using Serilog.Events;
 using web.BgWorkers;
@@ -83,12 +84,15 @@ using web.Services.Dexcom.Interfaces;
 using web.Services.Google;
 using web.Services.Google.Interfaces;
 using web.Services.Mambeno.Interface;
+using web.Services.OpenAIService.Configuration;
+using web.Services.OpenAIService.Interfaces;
 using web.Services.Print.Interface;
 using web.Services.RecipeBook;
 using web.Services.RecipeBook.Interfaces;
 using web.Services.SchoolCalendar;
 using web.Services.SchoolCalendar.Interfaces;
 using MambenoClient = web.Services.Mambeno.Mambeno;
+using OpenAIClient = web.Services.OpenAIService.OpenAIService;
 using PrintClient = web.Services.Print.Print;
 
 // Danish everywhere: dates, numbers (decimal comma) and week numbers.
@@ -172,6 +176,27 @@ builder.Services.AddHttpClient(GoogleHttpClientFactory.HttpClientName);
 // A school calendar link holds a private key (in the query or, e.g. at Google, in the path) - so no request logging for it.
 // The timeout is set per call from SchoolCalendar:RequestTimeoutSeconds (SchoolCalendarService).
 builder.Services.AddHttpClient(SchoolCalendarService.HttpClientName, client => client.MaxResponseContentBufferSize = SchoolCalendarService.MaxBytes)
+    .RemoveAllLoggers();
+// The AI server: an OpenAI-compatible API (locally Ollama), services/OpenAIService. Registered here instead of with the package's
+// AddOpenAIService, which validates at start: an empty OpenAI:Url means not set up and must not stop the kitchen screen (the check
+// after Build stops the app only for a wrong setup). No HttpClient timeout (the service times every call with OpenAI:TimeoutSeconds),
+// no redirects (a key never goes to another address) and no request logging (the query may hold private parameters).
+builder.Services.AddOptions<OpenAIOptions>()
+    .Bind(builder.Configuration.GetSection(OpenAIOptions.SectionName));
+builder.Services.AddHttpClient<IOpenAIService, OpenAIClient>(client => client.Timeout = Timeout.InfiniteTimeSpan)
+    .ConfigurePrimaryHttpMessageHandler(services =>
+    {
+        var options = services.GetRequiredService<IOptions<OpenAIOptions>>().Value;
+        return new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            ConnectTimeout = TimeSpan.FromSeconds(options.ConnectTimeoutSeconds),
+            MaxConnectionsPerServer = options.MaxConnectionsPerServer,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+            AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate,
+        };
+    })
     .RemoveAllLoggers();
 
 // app.db (dbcontext.md). Data Source is relative to the app's folder in appsettings and made absolute here.
@@ -267,7 +292,7 @@ builder.Services.AddHostedService<SchoolCalendarSyncWorker>();
 var app = builder.Build();
 
 // A wrong address is a mistake in the setup, so the app stops at start with the key's name (an empty key is fine: not set up).
-// The recipe book always has an address; Mambeno, the printer and the glucose API may be empty.
+// The recipe book always has an address; Mambeno, the printer, the glucose API and the AI server may be empty.
 if (!RecipeBookSettings.TryGetBaseUri(app.Configuration[$"{RecipeBookConfigurationProvider.Section}:BaseUrl"], out _))
 {
     throw new InvalidOperationException($"{RecipeBookConfigurationProvider.Section}:BaseUrl skal være en http(s)-adresse, fx https://opskriftsbog.ramskov.pro/api/v1.");
@@ -290,6 +315,15 @@ var dexcomBaseUrl = app.Configuration[$"{DexcomConfigurationProvider.Section}:Ba
 if (!string.IsNullOrWhiteSpace(dexcomBaseUrl) && !DexcomSettings.TryGetBaseUri(dexcomBaseUrl, out _))
 {
     throw new InvalidOperationException($"{DexcomConfigurationProvider.Section}:BaseUrl skal være tom eller en http(s)-adresse, fx https://dexcom-v2.appcore.cc.");
+}
+// The AI server's own rules (OpenAIOptions.IsValid), only when it is set up. The service checks them again when it is created.
+var openAI = app.Services.GetRequiredService<IOptions<OpenAIOptions>>().Value;
+if (!string.IsNullOrWhiteSpace(openAI.Url) && !OpenAIOptions.IsValid(openAI))
+{
+    throw new InvalidOperationException(
+        $"{OpenAIOptions.SectionName}:Url skal være tom eller en http(s)-adresse med API'ets sti, fx http://ai-server:11434/v1, " +
+        $"og {OpenAIOptions.SectionName}:Model skal være sat. En nøgle i {OpenAIOptions.SectionName}:ApiKey kræver https " +
+        $"(eller {OpenAIOptions.SectionName}:AllowInsecureHttpWithApiKey). Se services/OpenAIService/Documents/Configuration.md.");
 }
 
 // A wrong master PIN only switches "Glemt koden?" off: a typo in .env must not stop the kitchen screen. Never the value in the log.
