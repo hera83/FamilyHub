@@ -556,6 +556,40 @@ namespace web.data.Migrations
                     b.ToTable("MambenoIngredientSnapshots");
                 });
 
+            modelBuilder.Entity("web.Data.Models.MealPlanAiPreference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("AutoPlannedThrough")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("AutoSuggest")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("LastAutoRun")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ReuseCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Wish")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("MealPlanAiPreferences");
+                });
+
             modelBuilder.Entity("web.Data.Models.MealPlanPreference", b =>
                 {
                     b.Property<Guid>("Id")

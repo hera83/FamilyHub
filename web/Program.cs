@@ -29,6 +29,8 @@ using web.Managers.GlucoseDevices;
 using web.Managers.GlucoseDevices.Interfaces;
 using web.Managers.Households;
 using web.Managers.Households.Interfaces;
+using web.Managers.MealPlanAi;
+using web.Managers.MealPlanAi.Interfaces;
 using web.Managers.MealPlans;
 using web.Managers.MealPlans.Interfaces;
 using web.Managers.PrintJobs;
@@ -69,6 +71,8 @@ using web.Repositories.Logs;
 using web.Repositories.Logs.Interfaces;
 using web.Repositories.MambenoIngredientSnapshots;
 using web.Repositories.MambenoIngredientSnapshots.Interfaces;
+using web.Repositories.MealPlanAiPreferences;
+using web.Repositories.MealPlanAiPreferences.Interfaces;
 using web.Repositories.MealPlanPreferences;
 using web.Repositories.MealPlanPreferences.Interfaces;
 using web.Repositories.RecipeBookSnapshots;
@@ -227,6 +231,7 @@ builder.Services.AddSingleton<IFamilyListRepository, FamilyListRepository>();
 builder.Services.AddSingleton<IGlucoseDeviceRepository, GlucoseDeviceRepository>();
 builder.Services.AddSingleton<IMealPlanPreferenceRepository, MealPlanPreferenceRepository>();
 builder.Services.AddSingleton<IMambenoIngredientSnapshotRepository, MambenoIngredientSnapshotRepository>();
+builder.Services.AddSingleton<IMealPlanAiPreferenceRepository, MealPlanAiPreferenceRepository>();
 
 // Import of the old data from before app.db (infrastructure/LegacyData). The imports run in this order: the keys first.
 builder.Services.AddSingleton<LegacyDataFolder>();
@@ -257,6 +262,7 @@ builder.Services.AddSingleton<IPrintJobManager, PrintJobManager>();
 builder.Services.AddSingleton<IGlucoseManager, GlucoseManager>();
 builder.Services.AddSingleton<IFamilyListManager, FamilyListManager>();
 builder.Services.AddSingleton<IGlucoseDeviceManager, GlucoseDeviceManager>();
+builder.Services.AddSingleton<IMealPlanAiManager, MealPlanAiManager>();
 
 // Eksterne services
 builder.Services.AddSingleton<IGoogleConfigurationProvider, GoogleConfigurationProvider>();
@@ -270,6 +276,9 @@ builder.Services.AddSingleton<IRecipeBookService, RecipeBookService>();
 // call once they know it is set up (MambenoSetup, PrintSetup). The clients themselves are registered with AddHttpClient above.
 builder.Services.AddSingleton<Func<IMambeno>>(services => () => services.GetRequiredService<IMambeno>());
 builder.Services.AddSingleton<Func<IPrint>>(services => () => services.GetRequiredService<IPrint>());
+// The AI service checks its settings in its constructor and throws when OpenAI is not set up, so MealPlanAiManager creates one per
+// call through Func<…> once MealPlanAiSetup says it is set up (registered with AddHttpClient above).
+builder.Services.AddSingleton<Func<IOpenAIService>>(services => () => services.GetRequiredService<IOpenAIService>());
 builder.Services.AddSingleton<IDexcomConfigurationProvider, DexcomConfigurationProvider>();
 builder.Services.AddSingleton<DexcomHttpClientFactory>();
 builder.Services.AddSingleton<IDexcomService, DexcomService>();
@@ -341,14 +350,16 @@ await using (var scope = app.Services.CreateAsyncScope())
     await DataSeeder.SeedAsync(dbContext);
     await scope.ServiceProvider.GetRequiredService<LegacyDataImporter>().RunAsync();
 
-    // The household, the calendar, the school, the recipe book, the meal plan's settings, the copy of Mambeno's ingredient list (the
-    // staples), the glucose settings and the sensors and infusion sets are read once here, so every screen has them from the first request.
+    // The household, the calendar, the school, the recipe book, the meal plan's settings and its AI settings, the copy of Mambeno's
+    // ingredient list (the staples), the glucose settings and the sensors and infusion sets are read once here, so every screen has
+    // them from the first request.
     await scope.ServiceProvider.GetRequiredService<IHouseholdManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<ICalendarManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<ISchoolScheduleManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<ISchoolCalendarManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<IRecipeManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<IMealPlanManager>().LoadAsync();
+    await scope.ServiceProvider.GetRequiredService<IMealPlanAiManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<IShoppingListManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<IGlucoseManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<IGlucoseDeviceManager>().LoadAsync();

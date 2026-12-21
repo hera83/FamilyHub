@@ -1,0 +1,6 @@
+/* AI-forslag: the switch, the wishes and the reuse in one column with room between them (the card's body has no gap of its own). */
+.mp-settings__ai {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-6);
+}

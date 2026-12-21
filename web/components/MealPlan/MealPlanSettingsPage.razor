@@ -1,11 +1,14 @@
 @*
     Madplan-indstillinger: how many people the family cooks for. The shopping list, the dishes' amounts on the meal plan, the printed
     recipe and the inspiration from Mambeno follow it. Shared by every screen (MealPlanManager), so another screen's change shows here.
+    AI-forslag: the family's settings for the AI suggestions (MealPlanAiManager), only when the AI server and Mambeno are both set up.
+    Shown also when one of them does not answer right now: an InfoBox says which, and the settings can still be changed.
     Basisvarer: where the shopping list's staples come from (Mambeno's ingredient list, ShoppingListManager) and how fresh the copy is.
 *@
 @attribute [Microsoft.AspNetCore.Components.Route(MealPlanRoutes.SettingsPath)]
 @implements IDisposable
 @inject IMealPlanManager MealPlan
+@inject IMealPlanAiManager Ai
 @inject IShoppingListManager Shopping
 @inject IHubClock Clock
 @inject IToastService Toasts
@@ -20,6 +23,30 @@
                            Help="@($"De fleste opskrifter er skrevet til {MealPlanRules.DefaultServings}. En opskrift uden antal personer bruges, som den er.")" />
         </HubCard>
     </HubSection>
+
+    @if (aiConfigured)
+    {
+        <HubSection Title="AI-forslag" Description="AI finder retter til de tomme dage på madplanen i opskriftsbogen og hos Mambeno ud fra jeres ønsker. Gælder med det samme på alle skærme.">
+            <HubCard>
+                <div class="mp-settings__ai">
+                    @if (AiHealthText is { } problem)
+                    {
+                        <InfoBox Tone="HubTone.Warning" Icon="IconName.WifiOff" Title="AI-forslag kan ikke bruges lige nu">@problem Indstillingerne kan stadig ændres.</InfoBox>
+                    }
+                    <HubSwitch Label="AI-autoforslag" Value="aiSettings.AutoSuggest" ValueChanged="SetAutoSuggestAsync"
+                               Description="Søndag morgen udfylder AI de tomme dage i ugen efter næste, så der altid er to uger klar." />
+                    <HubTextField Label="Ønsker til madplanen" Kind="InputKind.Multiline" Rows="3" MaxLength="MealPlanAiRules.MaxWishLength"
+                                  Placeholder="Fx 2 pastaretter om ugen, fisk om fredagen og noget hurtigt om onsdagen"
+                                  Help="Valgfrit. Uden ønsker finder AI en afvekslende uge."
+                                  @bind-Value="wish" OnCommit="SaveWishAsync" />
+                    <NumberStepper TValue="int" Label="Genbrug" Value="aiSettings.ReuseCount" ValueChanged="SetReuseAsync"
+                                   Min="MealPlanAiRules.MinReuse" Max="MealPlanAiRules.MaxReuse" Format="MealPlanAiRules.ReuseText"
+                                   DecreaseLabel="Færre retter I har fået før" IncreaseLabel="Flere retter I har fået før"
+                                   Help="@($"Så mange aftener får retter, I har fået de sidste {MealPlanAiRules.ReuseWeeks} uger, dem I har fået sjældnest først. Sidste uge og denne uge springes over.")" />
+                </div>
+            </HubCard>
+        </HubSection>
+    }
 
     <HubSection Title="Basisvarer" Description="Varer, I som regel har (salt, olie, mel), kommer kun på indkøbslisten, når I trykker på dem under Basisvarer. Mambenos ingrediensliste bestemmer, hvilke varer det er.">
         @* No button while Mambeno is not set up: there is nothing to fetch from. *@
@@ -50,13 +77,79 @@
 @code {
     private int servings;
     private StapleSyncStatus staples = StapleSyncStatus.Never;
+    private bool aiConfigured;
+    private MealPlanAiSettings aiSettings = new();
+    private MealPlanAiHealth aiHealth = MealPlanAiHealth.Unknown;
+    private string wish = "";
+    private readonly CancellationTokenSource closing = new();
 
     protected override void OnInitialized()
     {
         servings = MealPlan.Servings;
         staples = Shopping.StapleStatus;
+        aiConfigured = Ai.IsConfigured;
+        aiSettings = Ai.Settings;
+        aiHealth = Ai.Health;
+        wish = aiSettings.Wish;
         MealPlan.Changed += OnMealPlanChanged;
+        Ai.Changed += OnAiChanged;
         Shopping.Changed += OnShoppingChanged;
+    }
+
+    // The servers are asked when the page opens (at most every 5 minutes, MealPlanAiManager.CheckAsync), after the first render, so the
+    // page never waits for them. A server that does not answer is shown in the InfoBox, never as a toast.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !aiConfigured)
+        {
+            return;
+        }
+
+        try
+        {
+            aiHealth = await Ai.CheckAsync(cancellationToken: closing.Token);
+            StateHasChanged();
+        }
+        catch (OperationCanceledException) when (closing.IsCancellationRequested)
+        {
+            // The page was closed.
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "The meal plan's AI check failed");
+        }
+    }
+
+    private string? AiHealthText => MealPlanAiRules.HealthText(aiHealth, Ai.Setup.Model);
+
+    // A switch and a number are visible at once – no message. Only a failure gets a toast (and the value goes back).
+    private Task SetAutoSuggestAsync(bool on) => SaveAiAsync(aiSettings with { AutoSuggest = on }, "Indstillingen blev ikke gemt");
+
+    private Task SetReuseAsync(int count) =>
+        SaveAiAsync(aiSettings with { ReuseCount = Math.Clamp(count, MealPlanAiRules.MinReuse, MealPlanAiRules.MaxReuse) }, "Indstillingen blev ikke gemt");
+
+    // Text is saved when the field is left, so a toast says it was saved (as the household's name). A failure keeps what was typed.
+    private async Task SaveWishAsync(string text)
+    {
+        if (await SaveAiAsync(aiSettings with { Wish = text }, "Ønskerne blev ikke gemt", keepWish: true))
+        {
+            Toasts.Success("Ønskerne er gemt");
+        }
+    }
+
+    private async Task<bool> SaveAiAsync(MealPlanAiSettings next, string errorTitle, bool keepWish = false)
+    {
+        var typed = wish;
+        aiSettings = next;
+        if (await Toasts.TryAsync(async () => aiSettings = await Ai.SaveSettingsAsync(next), errorTitle, Logger))
+        {
+            wish = aiSettings.Wish;
+            return true;
+        }
+
+        aiSettings = Ai.Settings;
+        wish = keepWish ? typed : aiSettings.Wish;
+        return false;
     }
 
     private string CountText => staples.Ingredients > 0
@@ -112,9 +205,21 @@
         StateHasChanged();
     });
 
+    // Another screen saved the settings, or a check found a server down or back.
+    private void OnAiChanged() => _ = InvokeAsync(() =>
+    {
+        aiSettings = Ai.Settings;
+        aiHealth = Ai.Health;
+        wish = aiSettings.Wish;
+        StateHasChanged();
+    });
+
     public void Dispose()
     {
         MealPlan.Changed -= OnMealPlanChanged;
+        Ai.Changed -= OnAiChanged;
         Shopping.Changed -= OnShoppingChanged;
+        closing.Cancel();
+        closing.Dispose();
     }
 }
