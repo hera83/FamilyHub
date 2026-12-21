@@ -34,7 +34,16 @@
                         <InfoBox Tone="HubTone.Warning" Icon="IconName.WifiOff" Title="AI-forslag kan ikke bruges lige nu">@problem Indstillingerne kan stadig ændres.</InfoBox>
                     }
                     <HubSwitch Label="AI-autoforslag" Value="aiSettings.AutoSuggest" ValueChanged="SetAutoSuggestAsync"
-                               Description="Søndag morgen udfylder AI de tomme dage i ugen efter næste, så der altid er to uger klar." />
+                               Description="Søndag morgen udfylder AI de tomme dage i ugen efter næste, så der altid er to uger klar. Dage, I selv har udfyldt, røres aldrig." />
+                    @if (AiRunLines is { Count: > 0 } runLines)
+                    {
+                        <div class="mp-settings__ai-run">
+                            @foreach (var line in runLines)
+                            {
+                                <p class="hub-muted hub-small">@line</p>
+                            }
+                        </div>
+                    }
                     <HubTextField Label="Ønsker til madplanen" Kind="InputKind.Multiline" Rows="3" MaxLength="MealPlanAiRules.MaxWishLength"
                                   Placeholder="Fx 2 pastaretter om ugen, fisk om fredagen og noget hurtigt om onsdagen"
                                   Help="Valgfrit. Uden ønsker finder AI en afvekslende uge."
@@ -122,6 +131,30 @@
 
     private string? AiHealthText => MealPlanAiRules.HealthText(aiHealth, Ai.Setup.Model);
 
+    // What AI is doing now or did last, and when Sunday's run is next (MealPlanAiWorker). Updated with Changed.
+    private List<string> AiRunLines
+    {
+        get
+        {
+            List<string> lines = [];
+            if (Ai.Status is { IsRunning: true } status)
+            {
+                lines.Add(MealPlanAiRules.RunningText(status));
+            }
+            else if (Ai.LastOutcome is { } outcome)
+            {
+                lines.Add(MealPlanAiRules.OutcomeText(outcome, Clock.TimeZone, Clock.Today));
+            }
+
+            if (aiSettings.AutoSuggest && Ai.NextSundayRun is { } next && next > Clock.Now)
+            {
+                lines.Add(MealPlanAiRules.NextRunText(next, Clock.TimeZone));
+            }
+
+            return lines;
+        }
+    }
+
     // A switch and a number are visible at once – no message. Only a failure gets a toast (and the value goes back).
     private Task SetAutoSuggestAsync(bool on) => SaveAiAsync(aiSettings with { AutoSuggest = on }, "Indstillingen blev ikke gemt");
 
@@ -205,12 +238,18 @@
         StateHasChanged();
     });
 
-    // Another screen saved the settings, or a check found a server down or back.
+    // Another screen saved the settings, a check found a server down or back, or AI moved on. The wish field is only refilled when
+    // the settings changed: AI moves on every few seconds, and the family may be typing.
     private void OnAiChanged() => _ = InvokeAsync(() =>
     {
-        aiSettings = Ai.Settings;
+        var settings = Ai.Settings;
+        if (settings != aiSettings)
+        {
+            aiSettings = settings;
+            wish = settings.Wish;
+        }
+
         aiHealth = Ai.Health;
-        wish = aiSettings.Wish;
         StateHasChanged();
     });
 

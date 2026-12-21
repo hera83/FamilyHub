@@ -95,12 +95,49 @@ public sealed class MealPlanManager(
     public Task<DinnerDto> PlanRecipeAsync(DateOnly date, DinnerCourse course, RecipeDto recipe, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(recipe);
-        var title = MealPlanRules.Limit(recipe.Title, RecipeDraft.MaxTitleLength);
+        return SaveAsync(ToDinner(date, course, recipe), cancellationToken);
+    }
 
-        // A recipe from Mambeno is kept with the dish, never copied into the recipe book.
-        return SaveAsync(recipe.IsFromMambeno
-            ? new DinnerDto(date, course, null, title, recipe)
-            : new DinnerDto(date, course, recipe.Id, title), cancellationToken);
+    public async Task<IReadOnlyList<DinnerDto>> FillEmptyDaysAsync(IReadOnlyList<PlannedRecipe> recipes, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(recipes);
+        var wanted = recipes.Where(r => r?.Recipe is not null).DistinctBy(r => r.Date).OrderBy(r => r.Date).ToList();
+        if (wanted.Count == 0)
+        {
+            return [];
+        }
+
+        List<DinnerDto> saved = [];
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            // Read under the lock: a day the family planned while AI worked has a main course now and is left as it is.
+            var planned = (await dinnerRepository.GetRangeAsync(wanted[0].Date, wanted[^1].Date.AddDays(1), cancellationToken)).ToLookup(d => d.Date);
+            foreach (var (date, recipe) in wanted)
+            {
+                var day = planned[date].ToList();
+                if (day.Any(d => d.Course == DinnerCourse.Main))
+                {
+                    continue;
+                }
+
+                var dish = ToDinner(date, DinnerCourse.Main, recipe);
+                dish = dish with { Servings = MealPlanRules.ServingsWhenSaved(dish, day) };
+                await dinnerRepository.SaveAsync(dish, cancellationToken);
+                saved.Add(dish);
+            }
+        }
+        finally
+        {
+            gate.Release();
+        }
+
+        if (saved.Count > 0)
+        {
+            NotifyChanged();
+        }
+
+        return saved;
     }
 
     public Task<DinnerDto> PlanTextAsync(DateOnly date, DinnerCourse course, string title, CancellationToken cancellationToken = default)
@@ -161,6 +198,15 @@ public sealed class MealPlanManager(
         }
 
         NotifyChanged();
+    }
+
+    // A recipe from Mambeno is kept with the dish, never copied into the recipe book.
+    private static DinnerDto ToDinner(DateOnly date, DinnerCourse course, RecipeDto recipe)
+    {
+        var title = MealPlanRules.Limit(recipe.Title, RecipeDraft.MaxTitleLength);
+        return recipe.IsFromMambeno
+            ? new DinnerDto(date, course, null, title, recipe)
+            : new DinnerDto(date, course, recipe.Id, title);
     }
 
     private async Task<DinnerDto> SaveAsync(DinnerDto dish, CancellationToken cancellationToken)

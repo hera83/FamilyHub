@@ -1,7 +1,7 @@
 # MealPlanAi (manager)
 
-**Formål:** AI-forslag på madplanen: familiens indstillinger (**AI-autoforslag**, **Ønsker til madplanen** og **Genbrug**), om AI-serveren og Mambeno er sat op, og om de svarer, og agenten, der foreslår ugens aftensmad (`ProposeAsync`).
-**Brug det når:** en skærm eller et baggrundsjob skal læse eller gemme AI-indstillingerne eller vide, om AI-forslagene kan bruges.
+**Formål:** AI-forslag på madplanen: familiens indstillinger (**AI-autoforslag**, **Ønsker til madplanen** og **Genbrug**), om AI-serveren og Mambeno er sat op, og om de svarer, agenten, der foreslår ugens aftensmad (`ProposeAsync`), og køen af uger, der skal udfyldes: fra AI-knappen og søndagens kørsel.
+**Brug det når:** en skærm eller et baggrundsjob skal læse eller gemme AI-indstillingerne, vide, om AI-forslagene kan bruges, bede om at få en uge udfyldt eller se, hvordan det gik.
 **Brug det ikke til:** madplanens retter og hvor mange familien laver mad til (`MealPlanManager`) eller opskrifterne (`RecipeManager`). Managers kalder ikke andre managers, så det, der skal bruge flere af dem, ligger i en worker eller en skærm.
 **Bruger:** `repositories/MealPlanAiPreferences/` (den eneste, der skriver rækken), `repositories/Dinners/` og `repositories/MealPlanPreferences/` (kun læsning: ugens og de 12 ugers retter og hvor mange familien laver mad til), `services/OpenAIService/` (en ny service pr. kald via `Func<IOpenAIService>`, kun når den er sat op: `GetModelsAsync` og `ChatAsync`) og `services/Mambeno/` (en ny klient pr. kald via `Func<IMambeno>`: `GetAllCategoriesAsync`, `SearchRecipesAsync` og `GetRecipeByIdAsync`).
 
@@ -16,6 +16,15 @@
 | `Health` | `MealPlanAiHealth`: hvornår serverne sidst blev spurgt, AI-serverens problem (`AiServerProblem`), om modellen findes, og Mambenos problem (`MambenoProblem`). Kun i hukommelsen. |
 | `CheckAsync(bool force = false)` | Spørger AI-serveren om dens modeller (højst 10 sekunder) og Mambeno om kategorierne (kræver nøglen, timeout fra `Mambeno:RequestTimeoutSeconds`) på samme tid. Højst hvert 5. minut, medmindre `force`. Ikke sat op = intet kald. Kaster aldrig for en server, der ikke svarer. Svaret står i `Health`. Logger, når et problem er nyt, og når begge svarer igen. Sender `Changed`, når tilstanden ændres. |
 | `Status` | `AiPlanStatus`: hvad agenten laver lige nu (`Phase`: `Idle`, `Preparing`, `Searching`, `Checking` eller `Reviewing`, `MealPlanAiRules.PhaseText`), for hvilken uge og hvorfor (`AiPlanTrigger`: `Sunday` eller `Button`), hvor mange kald til AI-serveren, og det seneste problem. `IsRunning`, mens et forslag laves. Ændringer sender `Changed`. Kun i hukommelsen. |
+| `Request(DateOnly week, AiPlanTrigger trigger)` | Beder om at få ugen (mandagen for `week`) udfyldt. Falsk, når ugen allerede er i kø eller i gang. Vækker workeren og sender `Changed`. |
+| `IsPlanning(DateOnly week)` | Ugen er i kø eller i gang. |
+| `QueueSundayRunAsync()` | Søndagens kørsel: lægger den næste uge, søndagen skal udfylde, i kø (én ad gangen), når **AI-autoforslag** er slået til, begge servere er sat op, og ingen nyt forsøg venter. Er alle søndagens uger udfyldt, gemmes `LastAutoRun`. Sand, når en uge blev lagt i kø. Workeren kalder den før og efter hver opgave. |
+| `TryTakeJob(out AiPlanJob? job)` | Workeren tager den næste opgave (først i kø, først ud) med familiens indstillinger lige nu. En søndagsopgave springes over, hvis **AI-autoforslag** er slået fra siden. |
+| `CompleteAsync(AiPlanJob job, AiPlanResult result, IReadOnlyList<DinnerDto> saved)` | Workeren melder, hvordan det gik, med de gemte retter. Gemmer `LastOutcome` (`AiPlanOutcome`) og for en søndagsopgave enten `AutoPlannedThrough` eller et nyt forsøg om 30 minutter (`RetryAt`), når en server ikke svarede (`MealPlanAiRules.ShouldRetry`). Sender `Changed`. Logger kun tal. |
+| `WaitForRequestAsync()` | Workeren venter på, at nogen beder om en uge, eller at **AI-autoforslag** slås til eller fra. |
+| `LastOutcome` | Den seneste opgave (`AiPlanOutcome`: uge, hvorfor, hvornår, antal dage, de gemte retter til **Fortryd**, om ønskerne er opfyldt, problemet og et nyt forsøg). Kun i hukommelsen, så en genstart glemmer det. |
+| `NextSundayRun` | Hvornår søndagens kørsel er næste gang (`AiSchedule.NextRun`), eller null, når **AI-autoforslag** er slået fra, eller en server ikke er sat op. |
+| `NextWake` | Hvornår workeren skal vågne af sig selv: et nyt forsøg, der venter, ellers `NextSundayRun`. |
 | `ProposeAsync(AiPlanJob job, IReadOnlyList<RecipeDto> book)` | Agenten: foreslår en hovedret til hver dag i ugen, der skal udfyldes (`AiPlanDays.ToFill`), og gemmer intet. Ét forslag ad gangen (de næste venter). Skærmen eller workeren giver opskriftsbogen med (`IRecipeManager.Recipes`). Returnerer `AiPlanResult` med retterne (`AiPlannedDish`: dato, nøgle og hele opskriften: bogens eller den gemte fra Mambeno), om ønskerne er opfyldt, de ønsker, der ikke er (modellens egne ord), kald, tokens og tid. Et problem (`AiPlanProblem`: `NotConfigured`, `AiOffline`, `MambenoOffline`, `NoValidPlan`, `Failed`, `MealPlanAiRules.ProblemText`) giver ingen retter. Kaster aldrig for en server, der ikke svarer, kun når kalderen annullerer. Logger én linje pr. forslag med kun tal og ja/nej. |
 
 ## Agenten (`MealPlanAiManager.Agent.cs`)
@@ -28,11 +37,22 @@
 
 Fejl: en fejl fra AI-serveren (`AiServerErrors`) eller Mambeno (`MambenoErrors`) stopper agenten med `AiOffline`, `MambenoOffline` eller `Failed` og logges én gang. Et gyldigt forslag, der allerede er fundet, bruges stadig (fx når vurderingen af ønskerne fejler). Ønsker, prompts, svar og titler logges aldrig.
 
+## Køen og søndagens kørsel (`MealPlanAiManager.Queue.cs`)
+`MealPlanAiWorker` holder tre managers sammen, fordi managers ikke kalder hinanden: den tager en opgave (`TryTakeJob`), lader agenten foreslå (`ProposeAsync` med `IRecipeManager.Recipes`), gemmer forslaget med `IMealPlanManager.FillEmptyDaysAsync` (kun dage, der stadig er tomme) og melder tilbage (`CompleteAsync`).
+
+1. **Søndag kl. 6** (`AiSchedule`, husstandens tid) planlægger søndagens kørsel én uge ad gangen: første gang næste uge og ugen efter, bagefter kun ugen efter næste. `AutoPlannedThrough` gemmes efter hver uge og `LastAutoRun`, når alle søndagens uger er færdige, så en genstart fortsætter, hvor den slap, og hver uge kun planlægges én gang. En søndag, serveren missede, køres, når den er oppe igen.
+2. **Nye forsøg:** svarer AI-serveren eller Mambeno ikke (eller fejler noget andet), prøves ugen igen efter 30 minutter (`RetryInterval`), så længe den ikke er gået (`AiSchedule.Weeks`), før søndagens næste uge. Uden et gyldigt forslag (`NoValidPlan`) prøves ikke igen: dagene bliver tomme, og kørslen går videre.
+3. **Slå til og fra:** slås **AI-autoforslag** til, markeres den seneste søndag som kørt, så den første kørsel er den kommende søndag, og ikke straks. Slås det fra, springes søndagsopgaver i kø over, og et nyt forsøg glemmes.
+4. **AI-knappen** (`Request` med `AiPlanTrigger.Button`) prøves aldrig igen af sig selv og ændrer ikke `AutoPlannedThrough`.
+
+Køen, `LastOutcome` og et nyt forsøg ligger kun i hukommelsen.
+
 ## Regler (`Rules/`)
 - `MealPlanAiSetup`: opsætningen ud fra `OpenAIOptions` og konfigurationen.
 - `MealPlanAiRules`: grænserne (`MinReuse` 0, `MaxReuse` 7, `DefaultReuse` 2, `ReuseWeeks` 12, `MaxWishLength` 500), `CheckInterval`, `AiCheckTimeout`, `ReuseText` ("2 af 7 aftener", "Kun nye retter"), `CleanWish`, `HealthText` (InfoBoxens tekst) og extension members `settings.Normalized()`, `preference.ToSettings()` og `health.IsOk`.
 - `AiServerErrors`: AI-serverens fejl som `AiServerProblem` (`Offline`, `Unauthorized`, `Failed`) med en kort dansk tekst. `OpenAIApiException.ErrorBody` logges aldrig.
 - `MealPlanAiRules` (agenten): `MaxCalls` 20, `MaxDuration` 10 minutter, `AgentTemperature` 0,7, `SearchLines` 12, `BookSearchLines` 4, `MambenoPageSize` 20, `MaxRandomPage` 25, `MaxConversationCharacters` 20.000, `PhaseText` og `ProblemText` (danske tekster til skærmen).
+- `MealPlanAiRules` (kørslerne): `RetryInterval` (30 minutter), `ShouldRetry(problem)` (sand for `AiOffline`, `MambenoOffline`, `Failed` og `NotConfigured`) og teksterne på **Madplan-indstillinger**: `RunningText(status)` ("AI udfylder uge 3: søger efter retter."), `OutcomeText(outcome, zone, today)` ("I dag kl. 06:04 udfyldte AI 3 dage i uge 3.", med "Ønskerne er ikke helt opfyldt.", problemet og "Prøver igen kl. 06:34.", eller at ugen ingen tomme dage havde, eller at dagene allerede var udfyldt) og `NextRunText(next, zone)` ("Næste gang søndag 20. jan. kl. 06:00.").
 - `AiRecipeLines`: retterne som korte linjer til modellen ("mambeno:501 · Pasta med kylling · Pasta · 30 min · kylling, pasta, …", højst 5 ingredienser), aldrig hele opskrifter. `IsDinner` (bogens kategorier for dessert, kage, forret, brød, morgenmad, drikke, snacks og tilbehør er ikke aftensmad), `SearchBook` (alle ord, også æ, ø og å, og en ukendt tid udelades ved en tidsgrænse), `Results` (udelader tagne retter, de 12 ugers retter, de tilbudte og dubletter, og en ret fra Mambeno, som bogen har, bliver bogens), `Line` for en ret til genbrug ("fået 2 gange, sidst 4. nov. 2029") og `Describe` til vurderingen af ønskerne.
 - `AiToolArguments`: modellens værktøjskald læses lempeligt, fordi små modeller varierer formen: JSON i en streng, en liste uden `days` og danske feltnavne (`dato`, `ret`). `ReadSearch`, `ReadPlan` (fejl som danske sætninger, resten læses stadig) og `PlanInText`.
 - `AiPrompts`: systemprompten, værktøjerne, opgaven, svarene til agenten, vurderingen af ønskerne og `Compact`.
@@ -56,6 +76,8 @@ Reglerne for et forslag håndhæves af koden, aldrig af modellen. Modellen vælg
 - `IOpenAIService` kaster `ArgumentException` i constructoren, når `OpenAI` ikke er sat op. Bed kun om den efter `Setup.AiConfigured`.
 - Mambenos `Health/Get` er anonym og opdager ikke en forkert nøgle. Derfor spørger tjekket om kategorierne.
 - Ønskerne er familiens egne ord. De må aldrig stå i loggen.
+- En opgave tager minutter, og imens kan familien sætte en ret på. Derfor gemmer `FillEmptyDaysAsync` kun på dage, der stadig er tomme, under madplanens egen lås.
+- `AutoPlannedThrough` og `LastAutoRun` skrives under samme lås som indstillingerne (`SaveRunAsync`), så en gemning af ønskerne undervejs aldrig overskriver dem.
 - `AiReuse.Plan` har brug for opskriftsbogen. Uden den (ikke hentet endnu) falder bogens retter ud af genbrugen, fordi `DinnerHistory.Resolve` kun beholder opskrifter, bogen har.
 - Tilfældigheden i `AiReuse.Plan` kommer fra en `Random`, som kalderen giver med, så testene kan styre den.
 - Agenten kender ikke datoen: den står i opgaven. Små modeller skriver datoer og id'er forkert, så alt modellen sender, læses lempeligt og tjekkes af koden.

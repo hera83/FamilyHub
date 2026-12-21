@@ -1,5 +1,7 @@
+using System.Diagnostics.CodeAnalysis;
 using web.Managers.MealPlanAi.Dtos;
 using web.Managers.MealPlanAi.Rules;
+using web.Repositories.Dinners.Dtos;
 using web.Repositories.RecipeBookSnapshots.Dtos;
 
 namespace web.Managers.MealPlanAi.Interfaces;
@@ -45,4 +47,45 @@ public interface IMealPlanAiManager
     /// waits. Never throws for a server that fails: the result has the <see cref="AiPlanResult.Problem"/>.
     /// </summary>
     Task<AiPlanResult> ProposeAsync(AiPlanJob job, IReadOnlyList<RecipeDto> book, CancellationToken cancellationToken = default);
+
+    /// <summary>How the last job ended, with the dishes saved (for "Fortryd"). Null = none since start-up. In memory only.</summary>
+    AiPlanOutcome? LastOutcome { get; }
+
+    /// <summary>
+    /// When Sunday's run is next (06:00 in the household's time, <c>AiSchedule.NextRun</c>), or now when one is due. Null when
+    /// AI-autoforslag is off or not set up.
+    /// </summary>
+    DateTimeOffset? NextSundayRun { get; }
+
+    /// <summary>When <c>MealPlanAiWorker</c> should look again without being woken: <see cref="NextSundayRun"/>, or a retry after a failure.</summary>
+    DateTimeOffset? NextWake { get; }
+
+    /// <summary>The week (any day of it) is waiting for AI or being filled now.</summary>
+    bool IsPlanning(DateOnly week);
+
+    /// <summary>
+    /// Asks AI to fill the empty days of the week (any day of it). False when the week is already waiting or being filled. Wakes the
+    /// worker and sends <see cref="Changed"/>.
+    /// </summary>
+    bool Request(DateOnly week, AiPlanTrigger trigger);
+
+    /// <summary>Completes when a job is asked for or AI-autoforslag is switched (the worker's wait).</summary>
+    Task WaitForRequestAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sunday's run: when AI-autoforslag is on, set up, a run is due (<c>AiSchedule.Due</c>) and no retry is waiting, the next week it
+    /// plans (<c>AiSchedule.Weeks</c>) is asked for – one at a time. With no weeks left the run is marked done (<c>LastAutoRun</c>).
+    /// True when a week was asked for.
+    /// </summary>
+    Task<bool> QueueSundayRunAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The worker takes the next job, with the settings as they are now. A Sunday job is dropped if AI-autoforslag is off.</summary>
+    bool TryTakeJob([NotNullWhen(true)] out AiPlanJob? job);
+
+    /// <summary>
+    /// The worker reports a job done with the dishes it saved. Sunday's run remembers the week as planned (<c>AutoPlannedThrough</c>),
+    /// or, when a server did not answer (<c>MealPlanAiRules.ShouldRetry</c>), tries it again after <c>MealPlanAiRules.RetryInterval</c>.
+    /// Sets <see cref="LastOutcome"/> and sends <see cref="Changed"/>.
+    /// </summary>
+    Task<AiPlanOutcome> CompleteAsync(AiPlanJob job, AiPlanResult result, IReadOnlyList<DinnerDto> saved, CancellationToken cancellationToken = default);
 }

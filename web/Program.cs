@@ -297,6 +297,7 @@ builder.Services.AddHostedService<RecipeSyncWorker>();
 builder.Services.AddHostedService<IngredientSyncWorker>();
 builder.Services.AddHostedService<GlucoseSyncWorker>();
 builder.Services.AddHostedService<SchoolCalendarSyncWorker>();
+builder.Services.AddHostedService<MealPlanAiWorker>();
 
 var app = builder.Build();
 

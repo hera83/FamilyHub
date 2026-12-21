@@ -1,4 +1,5 @@
 using web.Data.Models;
+using web.Extensions;
 using web.Managers.MealPlanAi.Dtos;
 using web.Managers.Recipes.Dtos;
 using web.Managers.Recipes.Rules;
@@ -105,6 +106,65 @@ public static class MealPlanAiRules
         AiPlanPhase.Reviewing => "Vurderer ønskerne",
         _ => null,
     };
+
+    /// <summary>A Sunday run that came back with <see cref="ShouldRetry"/> is tried again after this, until its week is over.</summary>
+    public static readonly TimeSpan RetryInterval = TimeSpan.FromMinutes(30);
+
+    /// <summary>
+    /// Sunday's run tries a week again when a server did not answer or the job failed. Not when the agent found no valid proposal
+    /// (it has tried 20 times; the days stay empty, and the family can press the AI button).
+    /// </summary>
+    public static bool ShouldRetry(AiPlanProblem? problem) =>
+        problem is AiPlanProblem.AiOffline or AiPlanProblem.MambenoOffline or AiPlanProblem.Failed or AiPlanProblem.NotConfigured;
+
+    /// <summary>"AI udfylder uge 2: søger efter retter." – while a job runs.</summary>
+    public static string RunningText(AiPlanStatus status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        var week = status.Week is { } monday ? $"uge {DanishFormatHelper.WeekNumber(monday)}" : "ugen";
+        return PhaseText(status.Phase) is { } phase
+            ? $"AI udfylder {week}: {char.ToLower(phase[0], DanishFormatHelper.Culture)}{phase[1..]}."
+            : $"AI udfylder {week}.";
+    }
+
+    /// <summary>
+    /// "I dag kl. 06:04 udfyldte AI 3 dage i uge 2." – how the last job ended, the time in <paramref name="zone"/> and the day relative
+    /// to <paramref name="today"/>.
+    /// </summary>
+    public static string OutcomeText(AiPlanOutcome outcome, TimeZoneInfo zone, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        ArgumentNullException.ThrowIfNull(zone);
+        var finished = TimeZoneInfo.ConvertTime(outcome.FinishedAt, zone).DateTime;
+        var when = $"{DanishFormatHelper.RelativeDay(DateOnly.FromDateTime(finished), today)} kl. {DanishFormatHelper.Time(TimeOnly.FromDateTime(finished))}";
+        var week = $"uge {DanishFormatHelper.WeekNumber(outcome.Week)}";
+        if (outcome.Problem is { } problem)
+        {
+            var retry = outcome.RetryAt is { } at
+                ? $" Prøver igen kl. {DanishFormatHelper.Time(TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, zone).DateTime))}."
+                : string.Empty;
+            return $"{when} kunne AI ikke udfylde {week}. {ProblemText(problem)}{retry}";
+        }
+
+        var filled = outcome.Saved.Count;
+        if (filled > 0)
+        {
+            return $"{when} udfyldte AI {filled} {(filled == 1 ? "dag" : "dage")} i {week}."
+                + (outcome.WishesMet ? string.Empty : " Ønskerne er ikke helt opfyldt.");
+        }
+
+        return outcome.Days == 0
+            ? $"{when} havde {week} ingen tomme dage."
+            : $"{when} var dagene i {week} allerede udfyldt.";
+    }
+
+    /// <summary>"Næste gang søndag 27. dec. kl. 06:00." – Sunday's next run in <paramref name="zone"/>.</summary>
+    public static string NextRunText(DateTimeOffset next, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        var local = TimeZoneInfo.ConvertTime(next, zone).DateTime;
+        return $"Næste gang {local.ToString("dddd d. MMM", DanishFormatHelper.Culture)} kl. {DanishFormatHelper.Time(TimeOnly.FromDateTime(local))}.";
+    }
 
     /// <summary>Why the agent came back without a proposal, in the family's words.</summary>
     public static string ProblemText(AiPlanProblem problem) => problem switch

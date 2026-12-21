@@ -4,3 +4,14 @@
     flex-direction: column;
     gap: var(--hub-space-6);
 }
+
+/* AI's last run and Sunday's next one, as a small block under the switch. */
+.mp-settings__ai-run {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-1);
+}
+
+.mp-settings__ai-run p {
+    margin: 0;
+}

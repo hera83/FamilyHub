@@ -70,11 +70,20 @@ public sealed partial class MealPlanAiManager(
     {
         ArgumentNullException.ThrowIfNull(settings);
         var clean = settings.Normalized();
+        var switched = false;
         await gate.WaitAsync(cancellationToken);
         try
         {
-            // The rest of the row (where Sunday's run has got to) is kept as it is.
+            // The rest of the row (where Sunday's run has got to) is kept as it is. Switched on, the latest Sunday counts as run, so the
+            // first run is the coming Sunday (AiSchedule.LatestSunday) – and then plans both next week and the week after.
             var next = stored with { AutoSuggest = clean.AutoSuggest, Wish = clean.Wish, ReuseCount = clean.ReuseCount };
+            if (clean.AutoSuggest && !stored.AutoSuggest)
+            {
+                var latest = AiSchedule.LatestSunday(clock.Now, clock.TimeZone);
+                next = next with { LastAutoRun = next.LastAutoRun > latest ? next.LastAutoRun : latest };
+            }
+
+            switched = clean.AutoSuggest != stored.AutoSuggest;
             await preferenceRepository.SaveAsync(next, cancellationToken);
             stored = next;
         }
@@ -86,6 +95,13 @@ public sealed partial class MealPlanAiManager(
         // Never the wish itself: only whether there is one.
         logger.LogInformation("Meal plan AI settings saved: auto-suggest {AutoSuggest}, wish {HasWish}, reuse {ReuseCount}",
             clean.AutoSuggest, clean.Wish.Length > 0, clean.ReuseCount);
+        if (switched)
+        {
+            // A new start for Sunday's run: no retry from before, and the worker works out when to look again.
+            RetryAt = null;
+            Wake();
+        }
+
         NotifyChanged();
         return clean;
     }
