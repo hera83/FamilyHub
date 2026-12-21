@@ -23,6 +23,33 @@ public static class MealPlanAiRules
 
     public const int MaxWishLength = MealPlanAiPreference.MaxWishLength;
 
+    /// <summary>The most calls to the model for one job – search, proposals and wish reviews together – so a small model never runs in circles.</summary>
+    public const int MaxCalls = 20;
+
+    /// <summary>The longest a job may take. The first call after a pause takes about 30 seconds while the server loads the model.</summary>
+    public static readonly TimeSpan MaxDuration = TimeSpan.FromMinutes(10);
+
+    /// <summary>The agent's temperature: some variety, so the weeks are not all alike.</summary>
+    public const double AgentTemperature = 0.7;
+
+    /// <summary>The most lines a search gives the agent, and the most of them from the recipe book.</summary>
+    public const int SearchLines = 12;
+
+    /// <inheritdoc cref="SearchLines"/>
+    public const int BookSearchLines = 4;
+
+    /// <summary>Recipes asked from Mambeno per search (one page), and the last page a search starts on at random.</summary>
+    public const int MambenoPageSize = 20;
+
+    /// <inheritdoc cref="MambenoPageSize"/>
+    public const int MaxRandomPage = 25;
+
+    /// <summary>
+    /// The conversation's size in characters before old search results are shortened (<c>AiPrompts.Compact</c>): about 6,000 tokens, so
+    /// it fits the AI server's context (Ollama: OLLAMA_CONTEXT_LENGTH) with room for the answer.
+    /// </summary>
+    public const int MaxConversationCharacters = 20_000;
+
     /// <summary>The servers are asked at most this often when the settings page opens.</summary>
     public static readonly TimeSpan CheckInterval = TimeSpan.FromMinutes(5);
 
@@ -68,6 +95,26 @@ public static class MealPlanAiRules
 
         return problems.Count == 0 ? null : string.Join(" ", problems);
     }
+
+    /// <summary>What the agent is doing, for the screens. Null when it is idle.</summary>
+    public static string? PhaseText(AiPlanPhase phase) => phase switch
+    {
+        AiPlanPhase.Preparing => "Gør klar",
+        AiPlanPhase.Searching => "Søger efter retter",
+        AiPlanPhase.Checking => "Tjekker forslaget",
+        AiPlanPhase.Reviewing => "Vurderer ønskerne",
+        _ => null,
+    };
+
+    /// <summary>Why the agent came back without a proposal, in the family's words.</summary>
+    public static string ProblemText(AiPlanProblem problem) => problem switch
+    {
+        AiPlanProblem.NotConfigured => "AI-forslag er ikke sat op.",
+        AiPlanProblem.AiOffline => "AI-serveren kan ikke nås lige nu.",
+        AiPlanProblem.MambenoOffline => MambenoErrors.OfflineMessage,
+        AiPlanProblem.NoValidPlan => "AI fandt ikke et forslag, der overholder reglerne. Prøv igen.",
+        _ => "AI-forslaget mislykkedes. Prøv igen senere.",
+    };
 
     extension(MealPlanAiHealth health)
     {

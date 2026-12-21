@@ -1,5 +1,6 @@
 using web.Managers.MealPlanAi.Dtos;
 using web.Managers.MealPlanAi.Rules;
+using web.Repositories.RecipeBookSnapshots.Dtos;
 
 namespace web.Managers.MealPlanAi.Interfaces;
 
@@ -32,4 +33,16 @@ public interface IMealPlanAiManager
     /// that does not answer: the answer is in <see cref="Health"/>.
     /// </summary>
     Task<MealPlanAiHealth> CheckAsync(bool force = false, CancellationToken cancellationToken = default);
+
+    /// <summary>What the agent is doing (the running job, or how the last one ended). In memory only. <see cref="Changed"/> when it changes.</summary>
+    AiPlanStatus Status { get; }
+
+    /// <summary>
+    /// Lets the agent find a main course for every empty day of <paramref name="job"/>'s week (from today, today only before 19:00):
+    /// dishes to reuse from the last 12 weeks (<c>AiReuse</c>) and new ones from <paramref name="book"/> (the recipe book, as
+    /// <c>IRecipeManager.Recipes</c> gives it) and Mambeno's dinners. Every proposal keeps the rules (<c>AiPlanValidation</c>), and
+    /// the wishes are judged by the model. Reads the meal plan and the number of people, saves nothing. One job at a time: a second
+    /// waits. Never throws for a server that fails: the result has the <see cref="AiPlanResult.Problem"/>.
+    /// </summary>
+    Task<AiPlanResult> ProposeAsync(AiPlanJob job, IReadOnlyList<RecipeDto> book, CancellationToken cancellationToken = default);
 }

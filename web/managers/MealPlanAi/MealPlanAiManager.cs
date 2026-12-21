@@ -5,8 +5,10 @@ using web.Managers.MealPlanAi.Interfaces;
 using web.Managers.MealPlanAi.Rules;
 using web.Managers.Recipes.Dtos;
 using web.Managers.Recipes.Rules;
+using web.Repositories.Dinners.Interfaces;
 using web.Repositories.MealPlanAiPreferences.Dtos;
 using web.Repositories.MealPlanAiPreferences.Interfaces;
+using web.Repositories.MealPlanPreferences.Interfaces;
 using web.Services.Mambeno.Dtos;
 using web.Services.Mambeno.Interface;
 using web.Services.OpenAIService.Configuration;
@@ -16,16 +18,20 @@ namespace web.Managers.MealPlanAi;
 
 /// <summary>
 /// The AI suggestions for the meal plan: the family's settings (AI-autoforslag, the wishes and how many dinners are reused) and
-/// whether the AI server and Mambeno are set up and answer. Shared by every screen (singleton): <see cref="Changed"/> tells the others
-/// when the settings are saved. The only writer of the <c>MealPlanAiPreferences</c> row, which it keeps whole in memory.
+/// whether the AI server and Mambeno are set up and answer, and the agent that proposes dinners for a week (MealPlanAiManager.Agent.cs).
+/// Shared by every screen (singleton): <see cref="Changed"/> tells the others when the settings are saved or the agent moves on. The
+/// only writer of the <c>MealPlanAiPreferences</c> row, which it keeps whole in memory. The meal plan and the number of people are only
+/// read.
 /// </summary>
 /// <param name="ai">
 /// Creates the AI service for one call. Its constructor throws when <c>OpenAI</c> is not set up, so it is only created once
 /// <see cref="MealPlanAiSetup"/> says it is (Program.cs).
 /// </param>
 /// <param name="mambeno">Creates the Mambeno client for one call, once <see cref="MambenoSetup"/> says it is set up.</param>
-public sealed class MealPlanAiManager(
+public sealed partial class MealPlanAiManager(
     IMealPlanAiPreferenceRepository preferenceRepository,
+    IDinnerRepository dinnerRepository,
+    IMealPlanPreferenceRepository mealPlanPreferenceRepository,
     Func<IOpenAIService> ai,
     Func<IMambeno> mambeno,
     IOptions<OpenAIOptions> openAIOptions,

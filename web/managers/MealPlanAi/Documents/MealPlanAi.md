@@ -1,9 +1,9 @@
 # MealPlanAi (manager)
 
-**Formål:** AI-forslag på madplanen: familiens indstillinger (**AI-autoforslag**, **Ønsker til madplanen** og **Genbrug**), om AI-serveren og Mambeno er sat op, og om de svarer.
+**Formål:** AI-forslag på madplanen: familiens indstillinger (**AI-autoforslag**, **Ønsker til madplanen** og **Genbrug**), om AI-serveren og Mambeno er sat op, og om de svarer, og agenten, der foreslår ugens aftensmad (`ProposeAsync`).
 **Brug det når:** en skærm eller et baggrundsjob skal læse eller gemme AI-indstillingerne eller vide, om AI-forslagene kan bruges.
 **Brug det ikke til:** madplanens retter og hvor mange familien laver mad til (`MealPlanManager`) eller opskrifterne (`RecipeManager`). Managers kalder ikke andre managers, så det, der skal bruge flere af dem, ligger i en worker eller en skærm.
-**Bruger:** `repositories/MealPlanAiPreferences/` (den eneste, der skriver rækken), `services/OpenAIService/` (en ny service pr. kald via `Func<IOpenAIService>`, kun når den er sat op) og `services/Mambeno/` (en ny klient pr. kald via `Func<IMambeno>`).
+**Bruger:** `repositories/MealPlanAiPreferences/` (den eneste, der skriver rækken), `repositories/Dinners/` og `repositories/MealPlanPreferences/` (kun læsning: ugens og de 12 ugers retter og hvor mange familien laver mad til), `services/OpenAIService/` (en ny service pr. kald via `Func<IOpenAIService>`, kun når den er sat op: `GetModelsAsync` og `ChatAsync`) og `services/Mambeno/` (en ny klient pr. kald via `Func<IMambeno>`: `GetAllCategoriesAsync`, `SearchRecipesAsync` og `GetRecipeByIdAsync`).
 
 ## Metoder og egenskaber
 | Medlem | Beskrivelse |
@@ -15,11 +15,27 @@
 | `IsConfigured` | Begge er sat op. **Madplan-indstillinger** viser kun afsnittet **AI-forslag**, når den er sand. |
 | `Health` | `MealPlanAiHealth`: hvornår serverne sidst blev spurgt, AI-serverens problem (`AiServerProblem`), om modellen findes, og Mambenos problem (`MambenoProblem`). Kun i hukommelsen. |
 | `CheckAsync(bool force = false)` | Spørger AI-serveren om dens modeller (højst 10 sekunder) og Mambeno om kategorierne (kræver nøglen, timeout fra `Mambeno:RequestTimeoutSeconds`) på samme tid. Højst hvert 5. minut, medmindre `force`. Ikke sat op = intet kald. Kaster aldrig for en server, der ikke svarer. Svaret står i `Health`. Logger, når et problem er nyt, og når begge svarer igen. Sender `Changed`, når tilstanden ændres. |
+| `Status` | `AiPlanStatus`: hvad agenten laver lige nu (`Phase`: `Idle`, `Preparing`, `Searching`, `Checking` eller `Reviewing`, `MealPlanAiRules.PhaseText`), for hvilken uge og hvorfor (`AiPlanTrigger`: `Sunday` eller `Button`), hvor mange kald til AI-serveren, og det seneste problem. `IsRunning`, mens et forslag laves. Ændringer sender `Changed`. Kun i hukommelsen. |
+| `ProposeAsync(AiPlanJob job, IReadOnlyList<RecipeDto> book)` | Agenten: foreslår en hovedret til hver dag i ugen, der skal udfyldes (`AiPlanDays.ToFill`), og gemmer intet. Ét forslag ad gangen (de næste venter). Skærmen eller workeren giver opskriftsbogen med (`IRecipeManager.Recipes`). Returnerer `AiPlanResult` med retterne (`AiPlannedDish`: dato, nøgle og hele opskriften: bogens eller den gemte fra Mambeno), om ønskerne er opfyldt, de ønsker, der ikke er (modellens egne ord), kald, tokens og tid. Et problem (`AiPlanProblem`: `NotConfigured`, `AiOffline`, `MambenoOffline`, `NoValidPlan`, `Failed`, `MealPlanAiRules.ProblemText`) giver ingen retter. Kaster aldrig for en server, der ikke svarer, kun når kalderen annullerer. Logger én linje pr. forslag med kun tal og ja/nej. |
+
+## Agenten (`MealPlanAiManager.Agent.cs`)
+1. **Gør klar:** læser madplanen fra `AiReuse.WindowStart(today)` til ugens søndag, finder dagene (`AiPlanDays.ToFill`) og genbruget (`AiReuse.Plan`), læser hvor mange familien laver mad til og finder Mambenos kategori for aftensmad (`Inspiration.CategoryFor`). Ingen dage = intet kald.
+2. **Opgaven:** systemprompten (`AiPrompts.System`) med reglerne og opgaven (`AiPrompts.Task`): ugen, dagene, det, der allerede er planlagt, antal personer, ønskerne og retterne til genbrug som korte linjer (`AiRecipeLines.Line`), de sjældneste øverst.
+3. **Løkken:** modellen har to værktøjer (`AiPrompts.Tools`). `search_recipes` (ord og højst antal minutter) søger i bogen (`AiRecipeLines.SearchBook`, kun aftensmad) og i Mambenos kategori for aftensmad (side 1 og en tilfældig side, 20 pr. side, gemt pr. søgning) og svarer med højst 12 linjer, højst 4 fra bogen (`AiRecipeLines.Results`). Retter, der ikke må bruges, er ikke med. `submit_plan` (en dato og et id pr. dag) læses (`AiToolArguments.ReadPlan`) og tjekkes (`AiPlanValidation.Check`). Fejl går tilbage som danske sætninger (`AiPrompts.Rejected`), og modellen retter dem. Svarer modellen med tekst i stedet for et værktøj, bruges en plan i teksten (`AiToolArguments.PlanInText`), ellers bedes den bruge værktøjerne.
+4. **Ønskerne:** et gyldigt forslag med ønsker vurderes af AI-serveren i et kald for sig (`AiPrompts.ReviewSystem`, `ReviewTask`, JSON-skemaet `ReviewSchema`, temperatur 0) med hele ugen, også det, der allerede var planlagt. Opfylder det ikke ønskerne, går problemerne tilbage (`AiPrompts.WishesNotMet`), og løkken fortsætter. Et svar, der ikke kan læses, godkender forslaget.
+5. **Grænserne:** højst 20 kald til AI-serveren (`MaxCalls`) og 10 minutter (`MaxDuration`). Ved grænsen bruges det bedste gyldige forslag (færrest ønsker, der ikke er opfyldt), ellers `NoValidPlan`. Samtalen holdes under 20.000 tegn ved at forkorte de ældste søgninger (`AiPrompts.Compact`).
+6. **Retterne:** en ret fra bogen er bogens opskrift. En ret fra Mambeno er hele opskriften fra søgningen (eller `GetRecipeByIdAsync`, hvis modellen kender id'et fra noget andet), som `Inspiration.ToRecipe` gør den, eller bogens, hvis bogen har den (`Inspiration.FindInBook`). Mambeno spørges aldrig med `servings` (så sender Mambeno sit standardbillede), og mængderne regnes om, når retten vises.
+
+Fejl: en fejl fra AI-serveren (`AiServerErrors`) eller Mambeno (`MambenoErrors`) stopper agenten med `AiOffline`, `MambenoOffline` eller `Failed` og logges én gang. Et gyldigt forslag, der allerede er fundet, bruges stadig (fx når vurderingen af ønskerne fejler). Ønsker, prompts, svar og titler logges aldrig.
 
 ## Regler (`Rules/`)
 - `MealPlanAiSetup`: opsætningen ud fra `OpenAIOptions` og konfigurationen.
 - `MealPlanAiRules`: grænserne (`MinReuse` 0, `MaxReuse` 7, `DefaultReuse` 2, `ReuseWeeks` 12, `MaxWishLength` 500), `CheckInterval`, `AiCheckTimeout`, `ReuseText` ("2 af 7 aftener", "Kun nye retter"), `CleanWish`, `HealthText` (InfoBoxens tekst) og extension members `settings.Normalized()`, `preference.ToSettings()` og `health.IsOk`.
 - `AiServerErrors`: AI-serverens fejl som `AiServerProblem` (`Offline`, `Unauthorized`, `Failed`) med en kort dansk tekst. `OpenAIApiException.ErrorBody` logges aldrig.
+- `MealPlanAiRules` (agenten): `MaxCalls` 20, `MaxDuration` 10 minutter, `AgentTemperature` 0,7, `SearchLines` 12, `BookSearchLines` 4, `MambenoPageSize` 20, `MaxRandomPage` 25, `MaxConversationCharacters` 20.000, `PhaseText` og `ProblemText` (danske tekster til skærmen).
+- `AiRecipeLines`: retterne som korte linjer til modellen ("mambeno:501 · Pasta med kylling · Pasta · 30 min · kylling, pasta, …", højst 5 ingredienser), aldrig hele opskrifter. `IsDinner` (bogens kategorier for dessert, kage, forret, brød, morgenmad, drikke, snacks og tilbehør er ikke aftensmad), `SearchBook` (alle ord, også æ, ø og å, og en ukendt tid udelades ved en tidsgrænse), `Results` (udelader tagne retter, de 12 ugers retter, de tilbudte og dubletter, og en ret fra Mambeno, som bogen har, bliver bogens), `Line` for en ret til genbrug ("fået 2 gange, sidst 4. nov. 2029") og `Describe` til vurderingen af ønskerne.
+- `AiToolArguments`: modellens værktøjskald læses lempeligt, fordi små modeller varierer formen: JSON i en streng, en liste uden `days` og danske feltnavne (`dato`, `ret`). `ReadSearch`, `ReadPlan` (fejl som danske sætninger, resten læses stadig) og `PlanInText`.
+- `AiPrompts`: systemprompten, værktøjerne, opgaven, svarene til agenten, vurderingen af ønskerne og `Compact`.
 
 Reglerne for et forslag håndhæves af koden, aldrig af modellen. Modellen vælger retter, og koden afviser et forslag, der bryder reglerne, med en forklaring, som agenten kan rette efter:
 
@@ -42,3 +58,7 @@ Reglerne for et forslag håndhæves af koden, aldrig af modellen. Modellen vælg
 - Ønskerne er familiens egne ord. De må aldrig stå i loggen.
 - `AiReuse.Plan` har brug for opskriftsbogen. Uden den (ikke hentet endnu) falder bogens retter ud af genbrugen, fordi `DinnerHistory.Resolve` kun beholder opskrifter, bogen har.
 - Tilfældigheden i `AiReuse.Plan` kommer fra en `Random`, som kalderen giver med, så testene kan styre den.
+- Agenten kender ikke datoen: den står i opgaven. Små modeller skriver datoer og id'er forkert, så alt modellen sender, læses lempeligt og tjekkes af koden.
+- Hele opskrifter fra Mambeno sendes aldrig til modellen (ti opskrifter er ca. 30.000 tokens, mere end en lille models kontekst). Mambenos søgning giver hele opskrifter, så de gemmes i agenten og bruges, når retten vælges.
+- AI-serverens kontekstlængde skal være mindst 8.192 tokens (Ollama: `OLLAMA_CONTEXT_LENGTH`). Den største prompt er ca. 4.000 tokens, og Ollamas standard på 2.048 eller 4.096 skærer starten af samtalen væk uden fejl.
+- Det første kald efter en pause tager ofte over 30 sekunder, mens AI-serveren indlæser modellen. Et forslag tager typisk 1-3 minutter.

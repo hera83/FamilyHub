@@ -60,6 +60,32 @@ public static class MambenoMapping
         };
     }
 
+    /// <summary>One recipe (<c>GET /recipes/{id}</c>, the same fields as in a search). Null for a recipe without an id or a title.</summary>
+    public static MambenoRecipe? TryToRecipe(this GetRecipeByIdResponseDto? dto) => dto is null ? null : new RecipeItemDto
+    {
+        Id = dto.Id,
+        Title = dto.Title,
+        CategoryId = dto.CategoryId,
+        Category = dto.Category,
+        CategoryIcon = dto.CategoryIcon,
+        PrepTimeMinutes = dto.PrepTimeMinutes,
+        CookTimeMinutes = dto.CookTimeMinutes,
+        TotalTimeMinutes = dto.TotalTimeMinutes,
+        Servings = dto.Servings,
+        Difficulty = dto.Difficulty,
+        Author = dto.Author,
+        Notes = dto.Notes,
+        LastModified = dto.LastModified,
+        ImageUrl = dto.ImageUrl,
+        Ingredients = dto.Ingredients,
+        Steps = dto.Steps,
+        Description = dto.Description,
+        Categories = dto.Categories,
+        SourceUrl = dto.SourceUrl,
+        OriginalServings = dto.OriginalServings,
+        ServingsDescription = dto.ServingsDescription,
+    }.TryToRecipe();
+
     /// <summary>Null for a recipe without an id or a title.</summary>
     public static MambenoRecipe? TryToRecipe(this RecipeItemDto? dto)
     {
