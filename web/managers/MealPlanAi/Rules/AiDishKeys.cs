@@ -1,0 +1,69 @@
+using System.Globalization;
+using web.Managers.MealPlanAi.Dtos;
+using web.Managers.MealPlans.Dtos;
+using web.Repositories.RecipeBookSnapshots.Dtos;
+
+namespace web.Managers.MealPlanAi.Rules;
+
+/// <summary>The dishes AI suggests as text ("bog:12", "mambeno:345") and back – pure functions, unit-tested.</summary>
+public static class AiDishKeys
+{
+    public const string BookPrefix = "bog";
+
+    public const string MambenoPrefix = "mambeno";
+
+    extension(AiDishKey key)
+    {
+        /// <summary>"bog:12", "mambeno:345": how the model sees and writes the dish.</summary>
+        public string Text => $"{(key.Source == AiDishSource.Mambeno ? MambenoPrefix : BookPrefix)}:{key.Id.ToString(CultureInfo.InvariantCulture)}";
+    }
+
+    /// <summary>
+    /// Reads a dish the model wrote: "bog:12" or "mambeno:345", also with other case, spaces or a dash ("Bog - 12"). False for
+    /// anything else, so the agent can say that the id is unknown.
+    /// </summary>
+    public static bool TryParse(string? text, out AiDishKey key)
+    {
+        key = default;
+        var trimmed = text?.Trim() ?? string.Empty;
+        var digits = trimmed.IndexOfAny("0123456789".ToCharArray());
+        if (digits <= 0)
+        {
+            return false;
+        }
+
+        // One separator at most: "bog:12", "bog-12", "bog 12" – not "bog:-12".
+        var prefix = trimmed[..digits].Trim();
+        prefix = (prefix.EndsWith(':') || prefix.EndsWith('-') ? prefix[..^1] : prefix).Trim().ToLowerInvariant();
+        AiDishSource? source = prefix switch
+        {
+            BookPrefix => AiDishSource.Book,
+            MambenoPrefix => AiDishSource.Mambeno,
+            _ => null,
+        };
+
+        if (source is null || !int.TryParse(trimmed[digits..], NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0)
+        {
+            return false;
+        }
+
+        key = new AiDishKey(source.Value, id);
+        return true;
+    }
+
+    /// <summary>A recipe as AI knows it: Mambeno's id for a recipe from Mambeno (<c>MambenoId</c>), else the book's.</summary>
+    public static AiDishKey Of(RecipeDto recipe)
+    {
+        ArgumentNullException.ThrowIfNull(recipe);
+        return recipe.MambenoId is { } mambenoId ? new AiDishKey(AiDishSource.Mambeno, mambenoId) : new AiDishKey(AiDishSource.Book, recipe.Id);
+    }
+
+    /// <summary>A dish from the meal plan as AI knows it. Null for the family's own dish ("Rester"), which AI never suggests.</summary>
+    public static AiDishKey? Of(EatenDish dish)
+    {
+        ArgumentNullException.ThrowIfNull(dish);
+        return dish.RecipeId is { } id ? new AiDishKey(AiDishSource.Book, id)
+            : dish.MambenoRecipe?.MambenoId is { } mambenoId ? new AiDishKey(AiDishSource.Mambeno, mambenoId)
+            : null;
+    }
+}

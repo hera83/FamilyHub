@@ -30,8 +30,18 @@ public static class DinnerHistory
     {
         ArgumentNullException.ThrowIfNull(dishes);
         var since = Since(today);
+        return Group(dishes.Where(d => d.Date >= since && d.Date < today));
+    }
+
+    /// <summary>
+    /// One <see cref="EatenDish"/> per dish among <paramref name="dishes"/>, whatever their dates – known as in <see cref="Eaten"/>
+    /// (the book's id, Mambeno's id or the own dish's title). AI's suggestions use it for their own periods. Latest first.
+    /// </summary>
+    public static IReadOnlyList<EatenDish> Group(IEnumerable<DinnerDto> dishes)
+    {
+        ArgumentNullException.ThrowIfNull(dishes);
         return Order(dishes
-            .Where(d => d.Date >= since && d.Date < today && (d.RecipeId is not null || d.MambenoRecipe is not null || MealPlanRules.CleanTitle(d.Title) is not null))
+            .Where(d => d.RecipeId is not null || d.MambenoRecipe is not null || MealPlanRules.CleanTitle(d.Title) is not null)
             .GroupBy(Key)
             .Select(g =>
             {
