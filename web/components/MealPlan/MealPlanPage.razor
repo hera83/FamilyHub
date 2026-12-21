@@ -9,7 +9,7 @@
 
 <HubPage Title="Madplan" Width="PageWidth.Full">
     <Actions>
-        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.ShoppingCart" OnClick="() => shoppingOpen = true">Indkøbsliste</HubButton>
+        <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.ShoppingCart" OnClick="() => shoppingOpen = true" AriaLabel="Indkøbsliste" />
         <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Settings" Href="@MealPlanRoutes.SettingsPath.TrimStart('/')" AriaLabel="Indstillinger for madplanen" />
     </Actions>
     <ChildContent>
