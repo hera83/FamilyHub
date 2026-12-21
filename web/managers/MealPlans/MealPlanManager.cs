@@ -140,6 +140,41 @@ public sealed class MealPlanManager(
         return saved;
     }
 
+    public async Task<int> RemoveIfUnchangedAsync(IReadOnlyList<DinnerDto> dishes, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(dishes);
+        if (dishes.Count == 0)
+        {
+            return 0;
+        }
+
+        var removed = 0;
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            var from = dishes.Min(d => d.Date);
+            var current = await dinnerRepository.GetRangeAsync(from, dishes.Max(d => d.Date).AddDays(1), cancellationToken);
+            foreach (var dish in dishes)
+            {
+                if (current.Any(d => d.IsSameDishAs(dish)) && await dinnerRepository.DeleteAsync(dish.Date, dish.Course, cancellationToken) is not null)
+                {
+                    removed++;
+                }
+            }
+        }
+        finally
+        {
+            gate.Release();
+        }
+
+        if (removed > 0)
+        {
+            NotifyChanged();
+        }
+
+        return removed;
+    }
+
     public Task<DinnerDto> PlanTextAsync(DateOnly date, DinnerCourse course, string title, CancellationToken cancellationToken = default)
     {
         var text = MealPlanRules.CleanTitle(title) ?? throw new ArgumentException("Skriv hvad I skal have.", nameof(title));

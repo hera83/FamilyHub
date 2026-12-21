@@ -36,6 +36,14 @@ public static class MealPlanRules
         public bool IsFromMambeno => dish.MambenoRecipe is not null;
 
         /// <summary>
+        /// The same dish on the same day and course as <paramref name="other"/>: the same recipe (the book's or Mambeno's) and title. The
+        /// number of people does not count, so a dish whose "Mad til" was changed is still the same dish.
+        /// </summary>
+        public bool IsSameDishAs(DinnerDto other) =>
+            dish.Date == other.Date && dish.Course == other.Course && dish.RecipeId == other.RecipeId
+            && dish.MambenoRecipe?.MambenoId == other.MambenoRecipe?.MambenoId && string.Equals(dish.Title, other.Title, StringComparison.Ordinal);
+
+        /// <summary>
         /// The dish's recipe: Mambeno's, kept with the dish, or the recipe book's, looked up with <paramref name="findInBook"/>
         /// (<c>IRecipeManager.Find</c>). Null for the family's own text, or a recipe the book no longer has (or has not fetched yet).
         /// </summary>

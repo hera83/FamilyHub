@@ -1,6 +1,7 @@
 @attribute [Microsoft.AspNetCore.Components.Route(MealPlanRoutes.Path)]
 @implements IDisposable
 @inject IMealPlanManager MealPlan
+@inject IMealPlanAiManager Ai
 @inject IRecipeManager Recipes
 @inject IHubClock Clock
 @inject NavigationManager Navigation
@@ -9,6 +10,11 @@
 
 <HubPage Title="Madplan" Width="PageWidth.Full">
     <Actions>
+        @if (Ai.IsConfigured)
+        {
+            <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Wand" OnClick="FillWithAi" Busy="AiPlanning"
+                       Disabled="@(loading || !AiButtonLook.CanFill(AiPlanning, AiDays))" AriaLabel="@AiLabel" Title="@AiLabel" Class="mp-ai-button" />
+        }
         <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.ShoppingCart" OnClick="() => shoppingOpen = true" AriaLabel="Indkøbsliste" />
         <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Settings" Href="@MealPlanRoutes.SettingsPath.TrimStart('/')" AriaLabel="Indstillinger for madplanen" />
     </Actions>
@@ -45,7 +51,15 @@
             </div>
             <div class="mp-toolbar__period">
                 <h2 class="mp-toolbar__title">@MealPlanRules.WeekTitle(monday)</h2>
-                <p class="mp-toolbar__detail">@MealPlanRules.WeekDetail(monday, today)</p>
+                @if (AiProgress is { } progress)
+                {
+                    @* While AI fills the week – on every screen showing it, also during Sunday's run. *@
+                    <p class="mp-toolbar__detail mp-toolbar__ai" role="status"><Icon Name="IconName.Wand" /><span>@progress</span></p>
+                }
+                else
+                {
+                    <p class="mp-toolbar__detail">@MealPlanRules.WeekDetail(monday, today)</p>
+                }
             </div>
         </div>
 
@@ -85,6 +99,10 @@
     private bool shoppingOpen;
     private IDisposable? tick;
 
+    // The weeks this screen asked AI to fill, and when: their outcome gives a toast here (other screens just see the dishes).
+    private readonly Dictionary<DateOnly, DateTimeOffset> askedAi = [];
+    private AiPlanOutcome? seenOutcome;
+
     /// <summary>Any date in the week to show (yyyy-MM-dd). Missing = this week (and follows the clock into the next).</summary>
     [SupplyParameterFromQuery(Name = "dato")]
     public string? DateParameter { get; set; }
@@ -95,6 +113,16 @@
         pickerDay is { } day && !pickerReplacing ? [.. DishesOn(day).Select(d => d.Course)] : [];
 
     private bool ShowsThisWeek => monday == MealPlanRules.WeekStart(today);
+
+    private bool AiPlanning => Ai.IsPlanning(monday);
+
+    // The days AI would fill now, as the agent counts them: no main course, not eaten yet (today only until 19:00).
+    private int AiDays => AiPlanDays.ToFill(monday, dishes.Values.SelectMany(d => d), today, TimeOnly.FromDateTime(Clock.Now.DateTime)).Count;
+
+    private string AiLabel => AiButtonLook.Label(AiPlanning, monday.AddDays(6) < today, AiDays);
+
+    private string? AiProgress =>
+        AiButtonLook.ProgressText(AiPlanning, Ai.Status is { IsRunning: true } status && status.Week == monday ? status : null, AiDays);
 
     // The worker refreshes every 15 minutes; warn when the copy is clearly older than that.
     private bool IsStale =>
@@ -109,6 +137,7 @@
     {
         MealPlan.Changed += OnMealPlanChanged;
         Recipes.Changed += OnRecipesChanged;
+        Ai.Changed += OnAiChanged;
         tick = Clock.SubscribeMinuteTick(time => OnDayMaybeChanged());
     }
 
@@ -162,6 +191,58 @@
     });
 
     private void OnRecipesChanged() => _ = InvokeAsync(StateHasChanged);
+
+    // Read the outcome here, on the thread that finished the job: a later job may replace it before the page gets to it.
+    private void OnAiChanged()
+    {
+        var outcome = Ai.LastOutcome;
+        _ = InvokeAsync(() =>
+        {
+            ShowAiOutcome(outcome);
+            StateHasChanged();
+        });
+    }
+
+    // Starts at once, without a question: "Fortryd" in the toast takes the dishes away again (the feedback standard).
+    private void FillWithAi()
+    {
+        if (Ai.Request(monday, AiPlanTrigger.Button))
+        {
+            askedAi[monday] = Clock.Now;
+        }
+    }
+
+    private void ShowAiOutcome(AiPlanOutcome? outcome)
+    {
+        if (outcome is null || ReferenceEquals(outcome, seenOutcome)
+            || !askedAi.TryGetValue(outcome.Week, out var asked) || outcome.FinishedAt < asked)
+        {
+            return;
+        }
+
+        seenOutcome = outcome;
+        askedAi.Remove(outcome.Week);
+        var (level, title, message) = AiButtonLook.Result(outcome);
+        if (outcome.Saved.Count > 0)
+        {
+            var saved = outcome.Saved;
+            Toasts.Undoable(title, () => UndoAiAsync(saved), message);
+        }
+        else
+        {
+            Toasts.Show(new ToastOptions { Level = level, Title = title, Message = message });
+        }
+    }
+
+    // Only AI's dishes that are still as AI left them: a dish the family has changed since stays.
+    private async Task UndoAiAsync(IReadOnlyList<DinnerDto> saved)
+    {
+        var removed = await MealPlan.RemoveIfUnchangedAsync(saved);
+        if (AiButtonLook.UndoneText(removed, saved.Count) is { } text)
+        {
+            Toasts.Info(text);
+        }
+    }
 
     // At midnight "today" moves; on Monday a screen showing "this week" follows along.
     private void OnDayMaybeChanged() => _ = InvokeAsync(async () =>
@@ -275,6 +356,7 @@
     {
         MealPlan.Changed -= OnMealPlanChanged;
         Recipes.Changed -= OnRecipesChanged;
+        Ai.Changed -= OnAiChanged;
         tick?.Dispose();
     }
 }

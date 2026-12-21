@@ -52,9 +52,16 @@ public interface IMealPlanManager
     /// Plans the recipes as main courses – AI's proposal – but only on days that still have no main course when they are saved: a dish
     /// the family planned in the meantime is never replaced, and a day's starter and dessert stay. Each day gets its number of people
     /// as with <see cref="PlanRecipeAsync"/>. Only the first recipe of a date is used. Returns the dishes saved (for "Fortryd" with
-    /// <see cref="RemoveAsync"/>) and sends <see cref="Changed"/> once, when anything was saved.
+    /// <see cref="RemoveIfUnchangedAsync"/>) and sends <see cref="Changed"/> once, when anything was saved.
     /// </summary>
     Task<IReadOnlyList<DinnerDto>> FillEmptyDaysAsync(IReadOnlyList<PlannedRecipe> recipes, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// "Fortryd" after AI filled days: removes each of <paramref name="dishes"/> that is still on its day and course as it was saved
+    /// (<c>dish.IsSameDishAs</c>). A dish the family has changed, moved or removed since is left as it is. Returns how many were removed
+    /// and sends <see cref="Changed"/> once, when any were.
+    /// </summary>
+    Task<int> RemoveIfUnchangedAsync(IReadOnlyList<DinnerDto> dishes, CancellationToken cancellationToken = default);
 
     /// <summary>Plans the family's own dish ("Rester", "Pizza ude") as the day's <paramref name="course"/>. Throws <see cref="ArgumentException"/> without text.</summary>
     Task<DinnerDto> PlanTextAsync(DateOnly date, DinnerCourse course, string title, CancellationToken cancellationToken = default);

@@ -30,3 +30,10 @@
     font-size: var(--hub-text-sm);
     text-align: center;
 }
+
+.mp-toolbar__ai {
+    display: flex;
+    align-items: center;
+    gap: var(--hub-space-2);
+    color: var(--hub-accent-strong);
+}

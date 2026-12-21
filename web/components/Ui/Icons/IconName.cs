@@ -23,6 +23,7 @@ public enum IconName
     Heart,
     Droplet,
     Sparkles,
+    Wand,
     GraduationCap,
 
     // Actions

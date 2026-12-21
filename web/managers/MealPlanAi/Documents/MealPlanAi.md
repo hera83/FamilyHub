@@ -43,7 +43,7 @@ Fejl: en fejl fra AI-serveren (`AiServerErrors`) eller Mambeno (`MambenoErrors`)
 1. **Søndag kl. 6** (`AiSchedule`, husstandens tid) planlægger søndagens kørsel én uge ad gangen: første gang næste uge og ugen efter, bagefter kun ugen efter næste. `AutoPlannedThrough` gemmes efter hver uge og `LastAutoRun`, når alle søndagens uger er færdige, så en genstart fortsætter, hvor den slap, og hver uge kun planlægges én gang. En søndag, serveren missede, køres, når den er oppe igen.
 2. **Nye forsøg:** svarer AI-serveren eller Mambeno ikke (eller fejler noget andet), prøves ugen igen efter 30 minutter (`RetryInterval`), så længe den ikke er gået (`AiSchedule.Weeks`), før søndagens næste uge. Uden et gyldigt forslag (`NoValidPlan`) prøves ikke igen: dagene bliver tomme, og kørslen går videre.
 3. **Slå til og fra:** slås **AI-autoforslag** til, markeres den seneste søndag som kørt, så den første kørsel er den kommende søndag, og ikke straks. Slås det fra, springes søndagsopgaver i kø over, og et nyt forsøg glemmes.
-4. **AI-knappen** (`Request` med `AiPlanTrigger.Button`) prøves aldrig igen af sig selv og ændrer ikke `AutoPlannedThrough`.
+4. **AI-knappen** på **Madplan** (`Request` med `AiPlanTrigger.Button`) prøves aldrig igen af sig selv og ændrer ikke `AutoPlannedThrough`. Skærmen, der bad om ugen, viser en toast, når `LastOutcome` for ugen kommer, med **Fortryd** (`IMealPlanManager.RemoveIfUnchangedAsync` med `Saved`). Alle skærme viser fremskridtet, mens ugen er i kø eller i gang (`IsPlanning`, `Status`).
 
 Køen, `LastOutcome` og et nyt forsøg ligger kun i hukommelsen.
 
