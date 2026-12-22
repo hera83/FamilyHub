@@ -36,12 +36,12 @@ public static class ScheduleEdits
             return schedule with { Adjustments = updated.IsEmpty ? [.. others] : [.. others, updated] };
         }
 
-        /// <summary>The plain timetable, as the settings show it – nothing hidden, no notes for a single day.</summary>
-        public SchoolScheduleDto WithoutAdjustments() => schedule with { Adjustments = [] };
+        /// <summary>The plain timetable, as the settings show it – nothing hidden, no notes for a single day, no holidays.</summary>
+        public SchoolScheduleDto WithoutAdjustments() => schedule with { Adjustments = [], Holidays = [] };
 
         /// <summary>
         /// Cleans up before saving – also old data edited by hand: valid grade and letter, trimmed names,
-        /// periods in order without zero-length rows, and no cells pointing at rows or subjects that are gone.
+        /// periods in order without zero-length rows, no cells pointing at rows or subjects that are gone, and valid holidays.
         /// </summary>
         public SchoolScheduleDto Normalized()
         {
@@ -116,6 +116,7 @@ public static class ScheduleEdits
                 Periods = periods,
                 Cells = cells,
                 Adjustments = adjustments,
+                Holidays = SchoolHolidays.Normalized(schedule.Holidays),
             };
         }
     }

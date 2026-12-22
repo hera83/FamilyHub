@@ -21,6 +21,7 @@ public static class SchoolScheduleMapper
         Periods = Read<SchoolPeriodDto>(entity.Periods),
         Cells = Read<ScheduleCellDto>(entity.Cells),
         Adjustments = Read<LessonAdjustmentDto>(entity.Adjustments),
+        Holidays = Read<SchoolHolidayDto>(entity.Holidays),
     };
 
     public static SchoolSchedule ToEntity(this SchoolScheduleDto dto, int position)
@@ -42,6 +43,7 @@ public static class SchoolScheduleMapper
         entity.Periods = Write(dto.Periods);
         entity.Cells = Write(dto.Cells);
         entity.Adjustments = Write(dto.Adjustments);
+        entity.Holidays = Write(dto.Holidays);
     }
 
     private static List<T> Read<T>(string json) => JsonSerializer.Deserialize<List<T>>(json, HubJson.Compact) ?? [];

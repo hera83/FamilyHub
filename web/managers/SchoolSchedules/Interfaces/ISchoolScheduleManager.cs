@@ -21,6 +21,12 @@ public interface ISchoolScheduleManager
     /// <summary>Changes one schedule. Returns the saved version – null when it no longer exists (removed on another screen).</summary>
     Task<SchoolScheduleDto?> UpdateAsync(Guid id, Func<SchoolScheduleDto, SchoolScheduleDto> update, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Changes several schedules in one save – e.g. the same holiday for two children. Returns the saved versions, in the order
+    /// of the tabs, without those that no longer exist. When the save fails, none of them change.
+    /// </summary>
+    Task<IReadOnlyList<SchoolScheduleDto>> UpdateManyAsync(IReadOnlyCollection<Guid> ids, Func<SchoolScheduleDto, SchoolScheduleDto> update, CancellationToken cancellationToken = default);
+
     /// <summary>Removes a schedule and returns it with its position, so "Fortryd" can put it back.</summary>
     Task<(SchoolScheduleDto Schedule, int Index)?> RemoveAsync(Guid id, CancellationToken cancellationToken = default);
 

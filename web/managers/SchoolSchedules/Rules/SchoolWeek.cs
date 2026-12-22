@@ -14,6 +14,7 @@ namespace web.Managers.SchoolSchedules.Rules;
 /// ask this, so they need not know the difference.
 /// Lessons the family has hidden that week are left out everywhere – also of "Fri 14:15" and the home card – and a note
 /// for the day is shown under the lesson (<see cref="SchoolScheduleDto.Adjustments"/>).
+/// A holiday day (<see cref="SchoolScheduleDto.Holidays"/>) has no lessons at all – also none from the calendar.
 /// </summary>
 public sealed class SchoolWeek
 {
@@ -53,7 +54,7 @@ public sealed class SchoolWeek
         {
             var rows = schedule.Periods.Select(p => p.Id).ToHashSet();
             return new SchoolWeek(schedule, monday, [], [], Ordered(schedule.Adjustments.Where(a =>
-                a.Hidden && a.PeriodId is { } row && rows.Contains(row) && a.Date >= monday && a.Date <= sunday)));
+                a.Hidden && a.PeriodId is { } row && rows.Contains(row) && a.Date >= monday && a.Date <= sunday && !schedule.IsOnHoliday(a.Date))));
         }
 
         // The rows come from the whole calendar (not just this week), so they stay the same from week to week.
@@ -69,14 +70,15 @@ public sealed class SchoolWeek
             .ToList();
         var hiddenKeys = hidden.Select(a => a.LessonKey!).ToHashSet();
 
+        // A holiday day keeps nothing from the calendar: no lessons, no changes, nothing hidden to show again.
         var from = monday.ToDateTime(TimeOnly.MinValue);
         var to = from.AddDays(7);
         return new SchoolWeek(
             effective,
             monday,
-            [.. feedEvents.Where(e => e.Start < to && e.End > from && !hiddenKeys.Contains(FeedChanges.KeyOf(e))).OrderBy(e => e.Start)],
-            [.. (changes ?? []).Where(c => c.Date >= monday && c.Date <= sunday && !hiddenKeys.Contains(FeedChanges.KeyOf(c.Shown)))],
-            Ordered(hidden.Where(a => a.Date >= monday && a.Date <= sunday)));
+            [.. feedEvents.Where(e => e.Start < to && e.End > from && !hiddenKeys.Contains(FeedChanges.KeyOf(e)) && !schedule.IsOnHoliday(DateOnly.FromDateTime(e.Start))).OrderBy(e => e.Start)],
+            [.. (changes ?? []).Where(c => c.Date >= monday && c.Date <= sunday && !hiddenKeys.Contains(FeedChanges.KeyOf(c.Shown)) && !schedule.IsOnHoliday(c.Date))],
+            Ordered(hidden.Where(a => a.Date >= monday && a.Date <= sunday && !schedule.IsOnHoliday(a.Date))));
     }
 
     private static IReadOnlyList<LessonAdjustmentDto> Ordered(IEnumerable<LessonAdjustmentDto> adjustments) =>
@@ -84,9 +86,23 @@ public sealed class SchoolWeek
 
     public DateOnly DateOf(DayOfWeek day) => Monday.AddDays(((int)day + 6) % 7);
 
+    /// <summary>The child's holiday that day – null on a day with school.</summary>
+    public SchoolHolidayDto? HolidayOn(DayOfWeek day) => Schedule.HolidayOn(DateOf(day));
+
+    /// <summary>True on a holiday: no lessons, no "Fri 14:15" and nothing on the home screen card.</summary>
+    public bool IsHoliday(DayOfWeek day) => HolidayOn(day) is not null;
+
+    /// <summary>"Ferie" on a holiday – otherwise "Fri 14:15", or "Ingen skole" on a day without lessons.</summary>
+    public string EndText(DayOfWeek day) => IsHoliday(day) ? SchoolHolidays.Text : ScheduleRules.EndText(DaySpan(day));
+
     /// <summary>What the cell shows: the subject (or the first lesson from the calendar, with its place and own time).</summary>
     public LessonView LessonAt(DayOfWeek day, SchoolPeriodDto period)
     {
+        if (IsHoliday(day))
+        {
+            return LessonView.Empty;
+        }
+
         if (!IsLive)
         {
             var planned = ScheduleRules.LessonAt(Schedule, day, period, IsoWeek);
@@ -132,8 +148,8 @@ public sealed class SchoolWeek
     private LessonAdjustmentDto? AdjustmentAt(DayOfWeek day, SchoolPeriodDto period) =>
         Schedule.Adjustments.Count == 0 ? null : Schedule.FindAdjustment(LessonAdjustmentDto.ForPeriod(DateOf(day), period, ""));
 
-    /// <summary>The fixed timetable's lessons with a subject that day, without the hidden ones.</summary>
-    private IEnumerable<SchoolPeriodDto> TimetableLessons(DayOfWeek day) => ScheduleRules.IsSchoolDay(day)
+    /// <summary>The fixed timetable's lessons with a subject that day, without the hidden ones – none on a holiday.</summary>
+    private IEnumerable<SchoolPeriodDto> TimetableLessons(DayOfWeek day) => ScheduleRules.IsSchoolDay(day) && !IsHoliday(day)
         ? Schedule.Periods.Where(p => !p.IsBreak && Schedule.CellAt(day, p.Id)?.SubjectInWeek(IsoWeek) is not null && AdjustmentAt(day, p)?.Hidden != true)
         : [];
 

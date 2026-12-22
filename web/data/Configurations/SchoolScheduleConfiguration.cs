@@ -15,6 +15,9 @@ public class SchoolScheduleConfiguration : IEntityTypeConfiguration<SchoolSchedu
         builder.Property(x => x.Periods).HasMaxLength(SchoolSchedule.MaxJsonLength);
         builder.Property(x => x.Cells).HasMaxLength(SchoolSchedule.MaxJsonLength);
         builder.Property(x => x.Adjustments).HasMaxLength(SchoolSchedule.MaxJsonLength);
+
+        // Schedules saved before the column existed get an empty list, so the mapper can read them.
+        builder.Property(x => x.Holidays).HasMaxLength(SchoolSchedule.MaxJsonLength).HasDefaultValue("[]");
         builder.HasIndex(x => x.Position);
     }
 }

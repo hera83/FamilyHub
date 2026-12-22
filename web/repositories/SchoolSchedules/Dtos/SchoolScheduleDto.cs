@@ -14,6 +14,9 @@ public sealed record SchoolScheduleDto
     /// <summary>Plenty for a few weeks ahead – the newest are kept.</summary>
     public const int MaxAdjustments = 300;
 
+    /// <summary>Holidays that are not over yet – plenty for a couple of school years.</summary>
+    public const int MaxHolidays = 50;
+
     /// <summary>The longest calendar link that is kept.</summary>
     public const int MaxFeedUrlLength = 2000;
 
@@ -46,6 +49,9 @@ public sealed record SchoolScheduleDto
 
     /// <summary>Lessons hidden or given a note on one date – from this week on (older ones are dropped on the next change).</summary>
     public IReadOnlyList<LessonAdjustmentDto> Adjustments { get; init; } = [];
+
+    /// <summary>The child's holidays, in order – no school on those days (<c>SchoolHolidays</c>). Older ones go on the next change.</summary>
+    public IReadOnlyList<SchoolHolidayDto> Holidays { get; init; } = [];
 
     /// <summary>
     /// Optional iCalendar link (e.g. Moodle's calendar export) – then the lessons come from the school's calendar and keep

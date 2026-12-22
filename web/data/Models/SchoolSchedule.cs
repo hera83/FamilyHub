@@ -36,4 +36,7 @@ public class SchoolSchedule : EntityBase
 
     /// <summary>JSON: lessons hidden or given a note on one date.</summary>
     public string Adjustments { get; set; } = "[]";
+
+    /// <summary>JSON: the child's holidays (id, first and last day off).</summary>
+    public string Holidays { get; set; } = "[]";
 }

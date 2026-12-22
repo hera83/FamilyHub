@@ -69,6 +69,30 @@ public sealed class SchoolScheduleManager(ISchoolScheduleRepository scheduleRepo
         return saved;
     }
 
+    public async Task<IReadOnlyList<SchoolScheduleDto>> UpdateManyAsync(IReadOnlyCollection<Guid> ids, Func<SchoolScheduleDto, SchoolScheduleDto> update, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        ArgumentNullException.ThrowIfNull(update);
+
+        List<SchoolScheduleDto> saved = [];
+        await SaveAsync(current =>
+        {
+            saved = [];
+            return [.. current.Select(schedule =>
+            {
+                if (!ids.Contains(schedule.Id))
+                {
+                    return schedule;
+                }
+
+                var updated = update(schedule).Normalized() with { Id = schedule.Id };
+                saved.Add(updated);
+                return updated;
+            })];
+        }, cancellationToken);
+        return saved;
+    }
+
     public async Task<(SchoolScheduleDto Schedule, int Index)?> RemoveAsync(Guid id, CancellationToken cancellationToken = default)
     {
         (SchoolScheduleDto, int)? removed = null;
