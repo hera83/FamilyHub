@@ -22,10 +22,12 @@ RUN --mount=type=cache,id=familyhub-nuget,target=/root/.nuget/packages \
     dotnet restore web/web.csproj -a "$TARGETARCH"
 
 COPY . .
+# Til sidst tjekkes, at Blazors script kom med. Uden det starter skærmen aldrig (den blinker bare), så buildet stopper i stedet.
 RUN --mount=type=cache,id=familyhub-nuget,target=/root/.nuget/packages \
     dotnet publish web/web.csproj \
         -c Release -a "$TARGETARCH" --self-contained false --no-restore \
-        -o /app/publish -p:DebugType=none -p:UseAppHost=false --nologo
+        -o /app/publish -p:DebugType=none -p:UseAppHost=false --nologo \
+    && test -f /app/publish/wwwroot/_framework/blazor.web.js
 
 # ---------- Kør ----------
 # Det almindelige (Ubuntu-baserede) aspnet-image: har ICU (dansk dato- og talformat) og tzdata.

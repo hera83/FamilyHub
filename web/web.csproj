@@ -22,6 +22,9 @@
     <SatelliteResourceLanguages>da;en</SatelliteResourceLanguages>
 
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <!-- Blazors scripts (_framework/blazor.web.js) skal altid med. SDK'et tager dem kun med, når der ligger .razor-filer
+         ved restore, og Dockerfilen kører restore med kun denne fil. Uden linjen står skærmen og blinker i Docker. -->
+    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
     <!-- Secrets under udvikling: dotnet user-secrets, uden for projektmappen. -->
     <UserSecretsId>familyhub-web-dev</UserSecretsId>
   </PropertyGroup>
