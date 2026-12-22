@@ -1,0 +1,71 @@
+.mp-extra {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-4);
+}
+
+.mp-extra__help,
+.mp-extra__note {
+    margin: 0;
+    color: var(--hub-text-muted);
+}
+
+/* The groceries as tiles that are switched on and off – as many on a line as fit. */
+.mp-extra__items {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: var(--hub-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.mp-extra__item ::deep .mp-extra__button {
+    display: flex;
+    align-items: center;
+    gap: var(--hub-space-2);
+    width: 100%;
+    min-height: var(--hub-touch-min);
+    padding: var(--hub-space-2) var(--hub-space-3);
+    border: 1px solid var(--hub-border);
+    border-radius: var(--hub-radius-md);
+    text-align: start;
+}
+
+.mp-extra__item--chosen ::deep .mp-extra__button {
+    border-color: var(--hub-accent);
+    background: var(--hub-accent-softer);
+}
+
+.mp-extra__check {
+    display: grid;
+    flex: none;
+    place-items: center;
+    color: var(--hub-text-subtle);
+}
+
+.mp-extra__check ::deep .hub-icon {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+.mp-extra__item--chosen .mp-extra__check {
+    color: var(--hub-accent);
+}
+
+.mp-extra__name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.mp-extra__add {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--hub-space-2);
+}
+
+.mp-extra__add ::deep .mp-extra__field {
+    flex: 1;
+    min-width: 0;
+}

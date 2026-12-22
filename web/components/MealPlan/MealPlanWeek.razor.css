@@ -294,6 +294,20 @@
     -webkit-line-clamp: 2;
 }
 
+/* The extra: vegetables, not a dish – a carrot on green instead of the utensils. */
+.mp-dinner--extra .mp-dinner__thumb {
+    background: var(--hub-success-soft);
+    color: var(--hub-success);
+}
+
+.mp-dinner--extra .mp-dinner__thumb ::deep .hub-icon {
+    opacity: 1;
+}
+
+.mp-dinner--extra .mp-dinner__course {
+    color: var(--hub-success);
+}
+
 /* ------------------------------------------------------------------ drag and drop (classes set by MealPlanWeek.razor.js) */
 
 .mp-menu--lifted {

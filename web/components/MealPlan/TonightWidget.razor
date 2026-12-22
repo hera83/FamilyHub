@@ -6,13 +6,14 @@
 
 @*
     Home screen card: today's dinner – from 06:00 until 19:00, when the family has eaten.
-    The main course big (with photo); a starter and a dessert as small lines under it.
+    The main course big (with photo); a starter, a dessert and an extra (nibbles) as small lines under it. An extra is never
+    the dinner itself (MealPlanRules.Headline), so a day with only an extra shows no card.
     Renders nothing outside that time or when no dinner is planned, so the home screen stays calm.
 *@
 @if (MealPlanRules.Headline(dishes) is { } dinner && MealPlanRules.ShowTonight(TimeOnly.FromDateTime(Clock.Now.DateTime)))
 {
     var recipe = dinner.RecipeFrom(Recipes.Find);
-    var others = dishes.Where(d => d != dinner).ToList();
+    var others = dishes.Where(d => !ReferenceEquals(d, dinner)).ToList();
     <HubCard Title="I aften" Icon="IconName.Utensils" Href="@MealPlanRoutes.Path.TrimStart('/')" Class="mp-tonight">
         <div class="mp-tonight__dish">
             @if (recipe?.ImageUrl is { } image)

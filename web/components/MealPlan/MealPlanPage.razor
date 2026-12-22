@@ -76,7 +76,8 @@
 <RecipePickerDialog Day="pickerDay" @bind-Course="pickerCourse" Replacing="pickerReplacing" TakenCourses="PickerTaken" Servings="ServingsOn(pickerDay)"
                     CurrentRecipeId="@(pickerReplacing ? Find(pickerDay, pickerCourse)?.RecipeId : null)"
                     CurrentMambenoId="@(pickerReplacing ? Find(pickerDay, pickerCourse)?.MambenoRecipe?.MambenoId : null)"
-                    OnPickRecipe="PickRecipeAsync" OnPickText="PickTextAsync" OnClose="() => pickerDay = null" />
+                    CurrentItems="@(pickerReplacing ? Find(pickerDay, pickerCourse)?.ExtraItems : null)"
+                    OnPickRecipe="PickRecipeAsync" OnPickText="PickTextAsync" OnPickExtra="PickExtraAsync" OnClose="() => pickerDay = null" />
 
 <ShoppingListDialog @bind-Open="shoppingOpen" Week="monday" Today="today" />
 
@@ -327,6 +328,18 @@
         await Toasts.TryAsync(() => MealPlan.PlanTextAsync(day, course, title), "Retten blev ikke gemt", Logger);
     }
 
+    // The extra shows up on the day – no message needed either.
+    private async Task PickExtraAsync(IReadOnlyList<string> items)
+    {
+        if (pickerDay is not { } day)
+        {
+            return;
+        }
+
+        pickerDay = null;
+        await Toasts.TryAsync(() => MealPlan.PlanExtraAsync(day, items), "Ekstraen blev ikke gemt", Logger);
+    }
+
     // Called by the dialog's HubButton, which shows the error toast if it fails.
     private async Task RemoveAsync()
     {
@@ -335,7 +348,10 @@
             return;
         }
 
-        var title = Shown is { } dish ? DinnerLook.Title(dish, dish.RecipeFrom(Recipes.Find)) : "Retten";
+        // An extra by its name, not all its groceries, which can be a long text.
+        var title = Shown is not { } dish ? "Retten"
+            : dish.IsExtra ? DinnerCourse.Extra.Label()
+            : DinnerLook.Title(dish, dish.RecipeFrom(Recipes.Find));
         var removed = await MealPlan.RemoveAsync(s.Day, s.Course);
         shown = null;
         if (removed is not null)

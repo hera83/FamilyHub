@@ -1,5 +1,5 @@
 @*
-    Choose a dish for a day: first which course (starter, main course, dessert – the planned ones are greyed out), then
+    Choose a dish for a day: first which course (starter, main course, dessert, extra – the planned ones are greyed out), then
     one list of all recipes: the recipe book's first (the local copy – instant, and it works without internet), then
     Mambeno's ~4,800 (InspirationSearch, a moment after the last key, 30 at a time). A small badge on each picture says
     where the recipe comes from. The category chips are the book's: one of them shows only the book's recipes in it,
@@ -13,6 +13,9 @@
     has (same title – the family's own or a copy from before) is planned as the book's recipe, and when that is in the list
     it is shown once, as the book's row.
 
+    "Ekstra" (the extra, after "Dessert"): groceries instead of a recipe – ExtraPicker replaces the search and the list, and the footer
+    has "Annuller" and "Tilføj ekstra" ("Gem" when an extra is changed). Mambeno is not searched for it.
+
     "Fået før" (DinnerHistory): the dishes on the meal plan in the last 3 months – the book's, Mambeno's and the family's own –
     are read once when the picker opens. A search puts the ones that match at the top, latest eaten first (and leaves them out
     further down), and every dish in the list they have had has a star with the last date. A Mambeno dish from the history is
@@ -25,7 +28,7 @@
 @inject ILogger<RecipePickerDialog> Logger
 @implements IAsyncDisposable
 
-<HubDialog Open="Day is not null" OpenChanged="OnOpenChanged" Title="@DialogTitle" Size="DialogSize.Large" Footer="@(preview is null ? null : PreviewFooter)">
+<HubDialog Open="Day is not null" OpenChanged="OnOpenChanged" Title="@DialogTitle" Size="DialogSize.Large" Footer="@(preview is not null ? PreviewFooter : IsExtra ? ExtraFooter : null)">
     @if (preview is { } shown)
     {
         <InspirationPreview Recipe="shown" Servings="Servings" InBook="@(Recipes.FindInBook(shown) is not null)" />
@@ -33,7 +36,7 @@
 
     @* Kept alive (only hidden) behind the preview, so "Tilbage" returns to the same search, filters and pages. *@
     <div class="mp-picker" hidden="@(preview is not null)" @ref="pickerElement">
-        @if (!Recipes.IsConfigured)
+        @if (!Recipes.IsConfigured && !IsExtra)
         {
             <InfoBox Tone="HubTone.Warning" Title="Opskriftsbogen er ikke sat op">
                 Skriv retten i søgefeltet, så kan den bruges alligevel.
@@ -45,122 +48,130 @@
             <HubChoice TValue="DinnerCourse" Label="Ret" Class="mp-picker__courses" Options="CourseOptions" Value="course" ValueChanged="OnCourseChanged" />
         }
 
-        <HubTextField Label="Søg" Kind="InputKind.Search" Placeholder="Fx lasagne, laks eller kylling i karry" MaxLength="MealPlanRules.MaxTitleLength"
-                      Value="@search" ValueChanged="OnSearchChanged" OnEnter="UseTypedAsync" Help="Findes retten ikke, kan du skrive den selv." />
-
-        @if (categoryOptions.Count > 2)
+        @if (IsExtra)
         {
-            <HubChoice TValue="int?" Appearance="ChoiceAppearance.Chips" Class="mp-picker__chips" Options="categoryOptions" Value="categoryId" ValueChanged="OnCategoryChanged" />
+            @* An extra is groceries, not a recipe: the search and the recipes give way to the vegetables. *@
+            <ExtraPicker @key="shownDay" Selected="extraItems" SelectedChanged="items => extraItems = items" />
         }
+        else
+        {
+            <HubTextField Label="Søg" Kind="InputKind.Search" Placeholder="Fx lasagne, laks eller kylling i karry" MaxLength="MealPlanRules.MaxTitleLength"
+                          Value="@search" ValueChanged="OnSearchChanged" OnEnter="UseTypedAsync" Help="Findes retten ikke, kan du skrive den selv." />
 
-        <div class="mp-picker__results">
-            @if (Recipes.IsConfigured && !Recipes.HasData)
+            @if (categoryOptions.Count > 2)
             {
-                <HubSkeleton Lines="6" />
+                <HubChoice TValue="int?" Appearance="ChoiceAppearance.Chips" Class="mp-picker__chips" Options="categoryOptions" Value="categoryId" ValueChanged="OnCategoryChanged" />
             }
-            else
-            {
-                var fromMambeno = MambenoRows();
-                var typedRow = TypedRow;
-                @if (top.Count > 0 || results.Count > 0 || typedRow is not null || fromMambeno.Count > 0)
+
+            <div class="mp-picker__results">
+                @if (Recipes.IsConfigured && !Recipes.HasData)
                 {
-                    <HubList>
-                        @foreach (var dish in top)
-                        {
-                            @if (dish.RecipeId is { } id)
+                    <HubSkeleton Lines="6" />
+                }
+                else
+                {
+                    var fromMambeno = MambenoRows();
+                    var typedRow = TypedRow;
+                    @if (top.Count > 0 || results.Count > 0 || typedRow is not null || fromMambeno.Count > 0)
+                    {
+                        <HubList>
+                            @foreach (var dish in top)
                             {
-                                @if (Recipes.Find(id) is { } recipe)
+                                @if (dish.RecipeId is { } id)
                                 {
-                                    <HubListItem Title="@recipe.Title" Subtitle="@NullIfEmpty(DinnerLook.Summary(recipe))" OnClick="() => OnPickRecipe.InvokeAsync(recipe)">
-                                        <Leading>@Thumb(recipe.ImageUrl, fromMambeno: false)</Leading>
-                                        <Trailing>@Marks(recipe.Id == CurrentRecipeId, dish)</Trailing>
+                                    @if (Recipes.Find(id) is { } recipe)
+                                    {
+                                        <HubListItem Title="@recipe.Title" Subtitle="@NullIfEmpty(DinnerLook.Summary(recipe))" OnClick="() => OnPickRecipe.InvokeAsync(recipe)">
+                                            <Leading>@Thumb(recipe.ImageUrl, fromMambeno: false)</Leading>
+                                            <Trailing>@Marks(recipe.Id == CurrentRecipeId, dish)</Trailing>
+                                        </HubListItem>
+                                    }
+                                }
+                                else if (dish.MambenoRecipe is { } kept)
+                                {
+                                    <HubListItem Title="@dish.Title" Subtitle="@NullIfEmpty(DinnerLook.Summary(kept))" OnClick="() => OnPickRecipe.InvokeAsync(kept)">
+                                        <Leading>@Thumb(kept.ImageUrl, fromMambeno: true)</Leading>
+                                        <Trailing>@Marks(kept.MambenoId == CurrentMambenoId, dish)</Trailing>
+                                    </HubListItem>
+                                }
+                                else
+                                {
+                                    <HubListItem Title="@dish.Title" Subtitle="Egen ret" Icon="IconName.Edit" OnClick="() => OnPickText.InvokeAsync(dish.Title)">
+                                        <Trailing>@Marks(false, dish)</Trailing>
                                     </HubListItem>
                                 }
                             }
-                            else if (dish.MambenoRecipe is { } kept)
+
+                            @foreach (var recipe in results)
                             {
-                                <HubListItem Title="@dish.Title" Subtitle="@NullIfEmpty(DinnerLook.Summary(kept))" OnClick="() => OnPickRecipe.InvokeAsync(kept)">
-                                    <Leading>@Thumb(kept.ImageUrl, fromMambeno: true)</Leading>
-                                    <Trailing>@Marks(kept.MambenoId == CurrentMambenoId, dish)</Trailing>
+                                <HubListItem Title="@recipe.Title" Subtitle="@NullIfEmpty(DinnerLook.Summary(recipe))" OnClick="() => OnPickRecipe.InvokeAsync(recipe)">
+                                    <Leading>@Thumb(recipe.ImageUrl, fromMambeno: false)</Leading>
+                                    <Trailing>@Marks(recipe.Id == CurrentRecipeId, eatenBook.GetValueOrDefault(recipe.Id))</Trailing>
                                 </HubListItem>
                             }
-                            else
+
+                            @if (typedRow is { } typed)
                             {
-                                <HubListItem Title="@dish.Title" Subtitle="Egen ret" Icon="IconName.Edit" OnClick="() => OnPickText.InvokeAsync(dish.Title)">
-                                    <Trailing>@Marks(false, dish)</Trailing>
+                                <HubListItem Title="@($"Brug »{typed}«")" Subtitle="Egen ret – kommer ikke i opskriftsbogen" Icon="IconName.Edit" OnClick="UseTypedAsync" />
+                            }
+
+                            @foreach (var recipe in fromMambeno)
+                            {
+                                <HubListItem Title="@recipe.Title" Subtitle="@NullIfEmpty(Inspiration.Summary(recipe))" OnClick="() => ShowPreview(recipe)">
+                                    <Leading>@Thumb(recipe.ImageUrl, fromMambeno: true)</Leading>
+                                    <Trailing>
+                                        @{ var inBook = Recipes.FindInBook(recipe); }
+                                        @if (recipe.Id == CurrentMambenoId)
+                                        {
+                                            <HubBadge Tone="HubTone.Success">Valgt</HubBadge>
+                                        }
+                                        else if (inBook is not null)
+                                        {
+                                            <HubBadge Tone="HubTone.Success">I opskriftsbogen</HubBadge>
+                                        }
+                                        @if ((eatenMambeno.GetValueOrDefault(recipe.Id) ?? (inBook is null ? null : eatenBook.GetValueOrDefault(inBook.Id))) is { } eaten)
+                                        {
+                                            @EatenBadge(eaten)
+                                        }
+                                    </Trailing>
                                 </HubListItem>
                             }
-                        }
-
-                        @foreach (var recipe in results)
-                        {
-                            <HubListItem Title="@recipe.Title" Subtitle="@NullIfEmpty(DinnerLook.Summary(recipe))" OnClick="() => OnPickRecipe.InvokeAsync(recipe)">
-                                <Leading>@Thumb(recipe.ImageUrl, fromMambeno: false)</Leading>
-                                <Trailing>@Marks(recipe.Id == CurrentRecipeId, eatenBook.GetValueOrDefault(recipe.Id))</Trailing>
-                            </HubListItem>
-                        }
-
-                        @if (typedRow is { } typed)
-                        {
-                            <HubListItem Title="@($"Brug »{typed}«")" Subtitle="Egen ret – kommer ikke i opskriftsbogen" Icon="IconName.Edit" OnClick="UseTypedAsync" />
-                        }
-
-                        @foreach (var recipe in fromMambeno)
-                        {
-                            <HubListItem Title="@recipe.Title" Subtitle="@NullIfEmpty(Inspiration.Summary(recipe))" OnClick="() => ShowPreview(recipe)">
-                                <Leading>@Thumb(recipe.ImageUrl, fromMambeno: true)</Leading>
-                                <Trailing>
-                                    @{ var inBook = Recipes.FindInBook(recipe); }
-                                    @if (recipe.Id == CurrentMambenoId)
-                                    {
-                                        <HubBadge Tone="HubTone.Success">Valgt</HubBadge>
-                                    }
-                                    else if (inBook is not null)
-                                    {
-                                        <HubBadge Tone="HubTone.Success">I opskriftsbogen</HubBadge>
-                                    }
-                                    @if ((eatenMambeno.GetValueOrDefault(recipe.Id) ?? (inBook is null ? null : eatenBook.GetValueOrDefault(inBook.Id))) is { } eaten)
-                                    {
-                                        @EatenBadge(eaten)
-                                    }
-                                </Trailing>
-                            </HubListItem>
-                        }
-                    </HubList>
-                }
-                else if (!ShowsInspiration || (!mambeno.Loading && mambeno.Error is null))
-                {
-                    <EmptyState Icon="IconName.Search" Title="Ingen retter her" Compact="true" Actions="@(categoryId is null ? null : ShowAllAction)">
-                        Vælg en anden kategori, eller skriv retten selv.
-                    </EmptyState>
-                }
-
-                @if (ShowsInspiration)
-                {
-                    @if (mambeno.Error is { } error)
-                    {
-                        <InfoBox Tone="HubTone.Warning" Title="@error.Message" Icon="@(error.Problem == MambenoProblem.Offline ? IconName.WifiOff : null)">
-                            <ChildContent>Opskriftsbogen virker stadig.</ChildContent>
-                            <Actions>
-                                <HubButton Icon="IconName.Refresh" OnClick="mambeno.RetryAsync">Prøv igen</HubButton>
-                            </Actions>
-                        </InfoBox>
+                        </HubList>
                     }
-                    else if (mambeno.Loading)
+                    else if (!ShowsInspiration || (!mambeno.Loading && mambeno.Error is null))
                     {
-                        <HubSkeleton Lines="3" />
+                        <EmptyState Icon="IconName.Search" Title="Ingen retter her" Compact="true" Actions="@(categoryId is null ? null : ShowAllAction)">
+                            Vælg en anden kategori, eller skriv retten selv.
+                        </EmptyState>
                     }
-                    else if (mambeno.HasMore)
+
+                    @if (ShowsInspiration)
                     {
-                        <div class="mp-picker__more">
-                            <HubButton Icon="IconName.ChevronsDown" OnClick="mambeno.MoreAsync" ErrorMessage="Flere retter kunne ikke hentes">
-                                Vis flere fra Mambeno (@Number(mambeno.Remaining) tilbage)
-                            </HubButton>
-                        </div>
+                        @if (mambeno.Error is { } error)
+                        {
+                            <InfoBox Tone="HubTone.Warning" Title="@error.Message" Icon="@(error.Problem == MambenoProblem.Offline ? IconName.WifiOff : null)">
+                                <ChildContent>Opskriftsbogen virker stadig.</ChildContent>
+                                <Actions>
+                                    <HubButton Icon="IconName.Refresh" OnClick="mambeno.RetryAsync">Prøv igen</HubButton>
+                                </Actions>
+                            </InfoBox>
+                        }
+                        else if (mambeno.Loading)
+                        {
+                            <HubSkeleton Lines="3" />
+                        }
+                        else if (mambeno.HasMore)
+                        {
+                            <div class="mp-picker__more">
+                                <HubButton Icon="IconName.ChevronsDown" OnClick="mambeno.MoreAsync" ErrorMessage="Flere retter kunne ikke hentes">
+                                    Vis flere fra Mambeno (@Number(mambeno.Remaining) tilbage)
+                                </HubButton>
+                            </div>
+                        }
                     }
                 }
-            }
-        </div>
+            </div>
+        }
     </div>
 </HubDialog>
 
@@ -179,6 +190,7 @@
     private Dictionary<int, EatenDish> eatenMambeno = [];
     private IReadOnlyList<ChoiceOption<int?>> categoryOptions = [];
     private MambenoRecipe? preview;
+    private IReadOnlyList<string> extraItems = [];
     private InspirationSearch mambeno = null!;
 
     private ElementReference pickerElement;
@@ -232,6 +244,14 @@
     [Parameter]
     public EventCallback<string> OnPickText { get; set; }
 
+    /// <summary>The groceries of the extra being changed ("Skift ret" on an extra) – chosen when the picker opens.</summary>
+    [Parameter]
+    public IReadOnlyList<string>? CurrentItems { get; set; }
+
+    /// <summary>The day's extra: the chosen groceries (at least one), for <c>IMealPlanManager.PlanExtraAsync</c>.</summary>
+    [Parameter]
+    public EventCallback<IReadOnlyList<string>> OnPickExtra { get; set; }
+
     [Parameter]
     public EventCallback OnClose { get; set; }
 
@@ -248,10 +268,19 @@
     /// <summary>"Brug »…«" – not when the same own dish is already at the top from the history.</summary>
     private string? TypedRow => Typed is { } typed && DinnerHistory.OwnDish(top, typed) is null ? typed : null;
 
-    /// <summary>Mambeno is part of the list: it is set up, and none of the book's categories is chosen.</summary>
-    private bool ShowsInspiration => Recipes.HasInspiration && categoryId is null;
+    /// <summary>The extra is chosen: groceries instead of the search and the recipes.</summary>
+    private bool IsExtra => course == DinnerCourse.Extra;
+
+    /// <summary>Mambeno is part of the list: it is set up, the extra is not chosen, and none of the book's categories is.</summary>
+    private bool ShowsInspiration => Recipes.HasInspiration && !IsExtra && categoryId is null;
 
     private RenderFragment ShowAllAction => @<HubButton OnClick="() => OnCategoryChanged(null)">Vis alle</HubButton>;
+
+    // "Tilføj ekstra" (or "Gem" when the extra is changed) is primary and needs a grocery. No message: the extra shows up on the day.
+    private RenderFragment ExtraFooter => @<text>
+        <HubButton Variant="ButtonVariant.Quiet" OnClick="() => OnClose.InvokeAsync()">Annuller</HubButton>
+        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Carrot" Disabled="extraItems.Count == 0" OnClick="ChooseExtraAsync" ErrorMessage="Ekstraen blev ikke gemt">@(Replacing ? "Gem" : "Tilføj ekstra")</HubButton>
+    </text>;
 
     private RenderFragment PreviewFooter => @<text>
         <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.ArrowLeft" OnClick="BackToList">Tilbage</HubButton>
@@ -302,6 +331,7 @@
             shownCourse = course = Course;
             search = "";
             preview = null;
+            extraItems = CurrentItems ?? [];
             categoryChosen = false;
             categoryId = CourseCategory();
             revealPending = true;
@@ -485,6 +515,14 @@
         catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
         {
             // Only a convenience – the content is there either way.
+        }
+    }
+
+    private async Task ChooseExtraAsync()
+    {
+        if (extraItems.Count > 0)
+        {
+            await OnPickExtra.InvokeAsync(extraItems);
         }
     }
 

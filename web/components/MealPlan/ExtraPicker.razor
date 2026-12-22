@@ -1,0 +1,142 @@
+@*
+    "Ekstra" in "Vælg ret": the groceries of a day's extra – vegetables for the children to nibble on, or anything small. They are
+    chosen with buttons that are switched on and off (choose rather than type): the suggestions (DinnerExtras.Suggestions), the
+    groceries the family has written in an extra before (IMealPlanManager.GetExtraItemsAsync) and the chosen ones that are neither
+    (typed now, or the extra being changed). "Anden vare" adds the rest – Enter or the plus adds it, chosen, and keeps the keyboard
+    open for the next one. The parent keeps the choice (Selected/SelectedChanged) and saves it.
+*@
+@inject IMealPlanManager MealPlan
+@inject IHubClock Clock
+@inject ILogger<ExtraPicker> Logger
+
+<div class="mp-extra">
+    <p class="mp-extra__help">Vælg det, der skal på bordet. Varerne kommer på indkøbslisten uden mængde.</p>
+
+    <ul class="mp-extra__items" aria-label="Varer til ekstra" aria-busy="@(loading ? "true" : null)">
+        @foreach (var item in Choices)
+        {
+            var chosen = IsChosen(item);
+            <li class="mp-extra__item @(chosen ? "mp-extra__item--chosen" : null)" @key="DinnerExtras.Key(item)">
+                <HubPressable Class="mp-extra__button" OnClick="() => ToggleAsync(item)" Disabled="@(!chosen && Full)" aria-pressed="@(chosen ? "true" : "false")">
+                    <span class="mp-extra__check"><Icon Name="@(chosen ? IconName.CheckCircle : IconName.Circle)" /></span>
+                    <span class="mp-extra__name">@item</span>
+                </HubPressable>
+            </li>
+        }
+    </ul>
+
+    <div class="mp-extra__add">
+        <HubTextField Placeholder="Anden vare, fx æbler" aria-label="Anden vare" Kind="InputKind.Text" MaxLength="DinnerExtras.MaxItemLength"
+                      Value="@typed" ValueChanged="OnTypedChanged" OnEnter="AddTypedAsync" EnterLabel="Tilføj" KeepKeyboardOnEnter="true"
+                      Error="@error" Disabled="Full" Class="mp-extra__field" />
+        <HubButton Icon="IconName.Plus" AriaLabel="Tilføj anden vare" OnClick="AddTypedAsync" Disabled="@(Full || DinnerExtras.Clean([typed]).Count == 0)" />
+    </div>
+
+    @if (Full)
+    {
+        <p class="mp-extra__note">En ekstra kan højst have @DinnerExtras.MaxItems varer.</p>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<string> own = [];
+    private bool loading = true;
+    private string typed = "";
+    private string? error;
+
+    /// <summary>The chosen groceries, in the order they were chosen.</summary>
+    [Parameter]
+    public IReadOnlyList<string> Selected { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<IReadOnlyList<string>> SelectedChanged { get; set; }
+
+    private bool Full => Selected.Count >= DinnerExtras.MaxItems;
+
+    /// <summary>The suggestions, then the family's own groceries from before, then the chosen ones that are neither – each once.</summary>
+    private IReadOnlyList<string> Choices => Distinct([.. DinnerExtras.Suggestions, .. own, .. Selected]);
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Only a help: without them the suggestions and the field are still there.
+        try
+        {
+            own = await MealPlan.GetExtraItemsAsync(Clock.Today);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not read the groceries used in extras before");
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private bool IsChosen(string item)
+    {
+        var key = DinnerExtras.Key(item);
+        return Selected.Any(s => DinnerExtras.Key(s) == key);
+    }
+
+    private Task ToggleAsync(string item)
+    {
+        error = null;
+        var key = DinnerExtras.Key(item);
+        if (IsChosen(item))
+        {
+            return SelectedChanged.InvokeAsync([.. Selected.Where(s => DinnerExtras.Key(s) != key)]);
+        }
+
+        return Full ? Task.CompletedTask : SelectedChanged.InvokeAsync(DinnerExtras.Clean([.. Selected, item]));
+    }
+
+    private void OnTypedChanged(string? value)
+    {
+        typed = value ?? "";
+        error = null;
+    }
+
+    // The typed grocery is chosen, and the field is ready for the next. One of the buttons already ("agurker" for "Agurk") is
+    // chosen by the button's name, so the title and the shopping list spell it the same way.
+    private async Task AddTypedAsync()
+    {
+        if (DinnerExtras.Clean([typed]) is not [var cleaned])
+        {
+            error = "Skriv en vare.";
+            return;
+        }
+
+        var key = DinnerExtras.Key(cleaned);
+        var item = Choices.FirstOrDefault(c => DinnerExtras.Key(c) == key) ?? cleaned;
+
+        if (Full)
+        {
+            error = $"En ekstra kan højst have {DinnerExtras.MaxItems} varer.";
+            return;
+        }
+
+        typed = "";
+        error = null;
+        if (!IsChosen(item))
+        {
+            await SelectedChanged.InvokeAsync(DinnerExtras.Clean([.. Selected, item]));
+        }
+    }
+
+    // Each grocery once by the shopping list's key, in the order given – without the limit of DinnerExtras.Clean.
+    private static IReadOnlyList<string> Distinct(IEnumerable<string> items)
+    {
+        HashSet<string> keys = new(StringComparer.Ordinal);
+        List<string> distinct = [];
+        foreach (var item in items)
+        {
+            if (FixedItemRules.CleanName(item) is { } name && keys.Add(DinnerExtras.Key(name)))
+            {
+                distinct.Add(name);
+            }
+        }
+
+        return distinct;
+    }
+}

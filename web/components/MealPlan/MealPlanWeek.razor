@@ -1,6 +1,7 @@
 @*
     The week's dinners as seven columns, Monday to Sunday – like the calendar's week.
-    Each day shows its dishes in menu order: the main course big, a starter and a dessert as small cards with their course on top.
+    Each day shows its dishes in menu order: the main course big, a starter, a dessert and an extra as small cards with their course
+    on top. The extra (vegetables to nibble on) has a carrot on a green colour instead of the utensils and its groceries as title.
     Every dish has the same picture frame – the photo, or utensils on a soft colour without one (as in Vælg ret) – and the main
     course's title takes at least two lines with a line under it, so the dishes line up at the same height. A day with its own number of people (not the family's) has a small badge above its dishes. Tap a dish to see it; tap an empty day – or the small "Tilføj" under the dishes – to add one.
     Swipe sideways for the previous/next week. Hold a dish and drag it to another day to move the whole dinner – starter,
@@ -73,9 +74,9 @@
                             }
                             else
                             {
-                                <span class="mp-dinner mp-dinner--side" data-course="@dish.Course">
+                                <span class="mp-dinner mp-dinner--side @(dish.IsExtra ? "mp-dinner--extra" : null)" data-course="@dish.Course">
                                     <span class="mp-dinner__thumb" aria-hidden="true">
-                                        <Icon Name="IconName.Utensils" />
+                                        <Icon Name="@(dish.IsExtra ? IconName.Carrot : IconName.Utensils)" />
                                         @if (recipe?.ImageUrl is { } image)
                                         {
                                             <img class="mp-dinner__thumb-image" src="@image" alt="" loading="lazy" draggable="false" onerror="this.remove()" />

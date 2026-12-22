@@ -10,6 +10,7 @@ public enum IconName
     Home,
     Calendar,
     Utensils,
+    Carrot,
     ShoppingCart,
     List,
     CheckSquare,

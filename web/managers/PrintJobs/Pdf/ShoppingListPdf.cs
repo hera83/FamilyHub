@@ -88,7 +88,7 @@ public static class ShoppingListPdf
             .WithMetadata(new DocumentMetadata { Title = $"Indkøbsliste {MealPlanRules.WeekTitle(list.Week).ToLower(DanishFormatHelper.Culture)}", Creator = "Family Hub" });
     }
 
-    /// <summary>"Indkøbsliste", "Uge 2 · 7.–13. januar" and the dishes.</summary>
+    /// <summary>"Indkøbsliste", "Uge 2 · 7.–13. januar", the dishes and the days with an extra.</summary>
     private static void ComposeHeader(IContainer container, ShoppingList list) => container.Column(column =>
     {
         column.Spacing(3);
@@ -99,6 +99,12 @@ public static class ShoppingListPdf
         if (dishes.Count > 0)
         {
             column.Item().PaddingTop(2).Text($"Ugens retter: {string.Join(" · ", dishes)}").FontSize(9.5f).FontColor(Muted);
+        }
+
+        // "Ekstra tirsdag og torsdag": the nibbles' groceries are on the list without amounts.
+        if (DinnerExtras.DaysText(list.Extras) is { Length: > 0 } extras)
+        {
+            column.Item().Text(DanishFormatHelper.Capitalize(extras)).FontSize(9.5f).FontColor(Muted);
         }
 
         column.Item().PaddingTop(8).LineHorizontal(1.5f).LineColor(Accent);

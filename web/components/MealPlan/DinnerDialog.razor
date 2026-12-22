@@ -1,6 +1,8 @@
 @*
     A planned dish (main course, starter or dessert): the dish first (photo, time, ingredients), then what can be done –
     change it, remove it (with "Fortryd") or print the recipe. Moving a day's dinner is done by dragging it in the week.
+    An extra (DinnerCourse.Extra, nibbles for the children) shows its groceries instead – they are on the shopping list without
+    amounts – and has no "Mad til" and nothing to print. "Ret ekstra" opens Vælg ret with its groceries chosen.
     The amounts are for the day's number of people (Servings), like the shopping list – also on paper. The day's number can be
     changed here for this one day ("Mad til"); it is saved at once for the whole dinner, and the amounts follow.
 *@
@@ -20,7 +22,20 @@
                     <span>@dish.Course.Label() · @DayLabel(dish.Date)</span>
                 </p>
 
-                @if (Shown is { } recipe)
+                @if (dish.IsExtra)
+                {
+                    <section class="mp-details__section">
+                        <h3 class="mp-details__heading">På indkøbslisten</h3>
+                        <ul class="mp-details__ingredients">
+                            @foreach (var item in dish.ExtraItems)
+                            {
+                                <li>@item</li>
+                            }
+                        </ul>
+                        <p class="hub-muted">Varerne står på ugens indkøbsliste uden mængde.</p>
+                    </section>
+                }
+                else if (Shown is { } recipe)
                 {
                     @if (recipe.ImageUrl is { } image)
                     {
@@ -94,8 +109,16 @@
                            ErrorMessage="Opskriften blev ikke udskrevet">Print</HubButton>
             </div>
         }
-        <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Trash" OnClick="OnRemove" ErrorMessage="Retten blev ikke fjernet">Fjern</HubButton>
-        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Refresh" OnClick="OnChange">Skift ret</HubButton>
+        @if (Dish is { IsExtra: true })
+        {
+            <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Trash" OnClick="OnRemove" ErrorMessage="Ekstraen blev ikke fjernet">Fjern</HubButton>
+            <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Edit" OnClick="OnChange">Ret ekstra</HubButton>
+        }
+        else
+        {
+            <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Trash" OnClick="OnRemove" ErrorMessage="Retten blev ikke fjernet">Fjern</HubButton>
+            <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Refresh" OnClick="OnChange">Skift ret</HubButton>
+        }
     </Footer>
 </HubDialog>
 
@@ -125,7 +148,7 @@
     [Parameter]
     public DateOnly Today { get; set; }
 
-    /// <summary>"Skift ret" – choose another dish for the day.</summary>
+    /// <summary>"Skift ret" – choose another dish for the day (for an extra "Ret ekstra": change its groceries).</summary>
     [Parameter]
     public EventCallback OnChange { get; set; }
 
@@ -152,9 +175,9 @@
 
     /// <summary>
     /// "Mad til" for a dish with a recipe – and for one without, when the day had its own number as the dialog opened, so it can
-    /// be set back (and it stays while the dialog is open).
+    /// be set back (and it stays while the dialog is open). Never for an extra: it has no amounts.
     /// </summary>
-    private bool ShowsStepper => servings > 0 && (Recipe is not null || keepStepper);
+    private bool ShowsStepper => servings > 0 && Dish is { IsExtra: false } && (Recipe is not null || keepStepper);
 
     private RenderFragment ServingsStepper => @<NumberStepper TValue="int" Class="mp-details__servings" Label="Mad til" Value="servings"
                                                              ValueChanged="SetServingsAsync" Min="MealPlanRules.MinServings" Max="MealPlanRules.MaxServings"

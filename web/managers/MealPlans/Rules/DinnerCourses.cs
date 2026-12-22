@@ -5,8 +5,8 @@ namespace web.Managers.MealPlans.Rules;
 /// <summary>Names and order of the courses – pure functions, unit-tested.</summary>
 public static class DinnerCourses
 {
-    /// <summary>The order they are eaten – and shown: starter, main course, dessert.</summary>
-    public static IReadOnlyList<DinnerCourse> MenuOrder { get; } = [DinnerCourse.Starter, DinnerCourse.Main, DinnerCourse.Dessert];
+    /// <summary>The order they are eaten – and shown: starter, main course, dessert and the extra (vegetables to nibble on).</summary>
+    public static IReadOnlyList<DinnerCourse> MenuOrder { get; } = [DinnerCourse.Starter, DinnerCourse.Main, DinnerCourse.Dessert, DinnerCourse.Extra];
 
     /// <summary>"Forret", "Hovedret", "Dessert", "Ekstra".</summary>
     public static string Label(this DinnerCourse course) => course switch

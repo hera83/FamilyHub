@@ -186,10 +186,13 @@
             }
 
             return list.Dishes.Count > 0 && list.Servings > 0
-                ? $"{days} · {dishes} til {MealPlanRules.ServingsText(list.Servings)}{OtherServingsText}"
-                : $"{days} · {dishes}";
+                ? $"{days} · {dishes} til {MealPlanRules.ServingsText(list.Servings)}{OtherServingsText}{ExtrasText}"
+                : $"{days} · {dishes}{ExtrasText}";
         }
     }
+
+    /// <summary>" · ekstra tirsdag og torsdag": the days with an extra (nibbles), whose groceries are on the list.</summary>
+    private string ExtrasText => DinnerExtras.DaysText(list.Extras) is { Length: > 0 } text ? $" · {text}" : "";
 
     /// <summary>" · tirsdag til 4 og torsdag til 8": the days whose dinner is for another number than the family's.</summary>
     private string OtherServingsText
@@ -208,9 +211,11 @@
         }
     }
 
-    private string EmptyTitle => list.Dishes.Count == 0 && list.FixedItems.Count == 0 ? "Indkøbslisten er tom" : "Der er ikke noget at købe";
+    private bool NothingPlanned => list.Dishes.Count == 0 && list.FixedItems.Count == 0 && list.Extras.Count == 0;
 
-    private string EmptyText => list.Dishes.Count == 0 && list.FixedItems.Count == 0
+    private string EmptyTitle => NothingPlanned ? "Indkøbslisten er tom" : "Der er ikke noget at købe";
+
+    private string EmptyText => NothingPlanned
         ? "Vælg ugens retter, eller tilføj de varer, I køber hver uge."
         : "Ugens retter bruger kun basisvarer. Tryk på dem, der mangler.";
 

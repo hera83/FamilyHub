@@ -108,6 +108,23 @@ public static class DinnerExtras
     }
 
     /// <summary>
+    /// "ekstra tirsdag og torsdag": the days with an extra, for the shopping list's heading on the screen and on paper. Each day
+    /// once, in order. Empty without extras.
+    /// </summary>
+    public static string DaysText(IEnumerable<DinnerDto> extras)
+    {
+        ArgumentNullException.ThrowIfNull(extras);
+        var days = extras
+            .Where(d => d.IsExtra)
+            .Select(d => d.Date)
+            .Distinct()
+            .Order()
+            .Select(date => date.ToString("dddd", DanishFormatHelper.Culture))
+            .ToList();
+        return days.Count == 0 ? "" : $"ekstra {Join(days)}";
+    }
+
+    /// <summary>
     /// The groceries the family has written in an extra themselves (not one of <see cref="Suggestions"/>), so the picker offers them
     /// again: each once, the latest used first, at most <see cref="MaxItems"/>.
     /// </summary>
