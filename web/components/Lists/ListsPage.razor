@@ -10,7 +10,7 @@
 
 <HubPage Title="Lister" Width="PageWidth.Full">
     <Actions>
-        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Plus" OnClick="() => newOpen = true">Tilføj liste</HubButton>
+        <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Plus" OnClick="() => newOpen = true" AriaLabel="Tilføj liste" Title="Tilføj liste" />
     </Actions>
     <ChildContent>
         @if (loadFailed)
@@ -35,7 +35,7 @@
         else if (Shown.Count == 0 && !loadFailed)
         {
             <EmptyState Icon="IconName.Clipboard" Title="Ingen lister endnu">
-                Tryk på <strong>Tilføj liste</strong> for at lave en liste til julegaverne, festen eller projektet i haven.
+                Tryk på <strong>+</strong> øverst til højre for at lave en liste til julegaverne, festen eller projektet i haven.
                 En liste kan have flere afsnit, fx gæster, menu og indkøb.
             </EmptyState>
         }

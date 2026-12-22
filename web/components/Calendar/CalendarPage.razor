@@ -8,11 +8,11 @@
 
 <HubPage Title="Kalender" Width="PageWidth.Full">
     <Actions>
-        <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Settings" Href="@CalendarRoutes.SettingsPath.TrimStart('/')" AriaLabel="Kalenderindstillinger" />
         @if (writable.Count > 0)
         {
-            <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Plus" OnClick="Add">Tilføj aftale</HubButton>
+            <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Plus" OnClick="Add" AriaLabel="Tilføj aftale" Title="Tilføj aftale" />
         }
+        <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Settings" Href="@CalendarRoutes.SettingsPath.TrimStart('/')" AriaLabel="Kalenderindstillinger" />
     </Actions>
     <ChildContent>
         @if (Calendar.Accounts.Count == 0)
