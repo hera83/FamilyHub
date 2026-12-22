@@ -9,4 +9,10 @@ public enum DinnerCourse
     Main = 0,
     Starter = 1,
     Dessert = 2,
+
+    /// <summary>
+    /// A little extra on the menu, such as vegetables to nibble on (cucumber, cherry tomatoes, snack peppers). Not a recipe: the
+    /// dish's <see cref="Dinner.Items"/> are the groceries, and they go on the shopping list without amounts.
+    /// </summary>
+    Extra = 3,
 }

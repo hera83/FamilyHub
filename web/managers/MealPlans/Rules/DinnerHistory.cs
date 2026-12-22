@@ -35,12 +35,14 @@ public static class DinnerHistory
 
     /// <summary>
     /// One <see cref="EatenDish"/> per dish among <paramref name="dishes"/>, whatever their dates – known as in <see cref="Eaten"/>
-    /// (the book's id, Mambeno's id or the own dish's title). AI's suggestions use it for their own periods. Latest first.
+    /// (the book's id, Mambeno's id or the own dish's title). An extra (groceries, not a dish) is left out. AI's suggestions use it for
+    /// their own periods. Latest first.
     /// </summary>
     public static IReadOnlyList<EatenDish> Group(IEnumerable<DinnerDto> dishes)
     {
         ArgumentNullException.ThrowIfNull(dishes);
         return Order(dishes
+            .Where(d => !d.IsExtra)
             .Where(d => d.RecipeId is not null || d.MambenoRecipe is not null || MealPlanRules.CleanTitle(d.Title) is not null)
             .GroupBy(Key)
             .Select(g =>

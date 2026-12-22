@@ -24,6 +24,8 @@ namespace web.Managers.ShoppingLists.Rules;
 /// <item>Everything else shows the total ("1,3 kg hakket oksekød"); pieces are rounded up ("½ løg" → 1 stk).</item>
 /// <item>Staples (salt, pepper, oil) are kept off the list until the family marks them as missing. Mambeno's ingredient list says
 /// which they are (<see cref="StapleRules"/>); a line is a staple when every dish's ingredient in it is one.</item>
+/// <item>A day's extra (vegetables to nibble on) puts its groceries on the list without amounts, from "Ekstra" – always bought, like a
+/// fixed item.</item>
 /// </list>
 /// Pure functions – unit-tested.
 /// </summary>
@@ -34,6 +36,9 @@ public static partial class ShoppingCalculator
 
     /// <summary>The source shown for an item added for one week only.</summary>
     public const string ThisWeekSource = "Kun denne uge";
+
+    /// <summary>The source shown for a grocery from a day's extra (vegetables to nibble on).</summary>
+    public const string ExtraSource = "Ekstra";
 
     // Units a fixed item of a grocery sold in one size can be counted in: "2 stk mælk" = 2 × 1 l.
     private static readonly HashSet<string> PackWords = new(StringComparer.OrdinalIgnoreCase) { "pakke", "karton" };
@@ -55,11 +60,20 @@ public static partial class ShoppingCalculator
         var withRecipe = new List<DinnerDto>();
         var notScaled = new List<DinnerDto>();
         var without = new List<DinnerDto>();
+        var extras = new List<DinnerDto>();
         foreach (var (dish, recipe) in input.Dishes
                      .Where(d => d.Dish.Date >= input.From && d.Dish.Date < input.Week.AddDays(7))
                      .OrderBy(d => d.Dish.Date)
                      .ThenBy(d => d.Dish.Course.Position()))
         {
+            // An extra is groceries chosen by the family: without amounts, and always bought.
+            if (dish.IsExtra)
+            {
+                extras.Add(dish);
+                needs.AddRange(NeedsFrom(dish));
+                continue;
+            }
+
             if (recipe is null)
             {
                 without.Add(dish);
@@ -97,7 +111,17 @@ public static partial class ShoppingCalculator
             Dishes = withRecipe,
             NotScaled = notScaled,
             WithoutIngredients = without,
+            Extras = extras,
         };
+    }
+
+    /// <summary>An extra's groceries as needs without amounts, from "Ekstra" – always bought, even a staple. Nothing for other courses.</summary>
+    public static IEnumerable<GroceryNeed> NeedsFrom(DinnerDto dish)
+    {
+        ArgumentNullException.ThrowIfNull(dish);
+        return dish.ExtraItems
+            .Where(item => !string.IsNullOrWhiteSpace(item))
+            .Select(item => new GroceryNeed(item, null, "", "", ExtraSource, IsFixed: true));
     }
 
     /// <summary>
@@ -304,7 +328,7 @@ public static partial class ShoppingCalculator
         parts.AddRange(texts);
 
         var fixedNeed = needs.FirstOrDefault(n => n.IsFixed);
-        // A fixed item is always bought; else Mambeno decides per ingredient, so "olie til friturestegning" (bought) and "olie"
+        // A fixed item (or an extra's grocery) is always bought; else Mambeno decides per ingredient, so "olie til friturestegning" (bought) and "olie"
         // (a staple) in one line put it on the list.
         var isStaple = fixedNeed is null && needs.All(n => StapleRules.IsStaple(n.Name, identity, stapleIndex));
         return new ShoppingLine

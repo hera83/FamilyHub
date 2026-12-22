@@ -45,6 +45,12 @@ public sealed record ShoppingList
     /// <summary>Dishes without ingredients: the family's own ("Rester") and recipes no longer in the book.</summary>
     public IReadOnlyList<DinnerDto> WithoutIngredients { get; init; } = [];
 
+    /// <summary>
+    /// The days' extras (vegetables to nibble on) whose groceries are on the list without amounts, from "Ekstra", in the week's order.
+    /// Not in <see cref="Dishes"/> or <see cref="WithoutIngredients"/>.
+    /// </summary>
+    public IReadOnlyList<DinnerDto> Extras { get; init; } = [];
+
     /// <summary>Lines not crossed out.</summary>
     public int Remaining => Lines.Count(l => !l.IsDone);
 }

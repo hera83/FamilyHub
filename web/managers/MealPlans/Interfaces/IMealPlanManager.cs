@@ -31,7 +31,7 @@ public interface IMealPlanManager
 
     /// <summary>
     /// The dishes in [<paramref name="from"/>, <paramref name="toExclusive"/>), by date and in menu order
-    /// (starter, main course, dessert). Days without a plan are left out.
+    /// (starter, main course, dessert, extra). Days without a plan are left out.
     /// </summary>
     Task<IReadOnlyDictionary<DateOnly, IReadOnlyList<DinnerDto>>> GetDishesAsync(DateOnly from, DateOnly toExclusive, CancellationToken cancellationToken = default);
 
@@ -45,8 +45,24 @@ public interface IMealPlanManager
     /// <summary>
     /// Plans a recipe as the day's <paramref name="course"/> – replaces that course if it was planned. A recipe from the recipe book is
     /// planned by its id; a recipe from Mambeno (<c>RecipeDto.MambenoId</c>) is kept whole with the dish and never copied into the book.
+    /// Throws <see cref="ArgumentException"/> for <see cref="DinnerCourse.Extra"/> (use <see cref="PlanExtraAsync"/>).
     /// </summary>
     Task<DinnerDto> PlanRecipeAsync(DateOnly date, DinnerCourse course, RecipeDto recipe, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Plans the day's extra (<see cref="DinnerCourse.Extra"/>): groceries such as vegetables to nibble on, which go on the shopping
+    /// list without amounts. Replaces the day's extra if it had one. The groceries are cleaned (<c>DinnerExtras.Clean</c>), the title is
+    /// made from them (<c>DinnerExtras.Title</c>), and the day's number of people is kept. Throws <see cref="ArgumentException"/> when no
+    /// grocery is left.
+    /// </summary>
+    Task<DinnerDto> PlanExtraAsync(DateOnly date, IEnumerable<string?> items, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The groceries the family has written in an extra themselves – not the suggestions (<c>DinnerExtras.Suggestions</c>) – from
+    /// <c>DinnerExtras.MonthsBack</c> months before <paramref name="today"/> and through the coming weeks, so the picker can offer them
+    /// again. Each once, the latest used first, at most <c>DinnerExtras.MaxItems</c>.
+    /// </summary>
+    Task<IReadOnlyList<string>> GetExtraItemsAsync(DateOnly today, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Plans the recipes (or the family's own dishes, by title) as main courses – AI's proposal – but only on days that still have no
@@ -64,7 +80,10 @@ public interface IMealPlanManager
     /// </summary>
     Task<int> RemoveIfUnchangedAsync(IReadOnlyList<DinnerDto> dishes, CancellationToken cancellationToken = default);
 
-    /// <summary>Plans the family's own dish ("Rester", "Pizza ude") as the day's <paramref name="course"/>. Throws <see cref="ArgumentException"/> without text.</summary>
+    /// <summary>
+    /// Plans the family's own dish ("Rester", "Pizza ude") as the day's <paramref name="course"/>. Throws <see cref="ArgumentException"/>
+    /// without text and for <see cref="DinnerCourse.Extra"/> (use <see cref="PlanExtraAsync"/>).
+    /// </summary>
     Task<DinnerDto> PlanTextAsync(DateOnly date, DinnerCourse course, string title, CancellationToken cancellationToken = default);
 
     /// <summary>Removes one dish right away – the day's other courses stay. Returns it, for "Fortryd" via <see cref="RestoreAsync"/>.</summary>
@@ -74,7 +93,7 @@ public interface IMealPlanManager
     Task<DinnerDto> RestoreAsync(DinnerDto dish, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Moves the whole dinner on <paramref name="from"/> (starter, main course and dessert) to <paramref name="to"/>.
+    /// Moves the whole dinner on <paramref name="from"/> (starter, main course, dessert and extra) to <paramref name="to"/>.
     /// If <paramref name="to"/> already has dishes, the two days swap menus – so a changed schedule never loses a dish.
     /// </summary>
     Task MoveAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default);

@@ -71,6 +71,8 @@ public static partial class GroceryCatalog
         Produce("Spinat", "babyspinat"),
         Produce("Broccoli"),
         Produce("Blomkål"),
+        Produce("Sukkerærter", "sukkerært", "sugarsnaps", "sugar snaps"),
+        Produce("Radiser", "radise"),
         Produce("Porre", "porrer"),
         Produce("Bladselleri", "stangselleri"),
         Produce("Champignoner", "champignon", "svampe"),

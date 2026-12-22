@@ -9,6 +9,9 @@ public class Dinner : EntityBase
     /// <summary>The size of the column with a recipe from Mambeno as JSON (SQLite does not enforce it). A recipe is a few kilobytes.</summary>
     public const int MaxMambenoRecipeLength = 200_000;
 
+    /// <summary>The size of the column with an extra's groceries as JSON (SQLite does not enforce it). 20 names of 60 characters fit.</summary>
+    public const int MaxItemsLength = 2_000;
+
     public DateOnly Date { get; set; }
 
     public DinnerCourse Course { get; set; }
@@ -30,4 +33,10 @@ public class Dinner : EntityBase
     /// family's number. The same on every course of the day, so it follows the menu when days are moved or swapped.
     /// </summary>
     public int? Servings { get; set; }
+
+    /// <summary>
+    /// The groceries of an extra (<see cref="DinnerCourse.Extra"/>) as a JSON array of names, e.g. <c>["Agurk","Cherrytomater"]</c>.
+    /// They go on the shopping list without amounts. Null for every other course.
+    /// </summary>
+    public string? Items { get; set; }
 }

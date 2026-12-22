@@ -157,13 +157,13 @@ public static class MealPlanRules
     }
 
     /// <summary>
-    /// The course "Tilføj" suggests: the main course first, then dessert (far more common than a starter), then the starter.
-    /// Null when all three are planned.
+    /// The course "Tilføj" suggests: the main course first, then dessert (far more common than a starter), then the extra, then the
+    /// starter. Null when the menu is full.
     /// </summary>
     public static DinnerCourse? NextCourse(IEnumerable<DinnerDto> dishes)
     {
         var free = FreeCourses(dishes);
-        foreach (var course in new[] { DinnerCourse.Main, DinnerCourse.Dessert, DinnerCourse.Starter })
+        foreach (var course in new[] { DinnerCourse.Main, DinnerCourse.Dessert, DinnerCourse.Extra, DinnerCourse.Starter })
         {
             if (free.Contains(course))
             {
@@ -174,9 +174,12 @@ public static class MealPlanRules
         return null;
     }
 
-    /// <summary>The dish that stands for the day (home screen): the main course, else the first one planned.</summary>
+    /// <summary>
+    /// The dish that stands for the day (home screen): the main course, else the first one planned. Never the extra – it is not dinner,
+    /// so a day with only an extra has no headline.
+    /// </summary>
     public static DinnerDto? Headline(IReadOnlyList<DinnerDto> dishes) =>
-        dishes.FirstOrDefault(d => d.Course == DinnerCourse.Main) ?? dishes.FirstOrDefault();
+        dishes.FirstOrDefault(d => d.Course == DinnerCourse.Main) ?? dishes.FirstOrDefault(d => d.Course != DinnerCourse.Extra);
 
     /// <summary>
     /// The recipe book's category that fits a course – "Dessert" for desserts, a "Forret"/"Forretter" category for

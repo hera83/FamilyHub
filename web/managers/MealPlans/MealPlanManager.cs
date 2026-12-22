@@ -13,8 +13,8 @@ using web.Repositories.RecipeBookSnapshots.Dtos;
 namespace web.Managers.MealPlans;
 
 /// <summary>
-/// The family's dinner plan – per day a main course and, if wanted, a starter and a dessert (only dinner; other meals
-/// are not planned). Shared by every screen (singleton): <see cref="Changed"/> tells the others when something is
+/// The family's dinner plan – per day a main course and, if wanted, a starter, a dessert and an extra (groceries such as vegetables
+/// to nibble on; only dinner, other meals are not planned). Shared by every screen (singleton): <see cref="Changed"/> tells the others when something is
 /// planned, moved or removed.
 /// </summary>
 public sealed class MealPlanManager(
@@ -95,7 +95,26 @@ public sealed class MealPlanManager(
     public Task<DinnerDto> PlanRecipeAsync(DateOnly date, DinnerCourse course, RecipeDto recipe, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(recipe);
+        NotExtra(course);
         return SaveAsync(ToDinner(date, course, recipe), cancellationToken);
+    }
+
+    public Task<DinnerDto> PlanExtraAsync(DateOnly date, IEnumerable<string?> items, CancellationToken cancellationToken = default)
+    {
+        var cleaned = DinnerExtras.Clean(items);
+        if (cleaned.Count == 0)
+        {
+            throw new ArgumentException("Vælg mindst én vare.", nameof(items));
+        }
+
+        return SaveAsync(new DinnerDto(date, DinnerCourse.Extra, null, DinnerExtras.Title(cleaned), Items: cleaned), cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<string>> GetExtraItemsAsync(DateOnly today, CancellationToken cancellationToken = default)
+    {
+        // The coming weeks count too: an extra planned for next week was written by the family as well.
+        var dishes = await dinnerRepository.GetRangeAsync(today.AddMonths(-DinnerExtras.MonthsBack), today.AddYears(1), cancellationToken);
+        return DinnerExtras.OwnItems(dishes);
     }
 
     public async Task<IReadOnlyList<DinnerDto>> FillEmptyDaysAsync(IReadOnlyList<PlannedRecipe> recipes, CancellationToken cancellationToken = default)
@@ -184,6 +203,7 @@ public sealed class MealPlanManager(
 
     public Task<DinnerDto> PlanTextAsync(DateOnly date, DinnerCourse course, string title, CancellationToken cancellationToken = default)
     {
+        NotExtra(course);
         var text = MealPlanRules.CleanTitle(title) ?? throw new ArgumentException("Skriv hvad I skal have.", nameof(title));
         return SaveAsync(new DinnerDto(date, course, null, text), cancellationToken);
     }
@@ -240,6 +260,15 @@ public sealed class MealPlanManager(
         }
 
         NotifyChanged();
+    }
+
+    // An extra is groceries, never a recipe or a typed dish: it is planned with PlanExtraAsync.
+    private static void NotExtra(DinnerCourse course)
+    {
+        if (course == DinnerCourse.Extra)
+        {
+            throw new ArgumentException("En ekstra er varer. Brug PlanExtraAsync.", nameof(course));
+        }
     }
 
     // A recipe from Mambeno is kept with the dish, never copied into the recipe book.
