@@ -15,10 +15,10 @@ public sealed record AiReusePlan
     /// <summary>The dishes AI chooses the reused ones from: the least chosen first.</summary>
     public IReadOnlyList<AiReuseCandidate> Offered { get; init; } = [];
 
-    /// <summary>How many dishes from the 12 weeks could be reused at all (not on the meal plan near the week).</summary>
+    /// <summary>How many dishes from the 12 weeks could be reused at all (not on the meal plan from last week to the week after).</summary>
     public int Available { get; init; }
 
-    /// <summary>Dishes on the meal plan from last week's Monday to the end of the week: never suggested.</summary>
+    /// <summary>Dishes on the meal plan from last week's Monday to the end of the week after: never suggested.</summary>
     public IReadOnlySet<AiDishKey> TakenKeys { get; init; } = new HashSet<AiDishKey>();
 
     /// <inheritdoc cref="TakenKeys"/>

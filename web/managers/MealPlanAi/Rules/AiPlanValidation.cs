@@ -26,7 +26,7 @@ public static class AiPlanValidation
     /// offered for reuse is known from the plan,</item>
     /// <item>exactly <see cref="AiReusePlan.Needed"/> dishes come from <see cref="AiReusePlan.Offered"/> – at most that many when
     /// <paramref name="reuseAtMost"/> (the family wants ingredients used, and those go first),</item>
-    /// <item>no other dish is on the meal plan near the week (<see cref="AiReusePlan.TakenKeys"/>) or from the 12 weeks
+    /// <item>no other dish is on the meal plan from last week to the week after (<see cref="AiReusePlan.TakenKeys"/>) or from the 12 weeks
     /// (<see cref="AiReusePlan.RecentKeys"/>), also by title,</item>
     /// <item>and no dish is in the proposal twice.</item>
     /// </list>
@@ -91,7 +91,7 @@ public static class AiPlanValidation
                 }
                 else if (reuse.TakenKeys.Contains(dish.Key) || reuse.TakenTitles.Contains(titleKey))
                 {
-                    errors.Add($"»{title}« står allerede på madplanen i sidste uge eller i ugerne frem til og med denne. Vælg en anden ret til {Day(date, lower: true)}.");
+                    errors.Add($"»{title}« står allerede på madplanen fra sidste uge til og med ugen efter den, der planlægges. Vælg en anden ret til {Day(date, lower: true)}.");
                 }
                 else if (reuse.RecentKeys.Contains(dish.Key) || reuse.RecentTitles.Contains(titleKey))
                 {

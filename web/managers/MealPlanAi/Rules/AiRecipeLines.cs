@@ -92,10 +92,10 @@ public static class AiRecipeLines
 
     /// <summary>
     /// The lines a search gives the agent: at most <paramref name="bookLines"/> of the book's hits, then Mambeno's, at most
-    /// <paramref name="maxLines"/> in all. Dishes the agent may not use are left out: on the meal plan near the week or in the 12 weeks
-    /// (they would be refused) and the ones offered for reuse (the task lists them). A recipe from Mambeno the book has (same title) is
-    /// the book's, and no dish is there twice. <paramref name="random"/> varies the book's hits. The ingredients matching
-    /// <paramref name="first"/> (the family's ingredients) come first on each line.
+    /// <paramref name="maxLines"/> in all. Dishes the agent may not use are left out: on the meal plan from last week to the week
+    /// after or in the 12 weeks (they would be refused) and the ones offered for reuse (the task lists them). A recipe from Mambeno the
+    /// book has (same title) is the book's, and no dish is there twice. <paramref name="random"/> varies the book's hits. The
+    /// ingredients matching <paramref name="first"/> (the family's ingredients) come first on each line.
     /// </summary>
     public static IReadOnlyList<string> Results(
         IReadOnlyList<RecipeDto> bookHits,

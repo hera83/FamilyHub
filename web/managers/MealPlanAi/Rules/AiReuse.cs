@@ -22,8 +22,11 @@ public static class AiReuse
     /// <summary>Last week's Monday: the 12 weeks end the day before, and from here the family has just had the dishes.</summary>
     public static DateOnly RecentFrom(DateOnly today) => MealPlanRules.WeekStart(today).AddDays(-7);
 
-    /// <summary>The meal plan from <see cref="WindowStart"/> to <see cref="ReadThrough"/> is what <see cref="Plan"/> needs.</summary>
-    public static DateOnly ReadThrough(DateOnly week) => MealPlanRules.WeekStart(week).AddDays(6);
+    /// <summary>
+    /// The Sunday of the week after the week containing <paramref name="week"/>: the meal plan from <see cref="WindowStart"/> to here
+    /// is what <see cref="Plan"/> needs, for a dish in the week after is taken too.
+    /// </summary>
+    public static DateOnly ReadThrough(DateOnly week) => MealPlanRules.WeekStart(week).AddDays(13);
 
     /// <summary>
     /// What AI may reuse in the week containing <paramref name="week"/>, filling <paramref name="emptyDays"/> days:
@@ -32,8 +35,9 @@ public static class AiReuse
     /// the sources the family lets AI take from (<paramref name="settings"/>): the book's recipes, Mambeno's recipes and the family's
     /// own dishes without a recipe ("Pizza ude"), numbered "egen:1", "egen:2" in the order offered. Never a book recipe the book no
     /// longer has.</item>
-    /// <item>Taken: everything on the meal plan from last week's Monday to the end of the week – also coming weeks already planned –
-    /// so no dish comes two weeks in a row.</item>
+    /// <item>Taken: everything on the meal plan from last week's Monday to the end of the week after (<see cref="ReadThrough"/>) –
+    /// also coming weeks already planned and the family's own choices – so no dish is in the week before, the same week or the week
+    /// after.</item>
     /// <item>Order: fewest days first, then longest since, then at random (<paramref name="random"/>).</item>
     /// <item>Needed: Genbrug counts the whole week, so the week's main courses that are dishes from the 12 weeks count, whatever their
     /// source; at most the empty days and the candidates there are (the rest become new dishes).</item>
@@ -62,13 +66,14 @@ public static class AiReuse
         var windowStart = WindowStart(today);
         var recentFrom = RecentFrom(today);
         var monday = MealPlanRules.WeekStart(week);
-        var sunday = ReadThrough(week);
+        var sunday = monday.AddDays(6);
+        var takenThrough = ReadThrough(week);
 
         IReadOnlyList<EatenDish> Resolved(Func<DinnerDto, bool> include) =>
             DinnerHistory.Resolve(DinnerHistory.Group(all.Where(include)), recipes);
 
         var recent = Resolved(d => d.Course == DinnerCourse.Main && d.Date >= windowStart && d.Date < recentFrom);
-        var taken = Resolved(d => d.Date >= recentFrom && d.Date <= sunday);
+        var taken = Resolved(d => d.Date >= recentFrom && d.Date <= takenThrough);
         var weekMains = Resolved(d => d.Course == DinnerCourse.Main && d.Date >= monday && d.Date <= sunday);
 
         // An own dish gets its number below, once the order is known.

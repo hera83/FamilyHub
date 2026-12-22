@@ -185,9 +185,11 @@ public sealed partial class MealPlanAiManager
         {
             var now = owner.Clock.Now;
             var today = owner.Clock.Today;
-            var sunday = AiReuse.ReadThrough(monday);
+            var sunday = monday.AddDays(6);
             var from = AiReuse.WindowStart(today) < monday ? AiReuse.WindowStart(today) : monday;
-            var dishes = await owner.Dinners.GetRangeAsync(from, sunday.AddDays(1), token);
+
+            // To the end of the week after: a dish there is taken, so it never comes in two weeks in a row.
+            var dishes = await owner.Dinners.GetRangeAsync(from, AiReuse.ReadThrough(monday).AddDays(1), token);
             weekDishes = [.. dishes.Where(d => d.Date >= monday && d.Date <= sunday)];
             days = AiPlanDays.ToFill(monday, weekDishes, today, TimeOnly.FromDateTime(now.DateTime));
             if (days.Count == 0)
