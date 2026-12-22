@@ -21,15 +21,28 @@ public static class AiRecipeLines
     private const int MaxNameLength = 30;
     private const string Separator = " · ";
 
-    // The recipe book's categories that are not a main course for dinner (case ignored, part of the name).
-    private static readonly string[] NotDinner = ["dessert", "forret", "kage", "bagværk", "brød", "sødt", "søde", "drik", "morgenmad", "snack", "tilbehør"];
+    // A category for dinners has one of these in its name (case ignored): the family's book has "Aftensmad", Mambeno too.
+    private static readonly string[] DinnerWords = ["aftensmad", "hovedret"];
 
-    /// <summary>A recipe in the book that can be a main course for dinner: not in a category for desserts, cakes, starters and so on.</summary>
+    /// <summary>
+    /// A recipe in the book AI may suggest as a new dinner: its category is one for dinners ("Aftensmad", "Hovedretter"). Only dinners –
+    /// a list of what is not a dinner (desserts, cakes, sweets, Christmas sides …) is never complete. No category = not a dinner.
+    /// </summary>
     public static bool IsDinner(RecipeDto recipe)
     {
         ArgumentNullException.ThrowIfNull(recipe);
-        return !NotDinner.Any(word => recipe.Category.Contains(word, StringComparison.OrdinalIgnoreCase));
+        return IsDinnerCategory(recipe.Category);
     }
+
+    /// <summary>A recipe from Mambeno in Mambeno's category for dinners: <paramref name="dinnerCategory"/>, or one named for dinners.</summary>
+    public static bool IsMambenoDinner(MambenoRecipe recipe, int? dinnerCategory)
+    {
+        ArgumentNullException.ThrowIfNull(recipe);
+        return recipe.Categories.Any(c => (dinnerCategory is { } id && c.Id == id) || IsDinnerCategory(c.Name));
+    }
+
+    private static bool IsDinnerCategory(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && DinnerWords.Any(word => name.Contains(word, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// The book's dinners matching every word of <paramref name="query"/> (title, category, notes or an ingredient, case ignored also
@@ -157,10 +170,11 @@ public static class AiRecipeLines
         return Join(Cut(recipe.Title, MaxTitleLength), Facts(recipe));
     }
 
+    // The book's category, unless it is the one for dinners: every new dish is from it, so it only costs tokens (as on Mambeno's lines).
     private static string? Facts(RecipeDto recipe)
     {
         var facts = Join(
-            recipe.Category.Length > 0 && recipe.MambenoId is null ? recipe.Category.Trim() : null,
+            recipe.Category.Length > 0 && recipe.MambenoId is null && !IsDinnerCategory(recipe.Category) ? recipe.Category.Trim() : null,
             Minutes(recipe.TotalTimeMinutes),
             Ingredients(recipe.Ingredients.Select(i => i.Name)));
         return facts.Length > 0 ? facts : null;

@@ -188,6 +188,11 @@ public sealed partial class MealPlanAiManager
             var servings = MealPlanRules.ClampServings((await owner.MealPlanPreferences.GetAsync(token))?.Servings ?? 0);
             var categories = await MambenoAsync((client, t) => client.GetAllCategoriesAsync(new GetAllCategoriesRequestDto(), t));
             mambenoCategory = Inspiration.CategoryFor(DinnerCourse.Main, categories.ToCategories());
+            if (mambenoCategory is null)
+            {
+                // Only dinners: without the category, a search would give desserts, cakes and drinks too, so Mambeno is left out.
+                owner.Log.LogWarning("Mambeno has no category for dinners, so the meal plan proposal uses no new dishes from Mambeno");
+            }
 
             var planned = weekDishes.Where(d => d.Course == DinnerCourse.Main).Select(d => (d.Date, d.Title)).ToList();
             var reuseLines = reuse.Offered.Select(c => AiRecipeLines.Line(c, RecipeOf(c))).ToList();
@@ -268,6 +273,11 @@ public sealed partial class MealPlanAiManager
         /// </summary>
         private async Task<IReadOnlyList<MambenoRecipe>> SearchMambenoAsync(string query, int? maxMinutes)
         {
+            if (mambenoCategory is null)
+            {
+                return [];
+            }
+
             var key = (query.ToLowerInvariant(), maxMinutes);
             var known = mambenoPages.TryGetValue(key, out var pages);
             var page = known ? RandomPage(pages) : 1;
@@ -435,16 +445,27 @@ public sealed partial class MealPlanAiManager
 
         private RecipeDto? FindBook(int id) => book.FirstOrDefault(r => r.Id == id && r.MambenoId is null);
 
+        // A new dish (one not offered for reuse, which the validation looks up itself): from the book only in its category for
+        // dinners, so the model cannot take a cake by its id.
         private string? FindTitle(AiDishKey key) => key.Source == AiDishSource.Book
-            ? FindBook(key.Id)?.Title
+            ? FindBook(key.Id) is { } recipe && AiRecipeLines.IsDinner(recipe) ? recipe.Title : null
             : mambenoRecipes.GetValueOrDefault(key.Id)?.Title;
 
-        /// <summary>A recipe from Mambeno by its id (without servings, which would replace its picture). Null when Mambeno does not have it.</summary>
+        /// <summary>
+        /// A recipe from Mambeno by its id (without servings, which would replace its picture), when the model knows an id it did not
+        /// search for. Null when Mambeno does not have it, or it is not one of Mambeno's dinners – only dinners are suggested.
+        /// </summary>
         private async Task<MambenoRecipe?> FindMambenoAsync(int id)
         {
             if (mambenoRecipes.TryGetValue(id, out var known))
             {
                 return known;
+            }
+
+            if (mambenoCategory is null)
+            {
+                mambenoRecipes[id] = null;
+                return null;
             }
 
             var recipe = await MambenoAsync(async (client, t) =>
@@ -458,6 +479,7 @@ public sealed partial class MealPlanAiManager
                     return null;
                 }
             });
+            recipe = recipe is not null && AiRecipeLines.IsMambenoDinner(recipe, mambenoCategory) ? recipe : null;
             mambenoRecipes[id] = recipe;
             return recipe;
         }

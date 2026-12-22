@@ -27,11 +27,12 @@ public static class AiPrompts
 
     public const string System = """
         Du planlægger aftensmad for en dansk familie. Du har to værktøjer:
-        - search_recipes søger efter hovedretter i familiens opskriftsbog og hos Mambeno og giver én linje pr. ret med id, titel, tid og de vigtigste ingredienser.
+        - search_recipes søger efter aftensmad (hovedretter) i familiens opskriftsbog og hos Mambeno og giver én linje pr. ret med id, titel, tid og de vigtigste ingredienser.
         - submit_plan afleverer dit forslag til ugen: én ret pr. dag. Koden tjekker forslaget og svarer OK eller med fejl, som du skal rette.
 
         Regler:
         - Præcis én hovedret til hver af dagene i opgaven, ingen andre dage.
+        - Kun aftensmad: aldrig desserter, kager, brød, slik, morgenmad eller tilbehør.
         - Brug kun id'er fra søgningen eller fra listen over retter til genbrug, skrevet præcis som der (fx "mambeno:345" eller "bog:12"). Gæt aldrig et id.
         - Ingen ret må stå to gange.
         - Tag præcis det antal retter fra listen over retter til genbrug, som opgaven siger. Tag helst dem øverst, familien har fået dem sjældnest.
@@ -49,7 +50,7 @@ public static class AiPrompts
     public static IReadOnlyList<ToolDefinition> Tools { get; } =
     [
         Tool(SearchTool,
-            $"Søger efter hovedretter til aftensmad i familiens opskriftsbog og hos Mambeno. Giver højst {MealPlanAiRules.SearchLines} linjer: id · titel · kategorier · tid · ingredienser. Retter, der ikke må bruges, er udeladt.",
+            $"Søger efter hovedretter til aftensmad i familiens opskriftsbog og hos Mambeno (kun aftensmad, aldrig desserter, kager eller tilbehør). Giver højst {MealPlanAiRules.SearchLines} linjer: id · titel · kategorier · tid · ingredienser. Retter, der ikke må bruges, er udeladt.",
             """
             {
               "type": "object",
