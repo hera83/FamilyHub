@@ -1,7 +1,8 @@
 @*
     The week's dinners as seven columns, Monday to Sunday – like the calendar's week.
-    Each day shows its dishes in menu order: the main course big (with photo), a starter and a dessert as small cards
-    with their course on top. A day with its own number of people (not the family's) has a small badge above its dishes. Tap a dish to see it; tap an empty day – or the small "Tilføj" under the dishes – to add one.
+    Each day shows its dishes in menu order: the main course big, a starter and a dessert as small cards with their course on top.
+    Every dish has the same picture frame – the photo, or utensils on a soft colour without one (as in Vælg ret) – and the main
+    course's title takes at least two lines with a line under it, so the dishes line up at the same height. A day with its own number of people (not the family's) has a small badge above its dishes. Tap a dish to see it; tap an empty day – or the small "Tilføj" under the dishes – to add one.
     Swipe sideways for the previous/next week. Hold a dish and drag it to another day to move the whole dinner – starter,
     main course and dessert go together; if that day has dishes, the two days swap. The arrows change week too.
     The gestures live in MealPlanWeek.razor.js.
@@ -57,31 +58,29 @@
                             @if (dish.Course == DinnerCourse.Main)
                             {
                                 <span class="mp-dinner" data-course="@dish.Course">
-                                    @if (recipe?.ImageUrl is { } image)
-                                    {
-                                        <img class="mp-dinner__image" src="@image" alt="" loading="lazy" draggable="false" onerror="this.remove()" />
-                                    }
-                                    <span class="mp-dinner__title">@DinnerLook.Title(dish, recipe)</span>
-                                    @if (recipe is not null)
-                                    {
-                                        @if (DinnerLook.Summary(recipe) is { Length: > 0 } summary)
+                                    @* The utensils are seen while the photo loads, if it can't be shown, or when the dish has none. *@
+                                    <span class="mp-dinner__picture" aria-hidden="true">
+                                        <Icon Name="IconName.Utensils" />
+                                        @if (recipe?.ImageUrl is { } image)
                                         {
-                                            <span class="mp-dinner__meta">@summary</span>
+                                            <img class="mp-dinner__image" src="@image" alt="" loading="lazy" draggable="false" onerror="this.remove()" />
                                         }
-                                    }
-                                    else if (!dish.IsFromRecipeBook)
-                                    {
-                                        <span class="mp-dinner__meta">Egen ret</span>
-                                    }
+                                    </span>
+                                    <span class="mp-dinner__title">@DinnerLook.Title(dish, recipe)</span>
+                                    @* Always there (also empty), so every main course has the same lines under its picture. *@
+                                    <span class="mp-dinner__meta">@MetaText(dish, recipe)</span>
                                 </span>
                             }
                             else
                             {
                                 <span class="mp-dinner mp-dinner--side" data-course="@dish.Course">
-                                    @if (recipe?.ImageUrl is { } image)
-                                    {
-                                        <img class="mp-dinner__thumb" src="@image" alt="" loading="lazy" draggable="false" onerror="this.remove()" />
-                                    }
+                                    <span class="mp-dinner__thumb" aria-hidden="true">
+                                        <Icon Name="IconName.Utensils" />
+                                        @if (recipe?.ImageUrl is { } image)
+                                        {
+                                            <img class="mp-dinner__thumb-image" src="@image" alt="" loading="lazy" draggable="false" onerror="this.remove()" />
+                                        }
+                                    </span>
                                     <span class="mp-dinner__text">
                                         <span class="mp-dinner__course">@dish.Course.Label()</span>
                                         <span class="mp-dinner__title">@DinnerLook.Title(dish, recipe)</span>
@@ -192,6 +191,10 @@
 
         return Dishes.ContainsKey(day) ? css + " mp-day--planned" : css;
     }
+
+    // Under the main course: time and category from the recipe, "Egen ret" for the family's own, else nothing.
+    private static string MetaText(DinnerDto dish, RecipeDto? recipe) =>
+        recipe is not null ? DinnerLook.Summary(recipe) : dish.IsFromRecipeBook ? "" : "Egen ret";
 
     private static string AriaLabel(DinnerDto dish, RecipeDto? recipe) =>
         $"{DanishFormatHelper.LongDate(dish.Date)}, {dish.Course.Label().ToLower(DanishFormatHelper.Culture)}: {DinnerLook.Title(dish, recipe)}";
