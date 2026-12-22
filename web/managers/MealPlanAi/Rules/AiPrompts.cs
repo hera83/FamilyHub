@@ -33,7 +33,7 @@ public static class AiPrompts
         Regler:
         - Præcis én hovedret til hver af dagene i opgaven, ingen andre dage.
         - Kun aftensmad: aldrig desserter, kager, brød, slik, morgenmad eller tilbehør.
-        - Brug kun id'er fra søgningen eller fra listen over retter til genbrug, skrevet præcis som der (fx "mambeno:345" eller "bog:12"). Gæt aldrig et id.
+        - Brug kun id'er fra søgningen eller fra listen over retter til genbrug, skrevet præcis som der (fx "mambeno:345", "bog:12" eller "egen:1"). Gæt aldrig et id.
         - Ingen ret må stå to gange.
         - Tag præcis det antal retter fra listen over retter til genbrug, som opgaven siger. Tag helst dem øverst, familien har fået dem sjældnest.
         - Følg familiens ønsker, og sørg for variation i ugen: kød, kylling, fisk, vegetar og pasta, og ikke den samme slags ret to dage i træk.
@@ -105,7 +105,8 @@ public static class AiPrompts
 
     /// <summary>
     /// The job: the week, the days to fill, what is already planned (main courses by title), how many people, the wishes, the dishes
-    /// to reuse (<paramref name="reuseLines"/>, the least chosen first) and how many of them to take.
+    /// to reuse (<paramref name="reuseLines"/>, the least chosen first) and how many of them to take. When the family has switched the
+    /// recipe book or Mambeno off, the search says where it looks.
     /// </summary>
     public static string Task(
         DateOnly week,
@@ -114,7 +115,9 @@ public static class AiPrompts
         int servings,
         string wish,
         int reuseNeeded,
-        IReadOnlyList<string> reuseLines)
+        IReadOnlyList<string> reuseLines,
+        bool searchBook = true,
+        bool searchMambeno = true)
     {
         ArgumentNullException.ThrowIfNull(days);
         ArgumentNullException.ThrowIfNull(planned);
@@ -163,6 +166,13 @@ public static class AiPrompts
         else
         {
             text.AppendLine($"Ingen retter til genbrug: find {newDishes} {(newDishes == 1 ? "ny ret" : "nye retter")} med search_recipes.");
+        }
+
+        if (newDishes > 0 && searchBook != searchMambeno)
+        {
+            text.AppendLine(searchBook
+                ? "search_recipes søger kun i familiens opskriftsbog: familien har valgt Mambeno fra."
+                : "search_recipes søger kun hos Mambeno: familien har valgt opskriftsbogen fra.");
         }
 
         text.Append("Kald submit_plan, når hver dag har en ret.");

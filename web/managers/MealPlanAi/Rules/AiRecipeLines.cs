@@ -24,6 +24,9 @@ public static class AiRecipeLines
     // A category for dinners has one of these in its name (case ignored): the family's book has "Aftensmad", Mambeno too.
     private static readonly string[] DinnerWords = ["aftensmad", "hovedret"];
 
+    /// <summary>What the model is told about the family's own dish: there is nothing more to know.</summary>
+    public const string OwnDishText = "egen ret uden opskrift";
+
     /// <summary>
     /// A recipe in the book AI may suggest as a new dinner: its category is one for dinners ("Aftensmad", "Hovedretter"). Only dinners –
     /// a list of what is not a dinner (desserts, cakes, sweets, Christmas sides …) is never complete. No category = not a dinner.
@@ -149,7 +152,8 @@ public static class AiRecipeLines
 
     /// <summary>
     /// "bog:12 · Lasagne · fået 2 gange, sidst 4. nov. 2029 · Pasta · …" – a dish offered for reuse, with what the book (or the dish's
-    /// saved recipe from Mambeno) says about it when it is known.
+    /// saved recipe from Mambeno) says about it when it is known. The family's own dish says so: "egen:1 · Pizza ude · fået 1 gang,
+    /// sidst … · egen ret uden opskrift".
     /// </summary>
     public static string Line(AiReuseCandidate candidate, RecipeDto? recipe)
     {
@@ -160,7 +164,7 @@ public static class AiRecipeLines
             candidate.Key.Text,
             Cut(recipe?.Title ?? candidate.Title, MaxTitleLength),
             eaten,
-            recipe is null ? null : Facts(recipe));
+            candidate.Key.Source == AiDishSource.Own ? OwnDishText : recipe is null ? null : Facts(recipe));
     }
 
     /// <summary>"Lasagne · Pasta · 1 t 10 min · oksekød, tomat, …" – what the dish is, without the id (for the wish review).</summary>

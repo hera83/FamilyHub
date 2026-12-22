@@ -15,6 +15,15 @@ public sealed record MealPlanAiPreferenceDto
     /// <summary>How many of a week's dinners are dishes the family has had before (0-7).</summary>
     public int ReuseCount { get; init; }
 
+    /// <summary>AI takes dishes from Mambeno: new dinners and Mambeno's dishes from the last 12 weeks.</summary>
+    public bool UseMambeno { get; init; } = true;
+
+    /// <summary>AI takes dishes from the recipe book: new dinners and the book's dishes from the last 12 weeks.</summary>
+    public bool UseRecipeBook { get; init; } = true;
+
+    /// <summary>AI reuses the family's own dishes (no recipe) from the last 12 weeks. Never as new dishes.</summary>
+    public bool UseOwnDishes { get; init; } = true;
+
     /// <summary>The Monday of the last week Sunday's run has planned. Null = none yet.</summary>
     public DateOnly? AutoPlannedThrough { get; init; }
 

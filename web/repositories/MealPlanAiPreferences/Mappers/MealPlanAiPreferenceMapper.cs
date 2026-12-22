@@ -11,6 +11,9 @@ public static class MealPlanAiPreferenceMapper
         AutoSuggest = x.AutoSuggest,
         Wish = x.Wish,
         ReuseCount = x.ReuseCount,
+        UseMambeno = x.UseMambeno,
+        UseRecipeBook = x.UseRecipeBook,
+        UseOwnDishes = x.UseOwnDishes,
         AutoPlannedThrough = x.AutoPlannedThrough,
         LastAutoRun = x.LastAutoRun,
     };
@@ -31,6 +34,9 @@ public static class MealPlanAiPreferenceMapper
         entity.AutoSuggest = dto.AutoSuggest;
         entity.Wish = dto.Wish;
         entity.ReuseCount = dto.ReuseCount;
+        entity.UseMambeno = dto.UseMambeno;
+        entity.UseRecipeBook = dto.UseRecipeBook;
+        entity.UseOwnDishes = dto.UseOwnDishes;
         entity.AutoPlannedThrough = dto.AutoPlannedThrough;
         entity.LastAutoRun = dto.LastAutoRun;
     }

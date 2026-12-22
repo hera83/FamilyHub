@@ -62,7 +62,14 @@ public sealed partial class MealPlanAiManager(
     {
         var preference = await preferenceRepository.GetAsync(cancellationToken) ?? MealPlanAiRules.DefaultPreference;
         var settings = preference.ToSettings();
-        stored = preference with { Wish = settings.Wish, ReuseCount = settings.ReuseCount };
+        stored = preference with
+        {
+            Wish = settings.Wish,
+            ReuseCount = settings.ReuseCount,
+            UseMambeno = settings.UseMambeno,
+            UseRecipeBook = settings.UseRecipeBook,
+            UseOwnDishes = settings.UseOwnDishes,
+        };
         NotifyChanged();
     }
 
@@ -76,7 +83,15 @@ public sealed partial class MealPlanAiManager(
         {
             // The rest of the row (where Sunday's run has got to) is kept as it is. Switched on, the latest Sunday counts as run, so the
             // first run is the coming Sunday (AiSchedule.LatestSunday) – and then plans both next week and the week after.
-            var next = stored with { AutoSuggest = clean.AutoSuggest, Wish = clean.Wish, ReuseCount = clean.ReuseCount };
+            var next = stored with
+            {
+                AutoSuggest = clean.AutoSuggest,
+                Wish = clean.Wish,
+                ReuseCount = clean.ReuseCount,
+                UseMambeno = clean.UseMambeno,
+                UseRecipeBook = clean.UseRecipeBook,
+                UseOwnDishes = clean.UseOwnDishes,
+            };
             if (clean.AutoSuggest && !stored.AutoSuggest)
             {
                 var latest = AiSchedule.LatestSunday(clock.Now, clock.TimeZone);
@@ -93,8 +108,9 @@ public sealed partial class MealPlanAiManager(
         }
 
         // Never the wish itself: only whether there is one.
-        logger.LogInformation("Meal plan AI settings saved: auto-suggest {AutoSuggest}, wish {HasWish}, reuse {ReuseCount}",
-            clean.AutoSuggest, clean.Wish.Length > 0, clean.ReuseCount);
+        logger.LogInformation(
+            "Meal plan AI settings saved: auto-suggest {AutoSuggest}, wish {HasWish}, reuse {ReuseCount}, Mambeno {UseMambeno}, recipe book {UseRecipeBook}, own dishes {UseOwnDishes}",
+            clean.AutoSuggest, clean.Wish.Length > 0, clean.ReuseCount, clean.UseMambeno, clean.UseRecipeBook, clean.UseOwnDishes);
         if (switched)
         {
             // A new start for Sunday's run: no retry from before, and the worker works out when to look again.

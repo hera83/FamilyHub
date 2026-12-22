@@ -121,6 +121,10 @@ public sealed partial class MealPlanAiManager
 
         public int Calls { get; private set; }
 
+        // The book's recipes AI may take as new dishes: none when the family has switched the recipe book off. The whole book is
+        // still used to know the dishes on the meal plan (the taken and the 12 weeks).
+        private IReadOnlyList<RecipeDto> NewFromBook => job.Settings.UseRecipeBook ? book : [];
+
         public int Tokens { get; private set; }
 
         public int LargestPrompt { get; private set; }
@@ -184,14 +188,19 @@ public sealed partial class MealPlanAiManager
                 return;
             }
 
-            reuse = AiReuse.Plan(monday, dishes, book, today, job.Settings.ReuseCount, days.Count, Random.Shared);
+            reuse = AiReuse.Plan(monday, dishes, book, today, job.Settings, days.Count, Random.Shared);
             var servings = MealPlanRules.ClampServings((await owner.MealPlanPreferences.GetAsync(token))?.Servings ?? 0);
-            var categories = await MambenoAsync((client, t) => client.GetAllCategoriesAsync(new GetAllCategoriesRequestDto(), t));
-            mambenoCategory = Inspiration.CategoryFor(DinnerCourse.Main, categories.ToCategories());
-            if (mambenoCategory is null)
+
+            // Mambeno switched off: never asked, and without its category for dinners no search or recipe from it is used.
+            if (job.Settings.UseMambeno)
             {
-                // Only dinners: without the category, a search would give desserts, cakes and drinks too, so Mambeno is left out.
-                owner.Log.LogWarning("Mambeno has no category for dinners, so the meal plan proposal uses no new dishes from Mambeno");
+                var categories = await MambenoAsync((client, t) => client.GetAllCategoriesAsync(new GetAllCategoriesRequestDto(), t));
+                mambenoCategory = Inspiration.CategoryFor(DinnerCourse.Main, categories.ToCategories());
+                if (mambenoCategory is null)
+                {
+                    // Only dinners: without the category, a search would give desserts, cakes and drinks too, so Mambeno is left out.
+                    owner.Log.LogWarning("Mambeno has no category for dinners, so the meal plan proposal uses no new dishes from Mambeno");
+                }
             }
 
             var planned = weekDishes.Where(d => d.Course == DinnerCourse.Main).Select(d => (d.Date, d.Title)).ToList();
@@ -199,7 +208,8 @@ public sealed partial class MealPlanAiManager
             messages =
             [
                 ChatMessage.System(AiPrompts.System),
-                ChatMessage.User(AiPrompts.Task(monday, days, planned, servings, job.Settings.Wish, reuse.Needed, reuseLines)),
+                ChatMessage.User(AiPrompts.Task(monday, days, planned, servings, job.Settings.Wish, reuse.Needed, reuseLines,
+                    searchBook: job.Settings.UseRecipeBook, searchMambeno: job.Settings.UseMambeno)),
             ];
         }
 
@@ -260,9 +270,9 @@ public sealed partial class MealPlanAiManager
         private async Task<string> SearchAsync(string? arguments)
         {
             var (query, maxMinutes) = AiToolArguments.ReadSearch(arguments);
-            var bookHits = AiRecipeLines.SearchBook(book, query, maxMinutes);
+            var bookHits = AiRecipeLines.SearchBook(NewFromBook, query, maxMinutes);
             var mambenoHits = await SearchMambenoAsync(query, maxMinutes);
-            var lines = AiRecipeLines.Results(bookHits, mambenoHits, book, reuse, Random.Shared,
+            var lines = AiRecipeLines.Results(bookHits, mambenoHits, NewFromBook, reuse, Random.Shared,
                 MealPlanAiRules.BookSearchLines, MealPlanAiRules.SearchLines);
             return AiPrompts.SearchResult(query, lines);
         }
@@ -375,7 +385,9 @@ public sealed partial class MealPlanAiManager
         {
             var week = weekDishes.Where(d => d.Course == DinnerCourse.Main)
                 .Select(d => (d.Date, d.RecipeFrom(FindBook) is { } recipe ? AiRecipeLines.Describe(recipe) : d.Title))
-                .Concat(proposal.Dishes.Select(d => (d.Date, AiRecipeLines.Describe(Planned(d).Recipe))))
+                .Concat(proposal.Dishes.Select(d => Planned(d) is var dish && dish.Recipe is { } recipe
+                    ? (d.Date, AiRecipeLines.Describe(recipe))
+                    : (d.Date, dish.Title)))
                 .ToList();
             var answer = await AskAsync(new ChatRequest
             {
@@ -419,37 +431,60 @@ public sealed partial class MealPlanAiManager
             [.. proposal.Dishes.OrderBy(d => d.Date).Select(Planned)];
 
         /// <summary>
-        /// The dish as the meal plan will keep it: the book's recipe, or the recipe from Mambeno (the one saved with the dish before, for
-        /// a reused one). A recipe from Mambeno the book has (same title) is the book's (<see cref="Inspiration.FindInBook"/>).
+        /// The dish as the meal plan will keep it: the book's recipe, the recipe from Mambeno (the one saved with the dish before, for
+        /// a reused one) or the family's own dish by its title. A recipe from Mambeno the book has (same title) is the book's
+        /// (<see cref="Inspiration.FindInBook"/>), when AI may take from the book.
         /// </summary>
         private AiPlannedDish Planned(AiProposedDish dish)
         {
-            if (reuse.Offered.FirstOrDefault(c => c.Key == dish.Key) is { } candidate && RecipeOf(candidate) is { } reused)
+            if (reuse.Offered.FirstOrDefault(c => c.Key == dish.Key) is { } candidate)
             {
-                return new AiPlannedDish(dish.Date, dish.Key, reused);
+                if (candidate.Key.Source == AiDishSource.Own)
+                {
+                    return new AiPlannedDish(dish.Date, dish.Key, null, candidate.Title);
+                }
+
+                if (RecipeOf(candidate) is { } reused)
+                {
+                    return new AiPlannedDish(dish.Date, dish.Key, reused, reused.Title);
+                }
             }
 
             if (dish.Key.Source == AiDishSource.Book)
             {
-                return new AiPlannedDish(dish.Date, dish.Key, FindBook(dish.Key.Id)!);
+                var fromBook = FindBook(dish.Key.Id)!;
+                return new AiPlannedDish(dish.Date, dish.Key, fromBook, fromBook.Title);
             }
 
             var recipe = mambenoRecipes[dish.Key.Id]!;
-            return Inspiration.FindInBook(recipe, book) is { } own
-                ? new AiPlannedDish(dish.Date, AiDishKeys.Of(own), own)
-                : new AiPlannedDish(dish.Date, dish.Key, Inspiration.ToRecipe(recipe));
+            if (Inspiration.FindInBook(recipe, NewFromBook) is { } own)
+            {
+                return new AiPlannedDish(dish.Date, AiDishKeys.Of(own), own, own.Title);
+            }
+
+            var planned = Inspiration.ToRecipe(recipe);
+            return new AiPlannedDish(dish.Date, dish.Key, planned, planned.Title);
         }
 
-        private RecipeDto? RecipeOf(AiReuseCandidate candidate) =>
-            candidate.Key.Source == AiDishSource.Book ? FindBook(candidate.Key.Id) : candidate.MambenoRecipe;
+        private RecipeDto? RecipeOf(AiReuseCandidate candidate) => candidate.Key.Source switch
+        {
+            AiDishSource.Book => FindBook(candidate.Key.Id),
+            AiDishSource.Mambeno => candidate.MambenoRecipe,
+            _ => null,
+        };
 
         private RecipeDto? FindBook(int id) => book.FirstOrDefault(r => r.Id == id && r.MambenoId is null);
 
-        // A new dish (one not offered for reuse, which the validation looks up itself): from the book only in its category for
-        // dinners, so the model cannot take a cake by its id.
-        private string? FindTitle(AiDishKey key) => key.Source == AiDishSource.Book
-            ? FindBook(key.Id) is { } recipe && AiRecipeLines.IsDinner(recipe) ? recipe.Title : null
-            : mambenoRecipes.GetValueOrDefault(key.Id)?.Title;
+        // A new dish (one not offered for reuse, which the validation looks up itself): from the book only when AI may take from it and
+        // only in its category for dinners, so the model cannot take a cake by its id. An own dish is only ever one offered for reuse.
+        private string? FindTitle(AiDishKey key) => key.Source switch
+        {
+            AiDishSource.Book => NewFromBook.FirstOrDefault(r => r.Id == key.Id && r.MambenoId is null) is { } recipe && AiRecipeLines.IsDinner(recipe)
+                ? recipe.Title
+                : null,
+            AiDishSource.Mambeno => mambenoRecipes.GetValueOrDefault(key.Id)?.Title,
+            _ => null,
+        };
 
         /// <summary>
         /// A recipe from Mambeno by its id (without servings, which would replace its picture), when the model knows an id it did not

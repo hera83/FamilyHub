@@ -92,7 +92,7 @@ public class MealPlanAiWorker(
             result = await aiManager.ProposeAsync(job, recipeManager.Recipes, stoppingToken);
             if (result.HasProposal)
             {
-                saved = await mealPlanManager.FillEmptyDaysAsync([.. result.Dishes.Select(d => new PlannedRecipe(d.Date, d.Recipe))], stoppingToken);
+                saved = await mealPlanManager.FillEmptyDaysAsync([.. result.Dishes.Select(d => new PlannedRecipe(d.Date, d.Recipe, d.Title))], stoppingToken);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)

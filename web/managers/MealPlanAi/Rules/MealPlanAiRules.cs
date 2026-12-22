@@ -57,7 +57,7 @@ public static class MealPlanAiRules
     /// <summary>How long the AI server may take to list its models (it answers in well under a second).</summary>
     public static readonly TimeSpan AiCheckTimeout = TimeSpan.FromSeconds(10);
 
-    /// <summary>Switched off, no wishes, 2 reused dinners and nothing planned yet: what a new household starts with.</summary>
+    /// <summary>Switched off, no wishes, 2 reused dinners, all three sources and nothing planned yet: what a new household starts with.</summary>
     public static MealPlanAiPreferenceDto DefaultPreference { get; } = new() { ReuseCount = DefaultReuse };
 
     /// <summary>"Kun nye retter", "2 af 7 aftener".</summary>
@@ -189,6 +189,10 @@ public static class MealPlanAiRules
         {
             Wish = CleanWish(settings.Wish),
             ReuseCount = Math.Clamp(settings.ReuseCount, MinReuse, MaxReuse),
+
+            // The new dishes come from Mambeno or the book, so one of them is always on: with both off, both are on again.
+            UseMambeno = settings.UseMambeno || !settings.UseRecipeBook,
+            UseRecipeBook = settings.UseRecipeBook || !settings.UseMambeno,
         };
     }
 
@@ -200,6 +204,9 @@ public static class MealPlanAiRules
             AutoSuggest = preference.AutoSuggest,
             Wish = preference.Wish,
             ReuseCount = preference.ReuseCount,
+            UseMambeno = preference.UseMambeno,
+            UseRecipeBook = preference.UseRecipeBook,
+            UseOwnDishes = preference.UseOwnDishes,
         }.Normalized();
     }
 }

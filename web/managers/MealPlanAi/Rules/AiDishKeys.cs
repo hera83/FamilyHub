@@ -5,21 +5,23 @@ using web.Repositories.RecipeBookSnapshots.Dtos;
 
 namespace web.Managers.MealPlanAi.Rules;
 
-/// <summary>The dishes AI suggests as text ("bog:12", "mambeno:345") and back – pure functions, unit-tested.</summary>
+/// <summary>The dishes AI suggests as text ("bog:12", "mambeno:345", "egen:1") and back – pure functions, unit-tested.</summary>
 public static class AiDishKeys
 {
     public const string BookPrefix = "bog";
 
     public const string MambenoPrefix = "mambeno";
 
+    public const string OwnPrefix = "egen";
+
     extension(AiDishKey key)
     {
-        /// <summary>"bog:12", "mambeno:345": how the model sees and writes the dish.</summary>
-        public string Text => $"{(key.Source == AiDishSource.Mambeno ? MambenoPrefix : BookPrefix)}:{key.Id.ToString(CultureInfo.InvariantCulture)}";
+        /// <summary>"bog:12", "mambeno:345", "egen:1": how the model sees and writes the dish.</summary>
+        public string Text => $"{Prefix(key.Source)}:{key.Id.ToString(CultureInfo.InvariantCulture)}";
     }
 
     /// <summary>
-    /// Reads a dish the model wrote: "bog:12" or "mambeno:345", also with other case, spaces or a dash ("Bog - 12"). False for
+    /// Reads a dish the model wrote: "bog:12", "mambeno:345" or "egen:1", also with other case, spaces or a dash ("Bog - 12"). False for
     /// anything else, so the agent can say that the id is unknown.
     /// </summary>
     public static bool TryParse(string? text, out AiDishKey key)
@@ -39,6 +41,7 @@ public static class AiDishKeys
         {
             BookPrefix => AiDishSource.Book,
             MambenoPrefix => AiDishSource.Mambeno,
+            OwnPrefix => AiDishSource.Own,
             _ => null,
         };
 
@@ -58,7 +61,10 @@ public static class AiDishKeys
         return recipe.MambenoId is { } mambenoId ? new AiDishKey(AiDishSource.Mambeno, mambenoId) : new AiDishKey(AiDishSource.Book, recipe.Id);
     }
 
-    /// <summary>A dish from the meal plan as AI knows it. Null for the family's own dish ("Rester"), which AI never suggests.</summary>
+    /// <summary>
+    /// A dish from the meal plan as AI knows it. Null for the family's own dish ("Pizza ude"): it has no id, so <c>AiReuse.Plan</c> numbers
+    /// the own dishes it offers, and they are known by their title.
+    /// </summary>
     public static AiDishKey? Of(EatenDish dish)
     {
         ArgumentNullException.ThrowIfNull(dish);
@@ -66,4 +72,11 @@ public static class AiDishKeys
             : dish.MambenoRecipe?.MambenoId is { } mambenoId ? new AiDishKey(AiDishSource.Mambeno, mambenoId)
             : null;
     }
+
+    private static string Prefix(AiDishSource source) => source switch
+    {
+        AiDishSource.Mambeno => MambenoPrefix,
+        AiDishSource.Own => OwnPrefix,
+        _ => BookPrefix,
+    };
 }

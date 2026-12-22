@@ -26,7 +26,10 @@ public interface IMealPlanAiManager
     /// <summary>Reads the settings from app.db (at start-up).</summary>
     Task LoadAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Saves the settings within the limits (<c>MealPlanAiRules</c>) and returns what was saved.</summary>
+    /// <summary>
+    /// Saves the settings within the limits (<c>MealPlanAiRules</c>, at least one of Mambeno and the recipe book on) and returns
+    /// what was saved.
+    /// </summary>
     Task<MealPlanAiSettings> SaveSettingsAsync(MealPlanAiSettings settings, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -41,8 +44,9 @@ public interface IMealPlanAiManager
 
     /// <summary>
     /// Lets the agent find a main course for every empty day of <paramref name="job"/>'s week (from today, today only before 19:00):
-    /// dishes to reuse from the last 12 weeks (<c>AiReuse</c>) and new ones from <paramref name="book"/> (the recipe book, as
-    /// <c>IRecipeManager.Recipes</c> gives it) and Mambeno's dinners. Every proposal keeps the rules (<c>AiPlanValidation</c>), and
+    /// dishes to reuse from the last 12 weeks (<c>AiReuse</c>, also the family's own dishes) and new ones from <paramref name="book"/>
+    /// (the recipe book, as <c>IRecipeManager.Recipes</c> gives it) and Mambeno's dinners – only from the sources switched on in
+    /// the job's settings. Every proposal keeps the rules (<c>AiPlanValidation</c>), and
     /// the wishes are judged by the model. Reads the meal plan and the number of people, saves nothing. One job at a time: a second
     /// waits. Never throws for a server that fails: the result has the <see cref="AiPlanResult.Problem"/>.
     /// </summary>

@@ -101,7 +101,12 @@ public sealed class MealPlanManager(
     public async Task<IReadOnlyList<DinnerDto>> FillEmptyDaysAsync(IReadOnlyList<PlannedRecipe> recipes, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(recipes);
-        var wanted = recipes.Where(r => r?.Recipe is not null).DistinctBy(r => r.Date).OrderBy(r => r.Date).ToList();
+        // A recipe, or an own dish with a title: anything else is left out.
+        var wanted = recipes
+            .Where(r => r is not null && (r.Recipe is not null || MealPlanRules.CleanTitle(r.Title) is not null))
+            .DistinctBy(r => r.Date)
+            .OrderBy(r => r.Date)
+            .ToList();
         if (wanted.Count == 0)
         {
             return [];
@@ -113,7 +118,7 @@ public sealed class MealPlanManager(
         {
             // Read under the lock: a day the family planned while AI worked has a main course now and is left as it is.
             var planned = (await dinnerRepository.GetRangeAsync(wanted[0].Date, wanted[^1].Date.AddDays(1), cancellationToken)).ToLookup(d => d.Date);
-            foreach (var (date, recipe) in wanted)
+            foreach (var (date, recipe, title) in wanted)
             {
                 var day = planned[date].ToList();
                 if (day.Any(d => d.Course == DinnerCourse.Main))
@@ -121,7 +126,9 @@ public sealed class MealPlanManager(
                     continue;
                 }
 
-                var dish = ToDinner(date, DinnerCourse.Main, recipe);
+                var dish = recipe is not null
+                    ? ToDinner(date, DinnerCourse.Main, recipe)
+                    : new DinnerDto(date, DinnerCourse.Main, null, MealPlanRules.CleanTitle(title)!);
                 dish = dish with { Servings = MealPlanRules.ServingsWhenSaved(dish, day) };
                 await dinnerRepository.SaveAsync(dish, cancellationToken);
                 saved.Add(dish);

@@ -18,6 +18,15 @@ public class MealPlanAiPreference : EntityBase
     /// <summary>How many of a week's dinners are dishes the family has had in the last 12 weeks (0-7).</summary>
     public int ReuseCount { get; set; }
 
+    /// <summary>AI takes dishes from Mambeno: new dinners and Mambeno's dishes from the last 12 weeks.</summary>
+    public bool UseMambeno { get; set; } = true;
+
+    /// <summary>AI takes dishes from the recipe book: new dinners and the book's dishes from the last 12 weeks.</summary>
+    public bool UseRecipeBook { get; set; } = true;
+
+    /// <summary>AI reuses the family's own dishes (no recipe) from the last 12 weeks. Never as new dishes.</summary>
+    public bool UseOwnDishes { get; set; } = true;
+
     /// <summary>The Monday of the last week Sunday's run has planned. Null = none yet.</summary>
     public DateOnly? AutoPlannedThrough { get; set; }
 
