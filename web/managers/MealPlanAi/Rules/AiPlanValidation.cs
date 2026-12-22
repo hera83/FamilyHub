@@ -24,13 +24,19 @@ public static class AiPlanValidation
     /// <item>each day to fill has exactly one dish, and no other days are in it,</item>
     /// <item>each dish exists: <paramref name="findTitle"/> gives its title (the book's in the local copy, Mambeno's fetched) – a dish
     /// offered for reuse is known from the plan,</item>
-    /// <item>exactly <see cref="AiReusePlan.Needed"/> dishes come from <see cref="AiReusePlan.Offered"/>,</item>
+    /// <item>exactly <see cref="AiReusePlan.Needed"/> dishes come from <see cref="AiReusePlan.Offered"/> – at most that many when
+    /// <paramref name="reuseAtMost"/> (the family wants ingredients used, and those go first),</item>
     /// <item>no other dish is on the meal plan near the week (<see cref="AiReusePlan.TakenKeys"/>) or from the 12 weeks
     /// (<see cref="AiReusePlan.RecentKeys"/>), also by title,</item>
     /// <item>and no dish is in the proposal twice.</item>
     /// </list>
     /// </summary>
-    public static AiPlanCheck Check(AiPlanProposal proposal, IReadOnlyCollection<DateOnly> days, AiReusePlan reuse, Func<AiDishKey, string?> findTitle)
+    public static AiPlanCheck Check(
+        AiPlanProposal proposal,
+        IReadOnlyCollection<DateOnly> days,
+        AiReusePlan reuse,
+        Func<AiDishKey, string?> findTitle,
+        bool reuseAtMost = false)
     {
         ArgumentNullException.ThrowIfNull(proposal);
         ArgumentNullException.ThrowIfNull(days);
@@ -94,11 +100,12 @@ public static class AiPlanValidation
             }
         }
 
-        if (reused != reuse.Needed)
+        if (reuseAtMost ? reused > reuse.Needed : reused != reuse.Needed)
         {
-            errors.Add(reuse.Needed == 0
-                ? "Forslaget må ikke have retter fra listen over retter til genbrug."
-                : $"Forslaget har {reused} {(reused == 1 ? "ret" : "retter")} fra listen over retter til genbrug, men skal have præcis {reuse.Needed}.");
+            var has = $"Forslaget har {reused} {(reused == 1 ? "ret" : "retter")} fra listen over retter til genbrug";
+            errors.Add(reuse.Needed == 0 ? "Forslaget må ikke have retter fra listen over retter til genbrug."
+                : reuseAtMost ? $"{has}, men må højst have {reuse.Needed}."
+                : $"{has}, men skal have præcis {reuse.Needed}.");
         }
 
         return new AiPlanCheck(errors, reused);

@@ -24,6 +24,9 @@ public static class MealPlanAiRules
 
     public const int MaxWishLength = MealPlanAiPreference.MaxWishLength;
 
+    /// <summary>The most characters of the ingredients the family wants used (the AI button's dialog): a list from the fridge, short enough for a small model.</summary>
+    public const int MaxIngredientsLength = 300;
+
     /// <summary>The most calls to the model for one job – search, proposals and wish reviews together – so a small model never runs in circles.</summary>
     public const int MaxCalls = 20;
 
@@ -64,10 +67,18 @@ public static class MealPlanAiRules
     public static string ReuseText(int count) => count <= 0 ? "Kun nye retter" : $"{count} af 7 aftener";
 
     /// <summary>The wish without spaces around it, with \n line ends and at most <see cref="MaxWishLength"/> characters.</summary>
-    public static string CleanWish(string? wish)
+    public static string CleanWish(string? wish) => Clean(wish, MaxWishLength);
+
+    /// <summary>
+    /// The ingredients the family wants used (the AI button's dialog) without spaces around them, with \n line ends and at most
+    /// <see cref="MaxIngredientsLength"/> characters. Empty = none. Never saved or logged.
+    /// </summary>
+    public static string CleanIngredients(string? ingredients) => Clean(ingredients, MaxIngredientsLength);
+
+    private static string Clean(string? value, int max)
     {
-        var text = (wish ?? string.Empty).Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim();
-        return text.Length <= MaxWishLength ? text : text[..MaxWishLength].TrimEnd();
+        var text = (value ?? string.Empty).Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim();
+        return text.Length <= max ? text : text[..max].TrimEnd();
     }
 
     /// <summary>
@@ -150,12 +161,25 @@ public static class MealPlanAiRules
         if (filled > 0)
         {
             return $"{when} udfyldte AI {filled} {(filled == 1 ? "dag" : "dage")} i {week}."
-                + (outcome.WishesMet ? string.Empty : " Ønskerne er ikke helt opfyldt.");
+                + (NotMetText(outcome) is { } notMet ? " " + notMet : string.Empty);
         }
 
         return outcome.Days == 0
             ? $"{when} havde {week} ingen tomme dage."
             : $"{when} var dagene i {week} allerede udfyldt.";
+    }
+
+    /// <summary>
+    /// What the saved proposal did not meet, or null when it met everything: the family's wishes (Madplan-indstillinger) and the
+    /// ingredients they wanted used (the AI button's dialog).
+    /// </summary>
+    public static string? NotMetText(AiPlanOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        return outcome.WishesMet ? null
+            : !outcome.HasIngredients ? "Ønskerne er ikke helt opfyldt."
+            : outcome.HasWishes ? "Ønskerne og råvarerne er ikke helt opfyldt."
+            : "Ikke alle råvarer er brugt.";
     }
 
     /// <summary>"Næste gang søndag 27. dec. kl. 06:00." – Sunday's next run in <paramref name="zone"/>.</summary>

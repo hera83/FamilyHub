@@ -12,10 +12,13 @@ public sealed record AiPlanResult
     /// <summary>The days that were empty when the job started.</summary>
     public IReadOnlyList<DateOnly> Days { get; init; } = [];
 
-    /// <summary>The proposal follows the family's wishes as the model judged it (also true when there are no wishes).</summary>
+    /// <summary>
+    /// The proposal follows the family's wishes and uses the ingredients they wanted used, as the model judged it (also true when
+    /// there are neither).
+    /// </summary>
     public bool WishesMet { get; init; }
 
-    /// <summary>The wishes the best proposal did not meet, as the model wrote them (Danish). Never logged.</summary>
+    /// <summary>The wishes and ingredients the best proposal did not meet, as the model wrote them (Danish). Never logged.</summary>
     public IReadOnlyList<string> WishProblems { get; init; } = [];
 
     /// <summary>Why there is no proposal. Null = <see cref="Dishes"/> fills the empty days (or there were none).</summary>

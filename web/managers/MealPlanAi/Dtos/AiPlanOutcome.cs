@@ -21,8 +21,14 @@ public sealed record AiPlanOutcome
     /// <summary>The dishes saved: only on days that were still empty when the proposal was done.</summary>
     public IReadOnlyList<DinnerDto> Saved { get; init; } = [];
 
-    /// <summary>The proposal met the family's wishes (true without wishes).</summary>
+    /// <summary>The proposal met the family's wishes and used the ingredients (true without either).</summary>
     public bool WishesMet { get; init; }
+
+    /// <summary>The job had the family's wishes (Madplan-indstillinger).</summary>
+    public bool HasWishes { get; init; }
+
+    /// <summary>The job had ingredients the family wanted used (the AI button's dialog).</summary>
+    public bool HasIngredients { get; init; }
 
     /// <summary>Why nothing was saved. Null = the proposal was saved (or there were no empty days).</summary>
     public AiPlanProblem? Problem { get; init; }

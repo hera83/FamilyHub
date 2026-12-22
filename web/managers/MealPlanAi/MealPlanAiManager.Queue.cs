@@ -17,8 +17,8 @@ namespace web.Managers.MealPlanAi;
 public sealed partial class MealPlanAiManager
 {
     private readonly Lock queueLock = new();
-    private readonly List<(DateOnly Week, AiPlanTrigger Trigger)> queue = [];
-    private (DateOnly Week, AiPlanTrigger Trigger)? current;
+    private readonly List<(DateOnly Week, AiPlanTrigger Trigger, string Ingredients)> queue = [];
+    private (DateOnly Week, AiPlanTrigger Trigger, string Ingredients)? current;
 
     // Wakes the worker: a job asked for, or AI-autoforslag switched on or off.
     private readonly SemaphoreSlim wake = new(0, 1);
@@ -76,9 +76,12 @@ public sealed partial class MealPlanAiManager
         }
     }
 
-    public bool Request(DateOnly week, AiPlanTrigger trigger)
+    public bool Request(DateOnly week, AiPlanTrigger trigger, string? ingredients = null)
     {
         var monday = MealPlanRules.WeekStart(week);
+
+        // Only the AI button has ingredients: Sunday's run fills the week as it always has.
+        var text = trigger == AiPlanTrigger.Button ? MealPlanAiRules.CleanIngredients(ingredients) : string.Empty;
         lock (queueLock)
         {
             if (current?.Week == monday || queue.Any(job => job.Week == monday))
@@ -86,10 +89,12 @@ public sealed partial class MealPlanAiManager
                 return false;
             }
 
-            queue.Add((monday, trigger));
+            queue.Add((monday, trigger, text));
         }
 
-        logger.LogInformation("Meal plan AI proposal for the week of {Week} asked for ({Trigger})", monday, trigger);
+        // Never the ingredients themselves: they are the family's own words.
+        logger.LogInformation("Meal plan AI proposal for the week of {Week} asked for ({Trigger}), ingredients {HasIngredients}",
+            monday, trigger, text.Length > 0);
         Wake();
         NotifyChanged();
         return true;
@@ -140,7 +145,7 @@ public sealed partial class MealPlanAiManager
                 }
 
                 current = next;
-                job = new AiPlanJob(next.Week, next.Trigger, Settings);
+                job = new AiPlanJob(next.Week, next.Trigger, Settings, next.Ingredients);
                 return true;
             }
         }
@@ -165,6 +170,8 @@ public sealed partial class MealPlanAiManager
             Days = result.Days.Count,
             Saved = saved,
             WishesMet = result.WishesMet,
+            HasWishes = job.Settings.Wish.Trim().Length > 0,
+            HasIngredients = job.Ingredients.Trim().Length > 0,
             Problem = result.Problem,
             RetryAt = retry ? now + MealPlanAiRules.RetryInterval : null,
         };

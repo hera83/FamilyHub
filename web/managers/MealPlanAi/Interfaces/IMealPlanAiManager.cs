@@ -69,9 +69,11 @@ public interface IMealPlanAiManager
 
     /// <summary>
     /// Asks AI to fill the empty days of the week (any day of it). False when the week is already waiting or being filled. Wakes the
-    /// worker and sends <see cref="Changed"/>.
+    /// worker and sends <see cref="Changed"/>. <paramref name="ingredients"/> is what the family has and wants used (the AI button's
+    /// dialog, cleaned by <c>MealPlanAiRules.CleanIngredients</c>), only for <see cref="AiPlanTrigger.Button"/>: kept in the queue in
+    /// memory with the week, never saved or logged.
     /// </summary>
-    bool Request(DateOnly week, AiPlanTrigger trigger);
+    bool Request(DateOnly week, AiPlanTrigger trigger, string? ingredients = null);
 
     /// <summary>Completes when a job is asked for or AI-autoforslag is switched (the worker's wait).</summary>
     Task WaitForRequestAsync(CancellationToken cancellationToken);

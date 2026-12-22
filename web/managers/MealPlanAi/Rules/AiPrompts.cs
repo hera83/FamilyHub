@@ -35,14 +35,16 @@ public static class AiPrompts
         - Kun aftensmad: aldrig desserter, kager, brød, slik, morgenmad eller tilbehør.
         - Brug kun id'er fra søgningen eller fra listen over retter til genbrug, skrevet præcis som der (fx "mambeno:345", "bog:12" eller "egen:1"). Gæt aldrig et id.
         - Ingen ret må stå to gange.
-        - Tag præcis det antal retter fra listen over retter til genbrug, som opgaven siger. Tag helst dem øverst, familien har fået dem sjældnest.
+        - Tag det antal retter fra listen over retter til genbrug, som opgaven siger. Tag helst dem øverst, familien har fået dem sjældnest.
+        - Har familien råvarer, de gerne vil have brugt, så søg på hver råvare med et kort ord (fx "kylling" for kyllingeinderlår eller "spidskål"), og vælg retter, hvor råvarerne er blandt ingredienserne.
         - Følg familiens ønsker, og sørg for variation i ugen: kød, kylling, fisk, vegetar og pasta, og ikke den samme slags ret to dage i træk.
         - Søg med ét eller to korte ord ad gangen (fx "pasta", "fisk", "kylling", "suppe", "vegetar"), og søg flere gange med forskellige ord.
         - Svar kun med værktøjskald, ikke med tekst.
         """;
 
     public const string ReviewSystem = """
-        Du vurderer, om en uges aftensmad opfylder en dansk families ønsker. Et ønske er opfyldt, hvis retterne rimeligt lever op til det.
+        Du vurderer, om en uges aftensmad opfylder en dansk families ønsker og bruger de råvarer, familien gerne vil have brugt. Et ønske er opfyldt, hvis retterne rimeligt lever op til det.
+        En råvare er brugt, hvis mindst én ret har den eller samme slags blandt ingredienserne (fx kylling eller kyllingebryst for kyllingeinderlår).
         Ønsker, der ikke handler om aftensmaden i denne uge, tæller som opfyldt. Svar kun med JSON.
         """;
 
@@ -106,7 +108,9 @@ public static class AiPrompts
     /// <summary>
     /// The job: the week, the days to fill, what is already planned (main courses by title), how many people, the wishes, the dishes
     /// to reuse (<paramref name="reuseLines"/>, the least chosen first) and how many of them to take. When the family has switched the
-    /// recipe book or Mambeno off, the search says where it looks.
+    /// recipe book or Mambeno off, the search says where it looks. With <paramref name="ingredients"/> (what the family has and wants
+    /// used) the task asks for dishes with them, and the dishes to reuse are at most <paramref name="reuseNeeded"/>, so the ingredients
+    /// go first (<c>AiPlanValidation.Check</c> with <c>reuseAtMost</c>).
     /// </summary>
     public static string Task(
         DateOnly week,
@@ -117,7 +121,8 @@ public static class AiPrompts
         int reuseNeeded,
         IReadOnlyList<string> reuseLines,
         bool searchBook = true,
-        bool searchMambeno = true)
+        bool searchMambeno = true,
+        string ingredients = "")
     {
         ArgumentNullException.ThrowIfNull(days);
         ArgumentNullException.ThrowIfNull(planned);
@@ -148,9 +153,31 @@ public static class AiPrompts
             ? "Familien har ingen særlige ønsker."
             : $"Familiens ønsker:\n{wish.Trim()}");
 
+        var hasIngredients = !string.IsNullOrWhiteSpace(ingredients);
+        if (hasIngredients)
+        {
+            text.AppendLine();
+            text.AppendLine("Råvarer, familien har og gerne vil have brugt i ugens retter:");
+            text.AppendLine(ingredients.Trim());
+            text.AppendLine("Find retter, hvor råvarerne er blandt ingredienserne: hver råvare i mindst én ret. Er der flere råvarer end dage, så brug flere råvarer i samme ret.");
+        }
+
         text.AppendLine();
         var newDishes = Math.Max(0, days.Count - reuseNeeded);
-        if (reuseNeeded > 0)
+        if (reuseNeeded > 0 && hasIngredients)
+        {
+            text.AppendLine($"Retter til genbrug: tag op til {reuseNeeded} fra listen (familien har fået dem før, de sjældneste øverst). Råvarerne går forud, så tag færre, hvis det skal til for at bruge dem:");
+            foreach (var line in reuseLines)
+            {
+                text.AppendLine($"- {line}");
+            }
+
+            text.AppendLine();
+            text.AppendLine(newDishes > 0
+                ? $"Find mindst {newDishes} {(newDishes == 1 ? "ny ret" : "nye retter")} med search_recipes, og flere, hvis det skal til for at bruge råvarerne."
+                : "Søg efter retter med råvarerne med search_recipes, og tag dem i stedet for retter fra listen, hvis det skal til for at bruge råvarerne.");
+        }
+        else if (reuseNeeded > 0)
         {
             text.AppendLine($"Retter til genbrug: tag præcis {reuseNeeded} fra listen (familien har fået dem før, de sjældneste øverst):");
             foreach (var line in reuseLines)
@@ -168,7 +195,7 @@ public static class AiPrompts
             text.AppendLine($"Ingen retter til genbrug: find {newDishes} {(newDishes == 1 ? "ny ret" : "nye retter")} med search_recipes.");
         }
 
-        if (newDishes > 0 && searchBook != searchMambeno)
+        if ((newDishes > 0 || hasIngredients) && searchBook != searchMambeno)
         {
             text.AppendLine(searchBook
                 ? "search_recipes søger kun i familiens opskriftsbog: familien har valgt Mambeno fra."
@@ -197,12 +224,18 @@ public static class AiPrompts
             + "\nRet fejlene, og aflever hele ugen igen med submit_plan.";
     }
 
-    /// <summary>The answer when the proposal keeps the rules, but not the family's wishes.</summary>
-    public static string WishesNotMet(IReadOnlyList<string> problems)
+    /// <summary>
+    /// The answer when the proposal keeps the rules, but not the family's wishes, or does not use the ingredients they wanted used
+    /// (<paramref name="wishes"/> and <paramref name="ingredients"/>: what the job had).
+    /// </summary>
+    public static string WishesNotMet(IReadOnlyList<string> problems, bool wishes = true, bool ingredients = false)
     {
         ArgumentNullException.ThrowIfNull(problems);
         var list = problems.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => "- " + p.Trim()).ToList();
-        return "Forslaget overholder reglerne, men ikke familiens ønsker:\n"
+        var what = !ingredients ? "men ikke familiens ønsker"
+            : wishes ? "men ikke familiens ønsker og råvarer"
+            : "men bruger ikke alle familiens råvarer";
+        return $"Forslaget overholder reglerne, {what}:\n"
             + (list.Count > 0 ? string.Join("\n", list) : "- Læs ønskerne igen.")
             + "\nSøg efter retter, der passer bedre, og aflever hele ugen igen med submit_plan.";
     }
@@ -210,14 +243,30 @@ public static class AiPrompts
     public static string UnknownTool(string? name) =>
         $"Værktøjet »{name}« findes ikke. Brug search_recipes eller submit_plan.";
 
-    /// <summary>The wish review's task: the wishes and the whole week's dinners (<paramref name="week"/>: a line per day).</summary>
-    public static string ReviewTask(string wish, IReadOnlyList<(DateOnly Date, string Line)> week)
+    /// <summary>
+    /// The wish review's task: the wishes, the ingredients the family wants used, and the whole week's dinners (<paramref name="week"/>:
+    /// a line per day). Either of the first two may be empty.
+    /// </summary>
+    public static string ReviewTask(string wish, IReadOnlyList<(DateOnly Date, string Line)> week, string ingredients = "")
     {
         ArgumentNullException.ThrowIfNull(week);
         var text = new StringBuilder();
-        text.AppendLine("Familiens ønsker:");
-        text.AppendLine(wish.Trim());
-        text.AppendLine();
+        var hasWish = !string.IsNullOrWhiteSpace(wish);
+        var hasIngredients = !string.IsNullOrWhiteSpace(ingredients);
+        if (hasWish)
+        {
+            text.AppendLine("Familiens ønsker:");
+            text.AppendLine(wish.Trim());
+            text.AppendLine();
+        }
+
+        if (hasIngredients)
+        {
+            text.AppendLine("Råvarer, der skal bruges i ugens retter (hver i mindst én ret):");
+            text.AppendLine(ingredients.Trim());
+            text.AppendLine();
+        }
+
         text.AppendLine("Ugens aftensmad:");
         foreach (var (date, line) in week.OrderBy(w => w.Date))
         {
@@ -225,7 +274,11 @@ public static class AiPrompts
         }
 
         text.AppendLine();
-        text.Append("""Opfylder ugen ønskerne? Svar med {"opfyldt": true eller false, "problemer": [korte danske sætninger om det, der mangler]}.""");
+        var question = hasIngredients && !hasWish ? "Bruger ugen alle råvarerne?"
+            : hasIngredients ? "Opfylder ugen ønskerne, og bruger den alle råvarerne?"
+            : "Opfylder ugen ønskerne?";
+        text.Append(question);
+        text.Append(""" Svar med {"opfyldt": true eller false, "problemer": [korte danske sætninger om det, der mangler]}.""");
         return text.ToString();
     }
 

@@ -56,7 +56,7 @@ public static class AiButtonLook
         var saved = outcome.Saved.Count;
         if (saved > 0)
         {
-            return (ToastLevel.Success, $"AI har udfyldt {Days(saved, "dag", "dage")}", outcome.WishesMet ? null : "Ønskerne er ikke helt opfyldt.");
+            return (ToastLevel.Success, $"AI har udfyldt {Days(saved, "dag", "dage")}", MealPlanAiRules.NotMetText(outcome));
         }
 
         return outcome.Days == 0

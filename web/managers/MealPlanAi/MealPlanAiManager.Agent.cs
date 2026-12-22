@@ -39,7 +39,8 @@ public sealed partial class MealPlanAiManager
         ArgumentNullException.ThrowIfNull(job);
         ArgumentNullException.ThrowIfNull(book);
         var monday = MealPlanRules.WeekStart(job.Week);
-        var run = new AgentRun(this, job with { Settings = job.Settings.Normalized() }, monday, book);
+        var cleaned = job with { Settings = job.Settings.Normalized(), Ingredients = MealPlanAiRules.CleanIngredients(job.Ingredients) };
+        var run = new AgentRun(this, cleaned, monday, book);
 
         await agentGate.WaitAsync(cancellationToken);
         var stopwatch = Stopwatch.StartNew();
@@ -67,12 +68,12 @@ public sealed partial class MealPlanAiManager
 
         result = result with { Elapsed = stopwatch.Elapsed };
 
-        // Never the wishes, the task, the model's answers or titles: only numbers and yes/no.
+        // Never the wishes, the ingredients, the task, the model's answers or titles: only numbers and yes/no.
         logger.LogInformation(
             "Meal plan AI proposal for the week of {Week} ({Trigger}): {Days} days to fill, {Calls} calls, {Seconds:0} s, {Tokens} tokens " +
-            "(largest prompt {PromptTokens}), proposal {HasProposal}, wishes met {WishesMet}, limit reached {Limit}, problem {Problem}",
+            "(largest prompt {PromptTokens}), ingredients {HasIngredients}, proposal {HasProposal}, wishes met {WishesMet}, limit reached {Limit}, problem {Problem}",
             monday, job.Trigger, result.Days.Count, result.Calls, result.Elapsed.TotalSeconds, result.Tokens, run.LargestPrompt,
-            result.HasProposal, result.WishesMet, run.Limit, result.Problem);
+            run.HasIngredients, result.HasProposal, result.WishesMet, run.Limit, result.Problem);
 
         SetStatus(new AiPlanStatus { Week = monday, Trigger = job.Trigger, Calls = result.Calls, Problem = result.Problem });
         return result;
@@ -120,6 +121,12 @@ public sealed partial class MealPlanAiManager
         private AiPlanProblem? stopped;
 
         public int Calls { get; private set; }
+
+        /// <summary>The family wants ingredients used (the AI button's dialog): the task asks for them, and the review judges them.</summary>
+        public bool HasIngredients => job.Ingredients.Length > 0;
+
+        // The words of the ingredients: the matching ingredients come first on a dish's line, so the model can see them.
+        private readonly IReadOnlyList<string> ingredientWords = AiRecipeLines.IngredientWords(job.Ingredients);
 
         // The book's recipes AI may take as new dishes: none when the family has switched the recipe book off. The whole book is
         // still used to know the dishes on the meal plan (the taken and the 12 weeks).
@@ -204,12 +211,12 @@ public sealed partial class MealPlanAiManager
             }
 
             var planned = weekDishes.Where(d => d.Course == DinnerCourse.Main).Select(d => (d.Date, d.Title)).ToList();
-            var reuseLines = reuse.Offered.Select(c => AiRecipeLines.Line(c, RecipeOf(c))).ToList();
+            var reuseLines = reuse.Offered.Select(c => AiRecipeLines.Line(c, RecipeOf(c), ingredientWords)).ToList();
             messages =
             [
                 ChatMessage.System(AiPrompts.System),
                 ChatMessage.User(AiPrompts.Task(monday, days, planned, servings, job.Settings.Wish, reuse.Needed, reuseLines,
-                    searchBook: job.Settings.UseRecipeBook, searchMambeno: job.Settings.UseMambeno)),
+                    searchBook: job.Settings.UseRecipeBook, searchMambeno: job.Settings.UseMambeno, ingredients: job.Ingredients)),
             ];
         }
 
@@ -273,7 +280,7 @@ public sealed partial class MealPlanAiManager
             var bookHits = AiRecipeLines.SearchBook(NewFromBook, query, maxMinutes);
             var mambenoHits = await SearchMambenoAsync(query, maxMinutes);
             var lines = AiRecipeLines.Results(bookHits, mambenoHits, NewFromBook, reuse, Random.Shared,
-                MealPlanAiRules.BookSearchLines, MealPlanAiRules.SearchLines);
+                MealPlanAiRules.BookSearchLines, MealPlanAiRules.SearchLines, ingredientWords);
             return AiPrompts.SearchResult(query, lines);
         }
 
@@ -337,13 +344,14 @@ public sealed partial class MealPlanAiManager
                 await FindMambenoAsync(key.Id);
             }
 
-            var check = AiPlanValidation.Check(proposal, days, reuse, FindTitle);
+            // With ingredients, Genbrug is a ceiling: the ingredients go first.
+            var check = AiPlanValidation.Check(proposal, days, reuse, FindTitle, reuseAtMost: HasIngredients);
             if (readErrors.Count > 0 || !check.IsValid)
             {
                 return AiPrompts.Rejected([.. readErrors, .. check.Errors]);
             }
 
-            if (job.Settings.Wish.Length == 0)
+            if (job.Settings.Wish.Length == 0 && !HasIngredients)
             {
                 accepted = proposal;
                 return AiPrompts.Accepted;
@@ -365,7 +373,7 @@ public sealed partial class MealPlanAiManager
             }
 
             Keep(proposal, review.Problems, review.Problems.Count);
-            return AiPrompts.WishesNotMet(review.Problems);
+            return AiPrompts.WishesNotMet(review.Problems, wishes: job.Settings.Wish.Length > 0, ingredients: HasIngredients);
         }
 
         // The best valid proposal so far: the fewest wishes not met, the first of equals.
@@ -378,21 +386,22 @@ public sealed partial class MealPlanAiManager
         }
 
         /// <summary>
-        /// The model's judgement of the whole week (what was already planned and the proposal) against the wishes, as JSON with
-        /// temperature 0. Null when the answer cannot be read: the proposal keeps the rules, so it is used.
+        /// The model's judgement of the whole week (what was already planned and the proposal) against the wishes and the ingredients the
+        /// family wants used (then with more of each dish's ingredients), as JSON with temperature 0. Null when the answer cannot be
+        /// read: the proposal keeps the rules, so it is used.
         /// </summary>
         private async Task<AiWishReview?> ReviewAsync(AiPlanProposal proposal)
         {
             var week = weekDishes.Where(d => d.Course == DinnerCourse.Main)
-                .Select(d => (d.Date, d.RecipeFrom(FindBook) is { } recipe ? AiRecipeLines.Describe(recipe) : d.Title))
+                .Select(d => (d.Date, d.RecipeFrom(FindBook) is { } recipe ? AiRecipeLines.Describe(recipe, HasIngredients) : d.Title))
                 .Concat(proposal.Dishes.Select(d => Planned(d) is var dish && dish.Recipe is { } recipe
-                    ? (d.Date, AiRecipeLines.Describe(recipe))
+                    ? (d.Date, AiRecipeLines.Describe(recipe, HasIngredients))
                     : (d.Date, dish.Title)))
                 .ToList();
             var answer = await AskAsync(new ChatRequest
             {
                 Model = setup.Model,
-                Messages = [ChatMessage.System(AiPrompts.ReviewSystem), ChatMessage.User(AiPrompts.ReviewTask(job.Settings.Wish, week))],
+                Messages = [ChatMessage.System(AiPrompts.ReviewSystem), ChatMessage.User(AiPrompts.ReviewTask(job.Settings.Wish, week, job.Ingredients))],
                 Temperature = 0,
                 ResponseFormat = new ResponseFormatDto { Type = "json_schema", JsonSchema = AiPrompts.ReviewSchema },
             });

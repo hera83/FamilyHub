@@ -17,6 +17,18 @@ public static class AiRecipeLines
     /// <summary>The most ingredient names on a line.</summary>
     public const int MaxIngredients = 5;
 
+    /// <summary>The most ingredient names per dish in the wish review when the family wants ingredients used: so it can see them.</summary>
+    public const int MaxReviewIngredients = 15;
+
+    // Words in the family's ingredients that say nothing about what the ingredient is ("lidt hakket svinekød fra fryseren").
+    private static readonly HashSet<string> FillerWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "og", "eller", "samt", "også", "med", "fra", "til", "har", "der", "som", "skal", "gerne", "vil", "bruge", "bruges", "brugt",
+        "lidt", "noget", "nogle", "nogen", "rest", "rester", "resten", "halv", "halvt", "hel", "helt", "hele", "pakke", "pakker",
+        "pose", "poser", "bakke", "bakker", "dåse", "dåser", "glas", "stk", "gram", "kilo", "liter", "frisk", "friske", "frossen",
+        "frosne", "hakket", "hakkede", "fryseren", "køleskabet", "frysen", "køl", "vores", "jeg", "vi",
+    };
+
     private const int MaxTitleLength = 80;
     private const int MaxNameLength = 30;
     private const string Separator = " · ";
@@ -69,10 +81,21 @@ public static class AiRecipeLines
             .Select(w => w.Trim('"', '\'', '.', '»', '«', '(', ')')).Where(w => w.Length > 0)];
 
     /// <summary>
+    /// The words of the ingredients the family wants used, to show the matching ingredients first on a dish's line: "lidt hakket
+    /// svinekød og et spidskål" gives "svinekød" and "spidskål". Filler words, numbers and words under 3 letters are left out.
+    /// </summary>
+    public static IReadOnlyList<string> IngredientWords(string? ingredients) =>
+        [.. (ingredients ?? string.Empty).Split([' ', '\n', '\t', ',', ';', '/', '.', ':', '-', '+', '&', '!', '?'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(w => w.Trim('"', '\'', '»', '«', '(', ')').ToLower(DanishFormatHelper.Culture))
+            .Where(w => w.Length >= 3 && !w.Any(char.IsDigit) && !FillerWords.Contains(w))
+            .Distinct()];
+
+    /// <summary>
     /// The lines a search gives the agent: at most <paramref name="bookLines"/> of the book's hits, then Mambeno's, at most
     /// <paramref name="maxLines"/> in all. Dishes the agent may not use are left out: on the meal plan near the week or in the 12 weeks
     /// (they would be refused) and the ones offered for reuse (the task lists them). A recipe from Mambeno the book has (same title) is
-    /// the book's, and no dish is there twice. <paramref name="random"/> varies the book's hits.
+    /// the book's, and no dish is there twice. <paramref name="random"/> varies the book's hits. The ingredients matching
+    /// <paramref name="first"/> (the family's ingredients) come first on each line.
     /// </summary>
     public static IReadOnlyList<string> Results(
         IReadOnlyList<RecipeDto> bookHits,
@@ -81,7 +104,8 @@ public static class AiRecipeLines
         AiReusePlan reuse,
         Random random,
         int bookLines,
-        int maxLines)
+        int maxLines,
+        IReadOnlyCollection<string>? first = null)
     {
         ArgumentNullException.ThrowIfNull(bookHits);
         ArgumentNullException.ThrowIfNull(mambenoHits);
@@ -106,7 +130,7 @@ public static class AiRecipeLines
         random.Shuffle(fromBook);
         foreach (var recipe in fromBook.Where(r => Usable(AiDishKeys.Of(r), r.Title)).Take(Math.Max(0, bookLines)))
         {
-            lines.Add(Line(recipe));
+            lines.Add(Line(recipe, first));
         }
 
         foreach (var recipe in mambenoHits)
@@ -120,23 +144,30 @@ public static class AiRecipeLines
             {
                 if (IsDinner(own) && Usable(AiDishKeys.Of(own), own.Title))
                 {
-                    lines.Add(Line(own));
+                    lines.Add(Line(own, first));
                 }
             }
             else if (Usable(new AiDishKey(AiDishSource.Mambeno, recipe.Id), recipe.Title))
             {
-                lines.Add(Line(recipe));
+                lines.Add(Line(recipe, first));
             }
         }
 
         return [.. lines.Take(Math.Max(0, maxLines))];
     }
 
-    /// <summary>"bog:12 · Lasagne · Pasta · 1 t 10 min · oksekød, tomat, …" – a recipe from the book (or kept with a dish).</summary>
-    public static string Line(RecipeDto recipe) => AiDishKeys.Of(recipe).Text + Separator + Describe(recipe);
+    /// <summary>
+    /// "bog:12 · Lasagne · Pasta · 1 t 10 min · oksekød, tomat, …" – a recipe from the book (or kept with a dish). The ingredients
+    /// matching <paramref name="first"/> come first.
+    /// </summary>
+    public static string Line(RecipeDto recipe, IReadOnlyCollection<string>? first = null)
+    {
+        ArgumentNullException.ThrowIfNull(recipe);
+        return Join(AiDishKeys.Of(recipe).Text, Cut(recipe.Title, MaxTitleLength), Facts(recipe, first, MaxIngredients));
+    }
 
-    /// <summary>"mambeno:345 · Pasta med kylling · Pasta, Kylling · 30 min · kylling, pasta, …".</summary>
-    public static string Line(MambenoRecipe recipe)
+    /// <summary>"mambeno:345 · Pasta med kylling · Pasta, Kylling · 30 min · kylling, pasta, …". The ingredients matching <paramref name="first"/> come first.</summary>
+    public static string Line(MambenoRecipe recipe, IReadOnlyCollection<string>? first = null)
     {
         ArgumentNullException.ThrowIfNull(recipe);
         var categories = recipe.Categories.Select(c => c.Name)
@@ -147,15 +178,15 @@ public static class AiRecipeLines
             Cut(recipe.Title, MaxTitleLength),
             categories.Count > 0 ? string.Join(", ", categories) : null,
             Minutes(recipe.TotalTimeMinutes),
-            Ingredients(recipe.Ingredients.Select(i => i.Name)));
+            Ingredients(recipe.Ingredients.Select(i => i.Name), first, MaxIngredients));
     }
 
     /// <summary>
     /// "bog:12 · Lasagne · fået 2 gange, sidst 4. nov. 2029 · Pasta · …" – a dish offered for reuse, with what the book (or the dish's
     /// saved recipe from Mambeno) says about it when it is known. The family's own dish says so: "egen:1 · Pizza ude · fået 1 gang,
-    /// sidst … · egen ret uden opskrift".
+    /// sidst … · egen ret uden opskrift". The ingredients matching <paramref name="first"/> (the family's ingredients) come first.
     /// </summary>
-    public static string Line(AiReuseCandidate candidate, RecipeDto? recipe)
+    public static string Line(AiReuseCandidate candidate, RecipeDto? recipe, IReadOnlyCollection<string>? first = null)
     {
         ArgumentNullException.ThrowIfNull(candidate);
         var times = candidate.Times == 1 ? "fået 1 gang" : $"fået {candidate.Times} gange";
@@ -164,41 +195,55 @@ public static class AiRecipeLines
             candidate.Key.Text,
             Cut(recipe?.Title ?? candidate.Title, MaxTitleLength),
             eaten,
-            candidate.Key.Source == AiDishSource.Own ? OwnDishText : recipe is null ? null : Facts(recipe));
+            candidate.Key.Source == AiDishSource.Own ? OwnDishText : recipe is null ? null : Facts(recipe, first, MaxIngredients));
     }
 
-    /// <summary>"Lasagne · Pasta · 1 t 10 min · oksekød, tomat, …" – what the dish is, without the id (for the wish review).</summary>
-    public static string Describe(RecipeDto recipe)
+    /// <summary>
+    /// "Lasagne · Pasta · 1 t 10 min · oksekød, tomat, …" – what the dish is, without the id (for the wish review). With
+    /// <paramref name="allIngredients"/> (the family wants ingredients used) up to <see cref="MaxReviewIngredients"/> ingredients, so
+    /// the review can see whether they are used.
+    /// </summary>
+    public static string Describe(RecipeDto recipe, bool allIngredients = false)
     {
         ArgumentNullException.ThrowIfNull(recipe);
-        return Join(Cut(recipe.Title, MaxTitleLength), Facts(recipe));
+        return Join(Cut(recipe.Title, MaxTitleLength), Facts(recipe, null, allIngredients ? MaxReviewIngredients : MaxIngredients));
     }
 
     // The book's category, unless it is the one for dinners: every new dish is from it, so it only costs tokens (as on Mambeno's lines).
-    private static string? Facts(RecipeDto recipe)
+    private static string? Facts(RecipeDto recipe, IReadOnlyCollection<string>? first, int max)
     {
         var facts = Join(
             recipe.Category.Length > 0 && recipe.MambenoId is null && !IsDinnerCategory(recipe.Category) ? recipe.Category.Trim() : null,
             Minutes(recipe.TotalTimeMinutes),
-            Ingredients(recipe.Ingredients.Select(i => i.Name)));
+            Ingredients(recipe.Ingredients.Select(i => i.Name), first, max));
         return facts.Length > 0 ? facts : null;
     }
 
     private static string? Minutes(int minutes) =>
         minutes > 0 ? $"{minutes.ToString(CultureInfo.InvariantCulture)} min" : null;
 
-    // Sub-headings ("Dressing:") are left out, and every name only once.
-    private static string? Ingredients(IEnumerable<string> names)
+    // Sub-headings ("Dressing:") are left out, and every name only once. The names matching one of the words in first come first
+    // (else in the recipe's order), so the ingredient the search or the family asked for is on the line.
+    private static string? Ingredients(IEnumerable<string> names, IReadOnlyCollection<string>? first, int max)
     {
-        var list = names.Select(n => n.Trim()).Where(n => n.Length > 0 && !n.EndsWith(':'))
-            .Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxIngredients + 1).Select(n => Cut(n, MaxNameLength)).ToList();
+        var all = names.Select(n => n.Trim()).Where(n => n.Length > 0 && !n.EndsWith(':')).Distinct(StringComparer.OrdinalIgnoreCase);
+        if (first is { Count: > 0 })
+        {
+            all = all.OrderBy(n => first.Any(word => Related(n, word)) ? 0 : 1);
+        }
+
+        var list = all.Take(max + 1).Select(n => Cut(n, MaxNameLength)).ToList();
         if (list.Count == 0)
         {
             return null;
         }
 
-        return list.Count > MaxIngredients ? string.Join(", ", list.Take(MaxIngredients)) + ", …" : string.Join(", ", list);
+        return list.Count > max ? string.Join(", ", list.Take(max)) + ", …" : string.Join(", ", list);
     }
+
+    // "Kyllingeinderlår" for "kylling" and "kylling" for "kyllingeinderlår" (case ignored, also æ, ø and å): only for the order.
+    private static bool Related(string name, string word) =>
+        RecipeSearch.Matches(name, word) || (name.Length >= 4 && RecipeSearch.Matches(word, name));
 
     private static string Join(params string?[] parts) =>
         string.Join(Separator, parts.Where(p => !string.IsNullOrWhiteSpace(p)));
