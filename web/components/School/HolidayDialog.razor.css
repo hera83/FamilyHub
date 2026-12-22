@@ -1,0 +1,23 @@
+.hd-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-5);
+}
+
+/* "Mandag 16. februar – fredag 20. februar · 5 skoledage": the whole holiday in words, under the two days. */
+.hd-form__period {
+    margin: 0;
+    color: var(--hub-text-muted);
+    font-size: var(--hub-text-md);
+}
+
+.hd-form__others {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-3);
+}
+
+.hd-empty {
+    margin: 0;
+    color: var(--hub-text-muted);
+}

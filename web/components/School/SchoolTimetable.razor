@@ -18,9 +18,16 @@
             <th scope="col" class="st-corner"><span class="visually-hidden">Tid</span></th>
             @foreach (var day in SchoolScheduleDto.SchoolDays)
             {
-                <th scope="col" class="st-day @(day == Today ? "st-day--today" : null)">
+                var holiday = View.IsHoliday(day);
+                <th scope="col" class="st-day @(day == Today ? "st-day--today" : null) @(holiday ? "st-day--holiday" : null)">
                     <span class="st-day__name">@ScheduleRules.DayName(day)</span>
-                    <span class="st-day__end hub-numeric">@ScheduleRules.EndText(View.DaySpan(day))</span>
+                    <span class="st-day__end hub-numeric">
+                        @if (holiday)
+                        {
+                            <Icon Name="IconName.Sun" Class="st-day__sun" />
+                        }
+                        @View.EndText(day)
+                    </span>
                 </th>
             }
         </tr>
@@ -47,7 +54,7 @@
                     {
                         var lesson = View.LessonAt(day, period);
                         var cellNow = isNow && day == Today;
-                        <td class="st-cell @(day == Today ? "st-cell--today" : null) @(cellNow ? "st-cell--now" : null)">
+                        <td class="st-cell @(day == Today ? "st-cell--today" : null) @(cellNow ? "st-cell--now" : null) @(View.IsHoliday(day) ? "st-cell--holiday" : null)">
                             @if (Editable)
                             {
                                 <HubPressable Class="st-cell__press" OnClick="() => OnCellClick.InvokeAsync(new TimetableCell(day, period))"

@@ -1,0 +1,17 @@
+.hd-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-2);
+}
+
+.hd-field__heading {
+    font-size: var(--hub-text-md);
+    font-weight: var(--hub-weight-bold);
+}
+
+/* Month and day on one line; under each other when there is no room (a phone). */
+.hd-field__steppers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--hub-space-3);
+}

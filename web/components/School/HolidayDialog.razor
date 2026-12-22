@@ -1,0 +1,190 @@
+@*
+    A child's holidays, opened with the sun next to the gear on "Skole". The list has the holidays that are not over
+    ("15.–19. februar", "5 skoledage · om 3 uger"), each removed at once with "Fortryd". "Tilføj ferie" picks the first
+    and last day with steppers – starting on the week the page shows, Monday to Friday – and can give the same holiday
+    to the other children. Without holidays the dialog opens straight on the form. A holiday added stands in the list
+    and in the timetable, so no message.
+*@
+@inject ISchoolScheduleManager School
+@inject IToastService Toasts
+@inject IHubClock Clock
+
+<HubDialog Open="Open" OpenChanged="OpenChanged" Title="@($"Ferie for {Name}")" Size="DialogSize.Large">
+    <ChildContent>
+        @if (adding)
+        {
+            <div class="hd-form">
+                <HolidayDateField Label="Første feriedag" Value="from" ValueChanged="OnFromChanged" Min="today" Max="LastStart" />
+                <HolidayDateField Label="Sidste feriedag" Value="to" ValueChanged="OnToChanged" Min="from" Max="LastEnd" />
+                <p class="hd-form__period hub-numeric" aria-live="polite">@SchoolHolidays.PeriodText(from, to)</p>
+                @if (Others.Count > 0)
+                {
+                    <div class="hd-form__others">
+                        @foreach (var other in Others)
+                        {
+                            var id = other.Schedule.Id;
+                            <HubSwitch Label="@($"Også for {other.Name}")" Value="also.Contains(id)" ValueChanged="on => SetAlso(id, on)" />
+                        }
+                    </div>
+                }
+            </div>
+        }
+        else if (Holidays is { Count: > 0 } holidays)
+        {
+            <HubList>
+                @foreach (var holiday in holidays)
+                {
+                    var range = SchoolHolidays.RangeText(holiday);
+                    <HubListItem Title="@range" Subtitle="@SchoolHolidays.SummaryText(holiday, today)" Icon="IconName.Sun">
+                        <Trailing>
+                            <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Trash" OnClick="() => RemoveAsync(holiday)"
+                                       ErrorMessage="Ferien blev ikke fjernet" AriaLabel="@($"Fjern ferien {range}")" />
+                        </Trailing>
+                    </HubListItem>
+                }
+            </HubList>
+        }
+        else
+        {
+            <p class="hd-empty">Ingen ferie er skrevet ind.</p>
+        }
+    </ChildContent>
+    <Footer>
+        @if (adding)
+        {
+            <HubButton Variant="ButtonVariant.Quiet" OnClick="Cancel">Annuller</HubButton>
+            <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Plus" OnClick="AddAsync" ErrorMessage="Ferien blev ikke tilføjet">Tilføj</HubButton>
+        }
+        else
+        {
+            <HubButton Variant="ButtonVariant.Quiet" OnClick="() => OpenChanged.InvokeAsync(false)">Luk</HubButton>
+            <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Plus" OnClick="StartAdding">Tilføj ferie</HubButton>
+        }
+    </Footer>
+</HubDialog>
+
+@code {
+    /// <summary>How far ahead the first day of a holiday can lie.</summary>
+    private const int YearsAhead = 2;
+
+    private bool wasOpen;
+    private bool adding;
+    private DateOnly today;
+    private DateOnly from;
+    private DateOnly to;
+    private HashSet<Guid> also = [];
+
+    [Parameter]
+    public bool Open { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> OpenChanged { get; set; }
+
+    /// <summary>The child shown on the page – the holiday is saved on its schedule.</summary>
+    [Parameter, EditorRequired]
+    public SchoolScheduleDto Schedule { get; set; } = default!;
+
+    /// <summary>The child's name as on its tab.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = "";
+
+    /// <summary>The other children's tabs – each gets "Også for <navn>".</summary>
+    [Parameter]
+    public IReadOnlyList<ChildTabs.Tab> Others { get; set; } = [];
+
+    /// <summary>Monday of the week shown – the form starts on that week.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Monday { get; set; }
+
+    /// <summary>The holidays that are not over, from the manager – the list is right also just after a change.</summary>
+    private IReadOnlyList<SchoolHolidayDto> Holidays => (School.Find(Schedule.Id) ?? Schedule).HolidaysFrom(today);
+
+    private DateOnly LastStart => today.AddYears(YearsAhead);
+
+    private DateOnly LastEnd => from.AddDays(SchoolHolidayDto.MaxDays - 1);
+
+    protected override void OnParametersSet()
+    {
+        if (Open && !wasOpen)
+        {
+            today = Clock.Today;
+            if (Holidays.Count == 0)
+            {
+                StartAdding();
+            }
+            else
+            {
+                adding = false;
+            }
+        }
+
+        wasOpen = Open;
+    }
+
+    // The week shown, Monday to Friday, but never before today – at the weekend the week after.
+    private void StartAdding()
+    {
+        var start = Monday < today ? today : Monday;
+        if (start.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+        {
+            start = ScheduleRules.MondayOf(start).AddDays(7);
+        }
+
+        from = start;
+        to = ScheduleRules.MondayOf(start).AddDays(4);
+        also = [];
+        adding = true;
+    }
+
+    // The last day follows the first, so the holiday keeps its length.
+    private void OnFromChanged(DateOnly value)
+    {
+        var length = to.DayNumber - from.DayNumber;
+        from = value;
+        to = from.AddDays(length);
+    }
+
+    private void OnToChanged(DateOnly value) => to = value < from ? from : value > LastEnd ? LastEnd : value;
+
+    private void SetAlso(Guid id, bool on)
+    {
+        if (on)
+        {
+            also.Add(id);
+        }
+        else
+        {
+            also.Remove(id);
+        }
+    }
+
+    // Back to the list – or closed, when there is no list to go back to.
+    private async Task Cancel()
+    {
+        if (Holidays.Count == 0)
+        {
+            await OpenChanged.InvokeAsync(false);
+            return;
+        }
+
+        adding = false;
+    }
+
+    // One save for all the children chosen. The holiday then stands in the list – visible, so no message.
+    private async Task AddAsync()
+    {
+        var keepFrom = ScheduleRules.MondayOf(today);
+        var (first, last) = (from, to);
+        await School.UpdateManyAsync([Schedule.Id, .. also], s => s.WithHoliday(first, last, keepFrom));
+        adding = false;
+    }
+
+    // Removed at once, with "Fortryd" (the feedback standard).
+    private async Task RemoveAsync(SchoolHolidayDto holiday)
+    {
+        var id = Schedule.Id;
+        await School.UpdateAsync(id, s => s.WithoutHoliday(holiday.Id));
+        Toasts.Undoable($"Ferien {SchoolHolidays.RangeText(holiday)} er fjernet",
+            () => School.UpdateAsync(id, s => s.WithHoliday(holiday.From, holiday.To, ScheduleRules.MondayOf(Clock.Today))));
+    }
+}

@@ -1,0 +1,66 @@
+@*
+    One day of a holiday, picked without the keyboard: a month and a day between Min and Max, under a heading
+    ("Første feriedag"). Two steppers side by side, like a list's date, so the summer holiday in June is a few taps on
+    the month away and not a hundred on the day. The values say what they are ("December 2026", "Mandag 28."), so there
+    is no label over each.
+*@
+<div class="hd-field" role="group" aria-labelledby="@headingId">
+    <span class="hd-field__heading" id="@headingId">@Label</span>
+    <div class="hd-field__steppers">
+        <NumberStepper TValue="int" Value="MonthIndex(Value)" ValueChanged="OnMonthChanged"
+                       Min="MonthIndex(Min)" Max="MonthIndex(Max)" Format="MonthText"
+                       DecreaseLabel="@($"{Label}: måneden før")" IncreaseLabel="@($"{Label}: måneden efter")" />
+        <NumberStepper TValue="int" Value="Value.Day" ValueChanged="OnDayChanged"
+                       Min="FirstDay" Max="LastDay" Format="DayText"
+                       DecreaseLabel="@($"{Label}: dagen før")" IncreaseLabel="@($"{Label}: dagen efter")" />
+    </div>
+</div>
+
+@code {
+    private readonly string headingId = $"hd-field-{Guid.NewGuid():N}";
+
+    /// <summary>"Første feriedag" – also in the steppers' labels for a screen reader ("Første feriedag: dagen efter").</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter]
+    public DateOnly Value { get; set; }
+
+    [Parameter]
+    public EventCallback<DateOnly> ValueChanged { get; set; }
+
+    /// <summary>The earliest day that can be picked.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Min { get; set; }
+
+    /// <summary>The latest day that can be picked.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Max { get; set; }
+
+    private int FirstDay => IsSameMonth(Value, Min) ? Min.Day : 1;
+
+    private int LastDay => IsSameMonth(Value, Max) ? Max.Day : DateTime.DaysInMonth(Value.Year, Value.Month);
+
+    private static bool IsSameMonth(DateOnly a, DateOnly b) => a.Year == b.Year && a.Month == b.Month;
+
+    private static int MonthIndex(DateOnly date) => date.Year * 12 + date.Month - 1;
+
+    private static string MonthText(int index) => DanishFormatHelper.MonthYear(new DateOnly(index / 12, index % 12 + 1, 1));
+
+    /// <summary>"Mandag 16." – the weekday says whether it is a school day.</summary>
+    private string DayText(int day) =>
+        DanishFormatHelper.Capitalize(new DateOnly(Value.Year, Value.Month, day).ToString("dddd d.", DanishFormatHelper.Culture));
+
+    // The day stays where it was, as far as the new month and the limits go (31 January → 28 February).
+    private Task OnMonthChanged(int index)
+    {
+        var year = index / 12;
+        var month = index % 12 + 1;
+        var date = new DateOnly(year, month, Math.Min(Value.Day, DateTime.DaysInMonth(year, month)));
+        return ValueChanged.InvokeAsync(Clamp(date));
+    }
+
+    private Task OnDayChanged(int day) => ValueChanged.InvokeAsync(Clamp(new DateOnly(Value.Year, Value.Month, day)));
+
+    private DateOnly Clamp(DateOnly date) => date < Min ? Min : date > Max ? Max : date;
+}

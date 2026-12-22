@@ -78,7 +78,8 @@
     /// <summary>"6.a · 28 timer om ugen", "3. semester · fra www.moodle.aau.dk · 8 moduler denne uge".</summary>
     private string Summary(SchoolScheduleDto schedule)
     {
-        var plain = schedule.UsesFeed ? schedule : schedule.WithoutAdjustments();
+        // A holiday does not make "8 moduler denne uge" smaller – the number describes the schedule.
+        var plain = schedule.UsesFeed ? schedule.WithoutHolidays() : schedule.WithoutAdjustments();
         var lessons = SchoolWeek.For(plain, ScheduleRules.DisplayedMonday(Clock.Today), Feeds.EventsFor(schedule.Id)).LessonCount;
         if (schedule.UsesFeed)
         {

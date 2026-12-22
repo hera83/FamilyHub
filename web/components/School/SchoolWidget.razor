@@ -6,9 +6,9 @@
 
 @*
     Home screen card: where each child is in the school day – "Møder 08:15" before the first lesson, "Fri 14:15" during
-    a lesson, "Pause til 10:15" between lessons, "Har fri" with no lessons or after the last. In the afternoon and evening
-    tomorrow's school day ("08:00–14:15"), so the morning can be planned the night before. Renders nothing at other times
-    or without schedules.
+    a lesson, "Pause til 10:15" between lessons, "Har fri" with no lessons or after the last, "Ferie" on a holiday. In the
+    afternoon and evening tomorrow's school day ("08:00–14:15"), so the morning can be planned the night before. Renders
+    nothing at other times or without schedules.
 *@
 @if (day is { } d)
 {
@@ -67,6 +67,12 @@
 
         rows = [.. schedules.Select(s =>
         {
+            // A child on holiday has "Ferie", quiet like "Har fri" – the card is gone when all of them are.
+            if (s.IsOnHoliday(d.Date))
+            {
+                return new Row(ScheduleLook.Name(s, household), ScheduleLook.Color(s, household), SchoolHolidays.Text, true, false);
+            }
+
             var lessons = WeekOf(s, d.Date).LessonsOn(d.Date.DayOfWeek);
             var status = ScheduleRules.StatusAt(lessons, d.IsToday ? time : TimeOnly.MinValue);
             var text = !d.IsToday && lessons.Count > 0

@@ -56,6 +56,28 @@ tbody tr:last-child .st-cell--today {
     border-radius: 0 0 var(--hub-radius-md) var(--hub-radius-md);
 }
 
+/* Holiday: the column is a calm, sunken strip with "Ferie" at the top and no lessons – it wins over today's tint. */
+.st-day--holiday,
+.st-cell--holiday {
+    background: var(--hub-surface-sunken);
+}
+
+.st-day--holiday .st-day__end {
+    color: var(--hub-text-muted);
+    font-weight: var(--hub-weight-bold);
+}
+
+.st-day__end ::deep .st-day__sun {
+    width: 1em;
+    height: 1em;
+    margin-right: var(--hub-space-1);
+    vertical-align: -0.125em;
+}
+
+tbody tr:last-child .st-cell--holiday {
+    border-radius: 0 0 var(--hub-radius-md) var(--hub-radius-md);
+}
+
 /* ---- Times down the left side ---- */
 
 .st-time {

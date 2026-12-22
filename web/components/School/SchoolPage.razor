@@ -13,6 +13,11 @@
             <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.EyeOff" OnClick="() => hiddenOpen = true"
                        AriaLabel="@($"Skjult: {selected.Schedule.Level.LessonCount(hidden.Count)}")">@hidden.Count</HubButton>
         }
+        @if (selected is not null)
+        {
+            @* The child's holidays – a helper, so a quiet button and a dialog instead of room on the page. *@
+            <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Sun" OnClick="() => holidayOpen = true" AriaLabel="@($"Ferie for {SelectedName}")" />
+        }
         <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Settings" Href="@SchoolRoutes.SettingsPath.TrimStart('/')" AriaLabel="Indstillinger for skole" />
     </Actions>
     <ChildContent>
@@ -92,6 +97,8 @@
 
             <LessonDialog ScheduleId="selected.Schedule.Id" Lessons="details" Timetable="timetableLesson" OnClose="CloseLesson" />
             <HiddenLessonsDialog Open="hiddenOpen" OpenChanged="open => hiddenOpen = open" Week="selected" />
+            <HolidayDialog Open="holidayOpen" OpenChanged="open => holidayOpen = open" Schedule="selected.Schedule" Name="@SelectedName"
+                           Others="others" Monday="monday" />
         }
     </ChildContent>
 </HubPage>
@@ -114,6 +121,8 @@
     private IReadOnlyList<CalendarLesson>? details;
     private TimetableLesson? timetableLesson;
     private bool hiddenOpen;
+    private bool holidayOpen;
+    private IReadOnlyList<ChildTabs.Tab> others = [];
 
     /// <summary>"Uge 41 · ulige uge" – "Næste uge · uge 42 · lige uge" when looking ahead (and at the weekend).</summary>
     private string? Subtitle
@@ -129,6 +138,9 @@
             return ScheduleRules.UsesAlternatingWeeks(schedules) ? $"{text} · {ScheduleRules.ParityText(ScheduleRules.WeekOf(monday))}" : text;
         }
     }
+
+    /// <summary>The selected child's name, as on its tab.</summary>
+    private string SelectedName => tabs.FirstOrDefault(t => t.Schedule.Id == selected?.Schedule.Id)?.Name ?? "";
 
     /// <summary>The week the page opens on – there is no going back from it, the page is for looking ahead.</summary>
     private bool ShowsFirstWeek => monday == firstMonday;
@@ -206,10 +218,11 @@
         }
 
         tabs = [.. weeks.Select(w => new ChildTabs.Tab(w.Schedule, ScheduleLook.Name(w.Schedule, household), ScheduleLook.Color(w.Schedule, household), Hint(w), w.Changes.Count > 0))];
+        others = [.. tabs.Where(t => t.Schedule.Id != selected?.Schedule.Id)];
     }
 
     /// <summary>
-    /// On a school day: "Fri 14:15" (or "Ingen skole") after the name – always about today, also while looking ahead.
+    /// On a school day: "Fri 14:15" (or "Ingen skole", "Ferie") after the name – always about today, also while looking ahead.
     /// Nothing at the weekend.
     /// </summary>
     private string? Hint(SchoolWeek week)
@@ -220,7 +233,7 @@
         }
 
         var thisWeek = week.Monday == firstMonday ? week : SchoolWeek.For(week.Schedule, firstMonday, Feeds.EventsFor(week.Schedule.Id));
-        return ScheduleRules.EndText(thisWeek.DaySpan(day)).ToLower(DanishFormatHelper.Culture);
+        return thisWeek.EndText(day).ToLower(DanishFormatHelper.Culture);
     }
 
     private void Step(int weeks)
