@@ -1,0 +1,55 @@
+@*
+    The AI button's dialog on Madplan: the ingredients the family has in the fridge or freezer and wants used, before AI fills the
+    week's empty days. The field is optional, so "Udfyld" without text fills the week as before. Nothing is remembered: the field is
+    empty every time the dialog opens.
+*@
+
+<HubDialog Open="Open" OpenChanged="OpenChanged" Title="@AiButtonLook.DialogTitle(Week)" Size="DialogSize.Small" CloseOnBackdrop="false">
+    <ChildContent>
+        <p class="ai-fill__days">@AiButtonLook.DialogText(DaysToFill)</p>
+        <HubTextField Label="Råvarer, I gerne vil have brugt" Kind="InputKind.Multiline" Rows="3" MaxLength="MealPlanAiRules.MaxIngredientsLength"
+                      Placeholder="Fx kyllingeinderlår, hakket svinekød og et spidskål"
+                      Help="Valgfrit. AI finder retter, hvor råvarerne bliver brugt."
+                      AutoFocus="true" @bind-Value="ingredients" />
+    </ChildContent>
+    <Footer>
+        <HubButton Variant="ButtonVariant.Quiet" OnClick="() => OpenChanged.InvokeAsync(false)">Annuller</HubButton>
+        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Wand" OnClick="FillAsync" Class="ai-fill__start">Udfyld</HubButton>
+    </Footer>
+</HubDialog>
+
+@code {
+    private bool wasOpen;
+    private string ingredients = "";
+
+    [Parameter]
+    public bool Open { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> OpenChanged { get; set; }
+
+    /// <summary>The Monday of the week AI fills.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Week { get; set; }
+
+    /// <summary>How many days AI would fill now (<c>AiPlanDays.ToFill</c>).</summary>
+    [Parameter]
+    public int DaysToFill { get; set; }
+
+    /// <summary>"Udfyld": the ingredients as written (the manager cleans them), empty when there are none.</summary>
+    [Parameter]
+    public EventCallback<string> OnFill { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        // An empty field every time the dialog opens: what is in the fridge changes from time to time.
+        if (Open && !wasOpen)
+        {
+            ingredients = "";
+        }
+
+        wasOpen = Open;
+    }
+
+    private Task FillAsync() => OnFill.InvokeAsync(ingredients);
+}

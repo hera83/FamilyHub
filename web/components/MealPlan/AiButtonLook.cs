@@ -2,12 +2,13 @@ using web.Components.Ui;
 using web.Extensions;
 using web.Managers.MealPlanAi.Dtos;
 using web.Managers.MealPlanAi.Rules;
+using web.Managers.MealPlans.Rules;
 
 namespace web.Components.MealPlan;
 
 /// <summary>
 /// The AI button on Madplan: its label (also the reason it cannot be used, for a screen reader), the line under the week's title while
-/// AI works, and the toast when it is done. Pure functions – unit-tested.
+/// AI works, the dialog it opens (the ingredients the family wants used), and the toast when it is done. Pure functions – unit-tested.
 /// </summary>
 public static class AiButtonLook
 {
@@ -43,6 +44,18 @@ public static class AiButtonLook
             ? $"{dishes}: {char.ToLower(phase[0], DanishFormatHelper.Culture)}{phase[1..]}."
             : $"{dishes}.";
     }
+
+    /// <summary>The title of the dialog the AI button opens: "Udfyld uge 2 med AI".</summary>
+    public static string DialogTitle(DateOnly week) =>
+        $"Udfyld {MealPlanRules.WeekTitle(week).ToLower(DanishFormatHelper.Culture)} med AI";
+
+    /// <summary>The line in the dialog about what AI fills: "AI finder aftensmad til 4 tomme dage. …".</summary>
+    public static string DialogText(int daysToFill) =>
+        (daysToFill == 1 ? "AI finder aftensmad til 1 tom dag." : $"AI finder aftensmad til {daysToFill} tomme dage.")
+        + " Dage, I selv har udfyldt, bliver ikke rørt.";
+
+    /// <summary>The info toast when the week was asked for on another screen while the dialog was open.</summary>
+    public const string AlreadyPlanningText = "AI er allerede i gang med ugen";
 
     /// <summary>The toast when the screen's own request is done: what AI did, or why it could not.</summary>
     public static (ToastLevel Level, string Title, string? Message) Result(AiPlanOutcome outcome)

@@ -12,7 +12,7 @@
     <Actions>
         @if (Ai.IsConfigured)
         {
-            <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Wand" OnClick="FillWithAi" Busy="AiPlanning"
+            <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Wand" OnClick="() => aiDialogOpen = true" Busy="AiPlanning"
                        Disabled="@(loading || !AiButtonLook.CanFill(AiPlanning, AiDays))" AriaLabel="@AiLabel" Title="@AiLabel" Class="mp-ai-button" />
         }
         <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.ShoppingCart" OnClick="() => shoppingOpen = true" AriaLabel="Indkøbsliste" />
@@ -80,6 +80,8 @@
 
 <ShoppingListDialog @bind-Open="shoppingOpen" Week="monday" Today="today" />
 
+<AiFillDialog @bind-Open="aiDialogOpen" Week="monday" DaysToFill="AiDays" OnFill="FillWithAi" />
+
 <DinnerDialog Dish="Shown" Recipe="@(Shown?.RecipeFrom(Recipes.Find))" Servings="ServingsOn(shown?.Day)" FamilyServings="MealPlan.Servings" Today="today"
               OnChange="ChangeDish" OnRemove="RemoveAsync" OnClose="() => shown = null" />
 
@@ -97,6 +99,7 @@
     private bool pickerReplacing;
     private (DateOnly Day, DinnerCourse Course)? shown;
     private bool shoppingOpen;
+    private bool aiDialogOpen;
     private IDisposable? tick;
 
     // The weeks this screen asked AI to fill, and when: their outcome gives a toast here (other screens just see the dishes).
@@ -203,12 +206,18 @@
         });
     }
 
-    // Starts at once, without a question: "Fortryd" in the toast takes the dishes away again (the feedback standard).
-    private void FillWithAi()
+    // "Udfyld" in the dialog: the ingredients the family wants used go with the week (the manager cleans them). "Fortryd" in the toast
+    // takes the dishes away again. Asked for on another screen while the dialog was open: the week is already on its way.
+    private void FillWithAi(string ingredients)
     {
-        if (Ai.Request(monday, AiPlanTrigger.Button))
+        aiDialogOpen = false;
+        if (Ai.Request(monday, AiPlanTrigger.Button, ingredients))
         {
             askedAi[monday] = Clock.Now;
+        }
+        else
+        {
+            Toasts.Info(AiButtonLook.AlreadyPlanningText);
         }
     }
 
