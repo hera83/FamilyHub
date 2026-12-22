@@ -15,3 +15,21 @@
 .mp-settings__ai-run p {
     margin: 0;
 }
+
+/* Where AI takes dishes from: a small heading like a field's label and the three switches close together. */
+.mp-settings__ai-sources {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-3);
+}
+
+.mp-settings__ai-sources-title {
+    margin: 0;
+    color: var(--hub-text-muted);
+    font-size: var(--hub-text-sm);
+    font-weight: var(--hub-weight-medium);
+}
+
+.mp-settings__ai-sources p {
+    margin: 0;
+}

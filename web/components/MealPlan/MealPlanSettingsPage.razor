@@ -1,7 +1,8 @@
 @*
     Madplan-indstillinger: how many people the family cooks for. The shopping list, the dishes' amounts on the meal plan, the printed
     recipe and the inspiration from Mambeno follow it. Shared by every screen (MealPlanManager), so another screen's change shows here.
-    AI-forslag: the family's settings for the AI suggestions (MealPlanAiManager), only when the AI server and Mambeno are both set up.
+    AI-forslag: the family's settings for the AI suggestions (MealPlanAiManager), only when the AI server and Mambeno are both set up:
+    the wishes, the reuse and where AI takes dishes from (Mambeno, the recipe book and own dishes, at least one of the first two on).
     Shown also when one of them does not answer right now: an InfoBox says which, and the settings can still be changed.
     Basisvarer: where the shopping list's staples come from (Mambeno's ingredient list, ShoppingListManager) and how fresh the copy is.
 *@
@@ -26,7 +27,7 @@
 
     @if (aiConfigured)
     {
-        <HubSection Title="AI-forslag" Description="AI finder retter til de tomme dage på madplanen i opskriftsbogen og hos Mambeno ud fra jeres ønsker. Gælder med det samme på alle skærme.">
+        <HubSection Title="AI-forslag" Description="AI finder aftensmad til de tomme dage på madplanen ud fra jeres ønsker. Gælder med det samme på alle skærme.">
             <HubCard>
                 <div class="mp-settings__ai">
                     @if (AiHealthText is { } problem)
@@ -51,7 +52,21 @@
                     <NumberStepper TValue="int" Label="Genbrug" Value="aiSettings.ReuseCount" ValueChanged="SetReuseAsync"
                                    Min="MealPlanAiRules.MinReuse" Max="MealPlanAiRules.MaxReuse" Format="MealPlanAiRules.ReuseText"
                                    DecreaseLabel="Færre retter I har fået før" IncreaseLabel="Flere retter I har fået før"
-                                   Help="@($"Så mange aftener får retter, I har fået de sidste {MealPlanAiRules.ReuseWeeks} uger, dem I har fået sjældnest først. Sidste uge og denne uge springes over.")" />
+                                   Help="@($"Så mange aftener får retter, I har fået de sidste {MealPlanAiRules.ReuseWeeks} uger, fra kilderne herunder, dem I har fået sjældnest først. Sidste uge og denne uge springes over.")" />
+                    @* The sources: switched freely, but the last of Mambeno and the recipe book cannot be switched off (the new dishes come from them). *@
+                    <div class="mp-settings__ai-sources" role="group" aria-labelledby="mp-ai-sources">
+                        <h3 class="mp-settings__ai-sources-title" id="mp-ai-sources">AI tager retter fra</h3>
+                        <HubSwitch Label="Mambeno" Value="aiSettings.UseMambeno" ValueChanged="SetUseMambenoAsync" Disabled="IsLastSource(aiSettings.UseMambeno)"
+                                   Description="Retter fra Mambenos aftensmad, og dem, I har fået før." />
+                        <HubSwitch Label="Opskriftsbogen" Value="aiSettings.UseRecipeBook" ValueChanged="SetUseRecipeBookAsync" Disabled="IsLastSource(aiSettings.UseRecipeBook)"
+                                   Description="Jeres opskrifter i kategorien Aftensmad, og dem, I har fået før." />
+                        <HubSwitch Label="Egne retter" Value="aiSettings.UseOwnDishes" ValueChanged="SetUseOwnDishesAsync"
+                                   Description="@($"Retter uden opskrift, I selv har skrevet på madplanen de sidste {MealPlanAiRules.ReuseWeeks} uger. Kun som genbrug.")" />
+                        @if (aiSettings.UseMambeno != aiSettings.UseRecipeBook)
+                        {
+                            <p class="hub-muted hub-small">Mindst én af Mambeno og opskriftsbogen skal være slået til.</p>
+                        }
+                    </div>
                 </div>
             </HubCard>
         </HubSection>
@@ -160,6 +175,16 @@
 
     private Task SetReuseAsync(int count) =>
         SaveAiAsync(aiSettings with { ReuseCount = Math.Clamp(count, MealPlanAiRules.MinReuse, MealPlanAiRules.MaxReuse) }, "Indstillingen blev ikke gemt");
+
+    // The sources are saved at once like the switch above. The last of Mambeno and the recipe book is disabled, so it is never off.
+    private Task SetUseMambenoAsync(bool on) => SaveAiAsync(aiSettings with { UseMambeno = on }, "Indstillingen blev ikke gemt");
+
+    private Task SetUseRecipeBookAsync(bool on) => SaveAiAsync(aiSettings with { UseRecipeBook = on }, "Indstillingen blev ikke gemt");
+
+    private Task SetUseOwnDishesAsync(bool on) => SaveAiAsync(aiSettings with { UseOwnDishes = on }, "Indstillingen blev ikke gemt");
+
+    // The switch is the only one of Mambeno and the recipe book that is on.
+    private bool IsLastSource(bool on) => on && aiSettings.UseMambeno != aiSettings.UseRecipeBook;
 
     // Text is saved when the field is left, so a toast says it was saved (as the household's name). A failure keeps what was typed.
     private async Task SaveWishAsync(string text)
