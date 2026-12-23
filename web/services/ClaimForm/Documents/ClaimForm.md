@@ -21,7 +21,7 @@
 - `ClaimFormScripts.FitForPdf` gør klar: et felt og dets overskrift deles ikke mellem to sider (`break-inside: avoid`), et tekstområde bliver så højt som teksten, og et tekstfelt med mere tekst end feltets bredde erstattes af en boks med hele teksten i samme stil. Intet sendes, og der trykkes ikke på noget.
 - Sidefoden er »Udfyldt <dato og tid> · Side x af y« (browserens egen dato). Ingen adresse og intet sidehoved.
 - Efter PDF'en tjekkes igen, at siden ikke prøvede at sende noget eller viste en dialog (ellers `FormChanged`).
-- PDF'en er persondata (pumpebrugerens oplysninger): servicen gemmer og logger den ikke, kalderen bestemmer, om den gemmes.
+- PDF'en er persondata (pumpebrugerens oplysninger): servicen gemmer og logger den ikke. `GlucoseClaimManager` gemmer den med reklamationen (step 82).
 
 ## Blankettens felter (data-uuid i `ClaimFormFields`)
 Faste: **Klistermærke med Rubin Medical logo** (bekræftelsen), **Forespørgsel** = »Reklamation«, **Produkt** = »Dexcom G7-Sensor« (`1050`) og **Informationen i reklamationsformularen** (»Jeg bekræfter, at alle oplysninger er korrekte og sandfærdige.«).

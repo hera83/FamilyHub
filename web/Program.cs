@@ -57,6 +57,8 @@ using web.Repositories.FamilyLists;
 using web.Repositories.FamilyLists.Interfaces;
 using web.Repositories.FixedItems;
 using web.Repositories.FixedItems.Interfaces;
+using web.Repositories.GlucoseClaimFiles;
+using web.Repositories.GlucoseClaimFiles.Interfaces;
 using web.Repositories.GlucoseClaimProfiles;
 using web.Repositories.GlucoseClaimProfiles.Interfaces;
 using web.Repositories.GlucoseClaims;
@@ -220,6 +222,11 @@ Directory.CreateDirectory(Path.GetDirectoryName(appDb.DataSource)!);
 builder.Services.AddSingleton(new AppDatabaseSettings(appDb.DataSource));
 builder.Services.AddDbContextFactory<WebDbContext>(options => options.UseSqlite(appDb.ToString()));
 
+// app_files/ (files.md). AppFiles:Path is relative to the app's folder, like the databases (deviation 13).
+var appFiles = AppFilesSettings.From(builder.Configuration, builder.Environment.ContentRootPath);
+Directory.CreateDirectory(appFiles.Folder);
+builder.Services.AddSingleton(appFiles);
+
 // Repositories
 builder.Services.AddSingleton<ILogRepository, LogRepository>();
 builder.Services.AddSingleton<ILegacyImportRepository, LegacyImportRepository>();
@@ -242,6 +249,7 @@ builder.Services.AddSingleton<IMambenoIngredientSnapshotRepository, MambenoIngre
 builder.Services.AddSingleton<IMealPlanAiPreferenceRepository, MealPlanAiPreferenceRepository>();
 builder.Services.AddSingleton<IGlucoseClaimProfileRepository, GlucoseClaimProfileRepository>();
 builder.Services.AddSingleton<IGlucoseClaimRepository, GlucoseClaimRepository>();
+builder.Services.AddSingleton<IGlucoseClaimFileRepository, GlucoseClaimFileRepository>();
 
 // Import of the old data from before app.db (infrastructure/LegacyData). The imports run in this order: the keys first.
 builder.Services.AddSingleton<LegacyDataFolder>();

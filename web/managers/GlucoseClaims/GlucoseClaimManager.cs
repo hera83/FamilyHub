@@ -3,6 +3,8 @@ using web.Infrastructure.Time;
 using web.Managers.GlucoseClaims.Dtos;
 using web.Managers.GlucoseClaims.Interfaces;
 using web.Managers.GlucoseClaims.Rules;
+using web.Repositories.GlucoseClaimFiles.Dtos;
+using web.Repositories.GlucoseClaimFiles.Interfaces;
 using web.Repositories.GlucoseClaimProfiles.Dtos;
 using web.Repositories.GlucoseClaimProfiles.Interfaces;
 using web.Repositories.GlucoseClaims.Dtos;
@@ -14,11 +16,13 @@ using web.Services.ClaimForm.Interfaces;
 
 namespace web.Managers.GlucoseClaims;
 
-// Singleton (the project's deviation 4): one copy of the details and the claims for every screen, written under one lock and replaced
-// as a whole, so readers never see half a change. The details and the claims are personal data: only ids, statuses and counts are logged.
+// Singleton (the project's deviation 4): one copy of the details, the claims and their files for every screen, written under one lock and
+// replaced as a whole, so readers never see half a change. The details, the claims and the files are personal data: only ids, statuses,
+// counts and sizes are logged.
 public class GlucoseClaimManager(
     IGlucoseClaimProfileRepository profileRepository,
     IGlucoseClaimRepository claimRepository,
+    IGlucoseClaimFileRepository fileRepository,
     IGlucoseDeviceRepository deviceRepository,
     IClaimFormService claimForm,
     IHubClock clock,
@@ -26,7 +30,7 @@ public class GlucoseClaimManager(
 {
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly SemaphoreSlim claimsWaiting = new(0);
-    private volatile Snapshot current = new(new Dictionary<Guid, GlucoseClaimProfileDto>(), []);
+    private volatile Snapshot current = new(new Dictionary<Guid, GlucoseClaimProfileDto>(), [], [], []);
 
     public event Action? Changed;
 
@@ -55,7 +59,20 @@ public class GlucoseClaimManager(
                 logger.LogInformation("Glucose claims: {Count} interrupted while filling, queued again", interrupted);
             }
 
-            current = new Snapshot(profiles.ToDictionary(x => x.MemberId), claims);
+            // The files: none without a claim, none without the file on disk, and a filled form only on a claim that is filled
+            // (a claim removed before the restart, or changed while its old PDF could not be deleted).
+            var stray = await fileRepository.RemoveStrayAsync([.. claims.Select(x => x.Id)], cancellationToken);
+            var outdated = await fileRepository.DeleteForClaimsAsync(
+                [.. claims.Where(x => x.State.Status != GlucoseClaimStatus.Filled).Select(x => x.Id)], GlucoseClaimFileKind.FilledForm, cancellationToken);
+            if (stray.Total + outdated > 0)
+            {
+                logger.LogInformation(
+                    "Glucose claim files cleaned up: {RowsWithoutClaim} without a claim, {RowsWithoutFile} without a file, {FilesWithoutRow} without a row, {Outdated} outdated",
+                    stray.RowsWithoutClaim, stray.RowsWithoutFile, stray.FilesWithoutRow, outdated);
+            }
+
+            var files = await fileRepository.GetAllAsync(cancellationToken);
+            current = new Snapshot(profiles.ToDictionary(x => x.MemberId), claims, files, []);
         }
         finally
         {
@@ -120,6 +137,11 @@ public class GlucoseClaimManager(
     public GlucoseClaimDto? GetClaim(Guid id) => current.Claims.FirstOrDefault(x => x.Id == id);
 
     public GlucoseClaimDto? FindClaimForChange(Guid changeId) => current.Claims.LastOrDefault(x => x.ChangeId == changeId);
+
+    public IReadOnlyList<GlucoseClaimFileDto> GetFiles(Guid claimId) =>
+        [.. current.Files.Where(x => x.ClaimId == claimId).OrderBy(x => x.CreatedAt).ThenBy(x => x.Id)];
+
+    public GlucoseClaimFileDto? GetFile(Guid id) => current.Files.FirstOrDefault(x => x.Id == id);
 
     public async Task<PreparedSensorClaim> PrepareAsync(GlucoseDeviceDto sensor, CancellationToken cancellationToken = default)
     {
@@ -190,6 +212,9 @@ public class GlucoseClaimManager(
 
             working.Claims[index] = updated;
             queued = true;
+
+            // The filled form showed the old answers.
+            await DeleteFilesAsync(working, [id], GlucoseClaimFileKind.FilledForm, cancellationToken);
             return true;
         }, cancellationToken);
 
@@ -213,9 +238,10 @@ public class GlucoseClaimManager(
                 return false;
             }
 
+            // "Udfyld igen" on a filled claim without its PDF fills it again (and still never sends it).
             var claim = working.Claims[index];
             var waiting = claim.State is { Status: GlucoseClaimStatus.Queued, NextAttemptAt: not null };
-            if (claim.State.Status != GlucoseClaimStatus.Failed && !waiting)
+            if (claim.State.Status != GlucoseClaimStatus.Failed && !waiting && !ClaimFileRules.IsMissingFilledForm(claim, working.Files))
             {
                 return false;
             }
@@ -254,6 +280,10 @@ public class GlucoseClaimManager(
             await claimRepository.DeleteAsync(id, cancellationToken);
             removed = working.Claims[index];
             working.Claims.RemoveAt(index);
+
+            // The files stay a while, so "Fortryd" gets them back. CleanUpAsync deletes them afterwards.
+            working.Removed.RemoveAll(x => x.ClaimId == id);
+            working.Removed.Add(new RemovedClaim(id, removed.MemberId, clock.Now + ClaimFileRules.KeptAfterRemoval));
             return true;
         }, cancellationToken);
 
@@ -283,6 +313,7 @@ public class GlucoseClaimManager(
 
             await claimRepository.RestoreAsync(restored, cancellationToken);
             working.Claims.Add(restored);
+            working.Removed.RemoveAll(x => x.ClaimId == restored.Id);
             working.Claims.Sort((a, b) => a.CreatedAt != b.CreatedAt ? a.CreatedAt.CompareTo(b.CreatedAt) : a.Id.CompareTo(b.Id));
             added = true;
             return true;
@@ -303,14 +334,48 @@ public class GlucoseClaimManager(
         {
             await profileRepository.DeleteAsync(memberId, cancellationToken);
             var deleted = await claimRepository.DeleteForMemberAsync(memberId, cancellationToken);
+            List<Guid> claimIds =
+            [
+                .. working.Claims.Where(x => x.MemberId == memberId).Select(x => x.Id),
+                .. working.Removed.Where(x => x.MemberId == memberId).Select(x => x.ClaimId),
+            ];
             var removed = working.Profiles.Remove(memberId);
             removed |= working.Claims.RemoveAll(x => x.MemberId == memberId) > 0;
-            if (deleted > 0)
+            working.Removed.RemoveAll(x => x.MemberId == memberId);
+
+            // The files at once: the member is gone, and so is "Fortryd".
+            var files = await fileRepository.DeleteForClaimsAsync(claimIds, cancellationToken: cancellationToken);
+            removed |= working.Files.RemoveAll(x => claimIds.Contains(x.ClaimId)) > 0;
+            if (deleted + files > 0)
             {
-                logger.LogInformation("Glucose claims: {Count} deleted with the member", deleted);
+                logger.LogInformation("Glucose claims: {Count} deleted with the member, and {FileCount} files", deleted, files);
             }
 
             return removed;
+        }, cancellationToken);
+
+    public Task CleanUpAsync(CancellationToken cancellationToken = default) =>
+        WriteAsync(async working =>
+        {
+            var now = clock.Now;
+            var due = working.Removed
+                .Where(x => x.DeleteFilesAt <= now && !working.Claims.Any(claim => claim.Id == x.ClaimId))
+                .Select(x => x.ClaimId)
+                .ToList();
+            if (due.Count == 0)
+            {
+                return false;
+            }
+
+            var files = await fileRepository.DeleteForClaimsAsync(due, cancellationToken: cancellationToken);
+            working.Files.RemoveAll(x => due.Contains(x.ClaimId));
+            working.Removed.RemoveAll(x => due.Contains(x.ClaimId));
+            if (files > 0)
+            {
+                logger.LogInformation("Glucose claims: {FileCount} files of {ClaimCount} removed claims deleted", files, due.Count);
+            }
+
+            return true;
         }, cancellationToken);
 
     public async Task WaitForClaimsAsync(CancellationToken cancellationToken = default)
@@ -357,7 +422,7 @@ public class GlucoseClaimManager(
             return false;
         }
 
-        var state = await FillAsync(taken, profile, cancellationToken);
+        var outcome = await FillAsync(taken, profile, cancellationToken);
 
         // Save the outcome, unless the claim was changed or removed meanwhile: then it is in the queue again, or gone.
         await WriteAsync(async working =>
@@ -368,9 +433,17 @@ public class GlucoseClaimManager(
                 return false;
             }
 
+            // The PDF before the status, so a filled claim always has its filled form.
+            var state = outcome.State;
+            if (state.Status == GlucoseClaimStatus.Filled)
+            {
+                state = await SaveFilledFormAsync(working, taken, state, outcome.Pdf, cancellationToken);
+            }
+
             if (await claimRepository.SetStateAsync(taken.Id, state, cancellationToken) is not { } saved)
             {
                 working.Claims.RemoveAt(index);
+                await DeleteFilesAsync(working, [taken.Id], null, cancellationToken);
                 return true;
             }
 
@@ -381,15 +454,65 @@ public class GlucoseClaimManager(
         return true;
     }
 
-    // Fills the form (never sends it) and returns the claim's new state: filled with what the form would send, a retry later, or failed.
-    private async Task<GlucoseClaimStateDto> FillAsync(GlucoseClaimDto claim, GlucoseClaimProfileDto profile, CancellationToken cancellationToken)
+    // Saves the filled form as a PDF with the claim (replacing an earlier one) and returns the state to save: filled, or failed when the
+    // PDF could not be saved. Under the lock, so the claim cannot change meanwhile.
+    private async Task<GlucoseClaimStateDto> SaveFilledFormAsync(
+        Working working, GlucoseClaimDto claim, GlucoseClaimStateDto filled, byte[] pdf, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var content = new MemoryStream(pdf, writable: false);
+            var file = await fileRepository.SaveAsync(new CreateGlucoseClaimFileDto
+            {
+                ClaimId = claim.Id,
+                Kind = GlucoseClaimFileKind.FilledForm,
+                OriginalFileName = ClaimFileRules.FilledFormName(filled.FilledAt ?? clock.Now, clock.TimeZone),
+                ContentType = ClaimFileRules.PdfContentType,
+            }, content, cancellationToken);
+            working.Files.RemoveAll(x => x.ClaimId == claim.Id && x.Kind == GlucoseClaimFileKind.FilledForm);
+            working.Files.Add(file);
+            logger.LogInformation("Glucose claim {ClaimId}: the filled form is saved as a PDF ({SizeBytes} bytes)", claim.Id, file.SizeBytes);
+            return filled;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            // The exception's message is not logged: it could name a path. The filled form is persisted nowhere else.
+            logger.LogWarning("Glucose claim {ClaimId}: the filled form could not be saved as a PDF ({ExceptionType})", claim.Id, ex.GetType().FullName);
+            return new GlucoseClaimStateDto { Status = GlucoseClaimStatus.Failed, Problem = GlucoseClaimProblem.NotSaved, Attempts = claim.State.Attempts + 1 };
+        }
+    }
+
+    // Deletes claims' files (one kind, or all) and forgets them. A failure is logged and left to the next start, which cleans up.
+    private async Task DeleteFilesAsync(Working working, IReadOnlyCollection<Guid> claimIds, GlucoseClaimFileKind? kind, CancellationToken cancellationToken)
+    {
+        if (!working.Files.Any(x => claimIds.Contains(x.ClaimId) && (kind is null || x.Kind == kind)))
+        {
+            return;
+        }
+
+        try
+        {
+            await fileRepository.DeleteForClaimsAsync(claimIds, kind, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning("Glucose claims: files of {Count} claims could not be deleted ({ExceptionType}), cleaned up at the next start",
+                claimIds.Count, ex.GetType().FullName);
+        }
+
+        working.Files.RemoveAll(x => claimIds.Contains(x.ClaimId) && (kind is null || x.Kind == kind));
+    }
+
+    // Fills the form (never sends it) and returns the claim's new state – filled with what the form would send, a retry later, or
+    // failed – and the filled form as a PDF.
+    private async Task<FillOutcome> FillAsync(GlucoseClaimDto claim, GlucoseClaimProfileDto profile, CancellationToken cancellationToken)
     {
         try
         {
             var response = await claimForm.FillAsync(SensorClaimMapping.ToFillRequest(profile, claim.Details), cancellationToken);
             var fields = SensorClaimMapping.ToFields(response);
             logger.LogInformation("Glucose claim {ClaimId} filled, not sent ({FieldCount} fields)", claim.Id, fields.Count);
-            return new GlucoseClaimStateDto { Status = GlucoseClaimStatus.Filled, FilledAt = clock.Now, FilledFields = fields };
+            return new FillOutcome(new GlucoseClaimStateDto { Status = GlucoseClaimStatus.Filled, FilledAt = clock.Now, FilledFields = fields }, response.Pdf);
         }
         catch (ClaimFormException ex)
         {
@@ -401,23 +524,23 @@ public class GlucoseClaimManager(
                 var nextAttempt = clock.Now + SensorClaimRules.RetryAfter;
                 logger.LogWarning("Glucose claim {ClaimId} not filled ({Problem}), attempt {Attempt} of {MaxAttempts}, retry at {NextAttemptAt}",
                     claim.Id, problem, attempts, SensorClaimRules.MaxAttempts, nextAttempt);
-                return new GlucoseClaimStateDto
+                return new FillOutcome(new GlucoseClaimStateDto
                 {
                     Status = GlucoseClaimStatus.Queued, Problem = problem, ProblemMessage = message, Attempts = attempts, NextAttemptAt = nextAttempt,
-                };
+                }, []);
             }
 
             logger.LogWarning("Glucose claim {ClaimId} failed ({Problem}) after {Attempts} attempts", claim.Id, problem, attempts);
-            return new GlucoseClaimStateDto { Status = GlucoseClaimStatus.Failed, Problem = problem, ProblemMessage = message, Attempts = attempts };
+            return new FillOutcome(new GlucoseClaimStateDto { Status = GlucoseClaimStatus.Failed, Problem = problem, ProblemMessage = message, Attempts = attempts }, []);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             // The exception's message is not logged: it could hold a value from the form.
             logger.LogError("Glucose claim {ClaimId} failed unexpectedly ({ExceptionType})", claim.Id, ex.GetType().FullName);
-            return new GlucoseClaimStateDto
+            return new FillOutcome(new GlucoseClaimStateDto
             {
                 Status = GlucoseClaimStatus.Failed, Problem = GlucoseClaimProblem.Unexpected, Attempts = claim.State.Attempts + 1,
-            };
+            }, []);
         }
     }
 
@@ -468,7 +591,16 @@ public class GlucoseClaimManager(
         }
     }
 
-    private sealed record Snapshot(IReadOnlyDictionary<Guid, GlucoseClaimProfileDto> Profiles, IReadOnlyList<GlucoseClaimDto> Claims);
+    private sealed record FillOutcome(GlucoseClaimStateDto State, byte[] Pdf);
+
+    // A removed claim whose files are kept for "Fortryd" until DeleteFilesAt. In memory only: a restart deletes them.
+    private sealed record RemovedClaim(Guid ClaimId, Guid MemberId, DateTimeOffset DeleteFilesAt);
+
+    private sealed record Snapshot(
+        IReadOnlyDictionary<Guid, GlucoseClaimProfileDto> Profiles,
+        IReadOnlyList<GlucoseClaimDto> Claims,
+        IReadOnlyList<GlucoseClaimFileDto> Files,
+        IReadOnlyList<RemovedClaim> Removed);
 
     private sealed class Working(Snapshot snapshot)
     {
@@ -477,6 +609,11 @@ public class GlucoseClaimManager(
         /// <summary>Oldest first.</summary>
         public List<GlucoseClaimDto> Claims { get; } = [.. snapshot.Claims];
 
-        public Snapshot ToSnapshot() => new(Profiles, [.. Claims]);
+        /// <summary>The claims' files, also those of removed claims until they are deleted.</summary>
+        public List<GlucoseClaimFileDto> Files { get; } = [.. snapshot.Files];
+
+        public List<RemovedClaim> Removed { get; } = [.. snapshot.Removed];
+
+        public Snapshot ToSnapshot() => new(Profiles, [.. Claims], [.. Files], [.. Removed]);
     }
 }

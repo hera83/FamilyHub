@@ -1,4 +1,5 @@
 using web.Managers.GlucoseClaims.Dtos;
+using web.Repositories.GlucoseClaimFiles.Dtos;
 using web.Repositories.GlucoseClaimProfiles.Dtos;
 using web.Repositories.GlucoseClaims.Dtos;
 using web.Repositories.GlucoseDevices.Dtos;
@@ -43,6 +44,12 @@ public interface IGlucoseClaimManager
     /// <summary>The latest claim over the sensor put in with that change, or null.</summary>
     GlucoseClaimDto? FindClaimForChange(Guid changeId);
 
+    /// <summary>The claim's files (the filled form as a PDF), oldest first. Empty when it has none.</summary>
+    IReadOnlyList<GlucoseClaimFileDto> GetFiles(Guid claimId);
+
+    /// <summary>One file, or null when it does not exist.</summary>
+    GlucoseClaimFileDto? GetFile(Guid id);
+
     /// <summary>
     /// A new claim over the member's sensor in use (<paramref name="sensor"/>, with a registered change): the change it was put in with
     /// and what is known already (the box, the day it was put in and today as the day it failed). Saves nothing.
@@ -61,24 +68,33 @@ public interface IGlucoseClaimManager
     /// </summary>
     Task<SaveSensorClaimResult> UpdateClaimAsync(Guid id, GlucoseClaimDetailsDto details, CancellationToken cancellationToken = default);
 
-    /// <summary>"Prøv igen": a claim that failed, or waits for a retry, goes in the queue again now. False when there is nothing to retry.</summary>
+    /// <summary>
+    /// "Prøv igen": a claim that failed, or waits for a retry, goes in the queue again now. Also "Udfyld igen" on a filled claim without
+    /// its PDF (<c>ClaimFileRules.IsMissingFilledForm</c>). False when there is nothing to retry.
+    /// </summary>
     Task<bool> RetryAsync(Guid id, CancellationToken cancellationToken = default);
 
-    /// <summary>Removes a claim. Returns it, so the screen can undo it with <see cref="RestoreClaimAsync"/>, or null when it was gone.</summary>
+    /// <summary>
+    /// Removes a claim. Returns it, so the screen can undo it with <see cref="RestoreClaimAsync"/>, or null when it was gone. Its files
+    /// stay for <c>ClaimFileRules.KeptAfterRemoval</c>, so the undo gets them back, and <see cref="CleanUpAsync"/> deletes them afterwards.
+    /// </summary>
     Task<GlucoseClaimDto?> RemoveClaimAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>Puts a removed claim back as it was (undo). One that was being filled goes in the queue again.</summary>
     Task RestoreClaimAsync(GlucoseClaimDto claim, CancellationToken cancellationToken = default);
 
-    /// <summary>Forgets the details and every claim of a member that is removed from the glucose API.</summary>
+    /// <summary>Forgets the details and every claim of a member that is removed from the glucose API, and deletes their files at once.</summary>
     Task RemoveMemberAsync(Guid memberId, CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes the files of claims that were removed more than <c>ClaimFileRules.KeptAfterRemoval</c> ago (the job calls it).</summary>
+    Task CleanUpAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Returns when a claim may be ready for the job: a new, changed, retried or restored claim, or details that were saved.</summary>
     Task WaitForClaimsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The job's work: takes the oldest claim in the queue that is due and whose member's details are ready, fills the claim form with it
-    /// (never sends it) and saves the outcome: »Udfyldt, ikke sendt« with what the form would send, a retry in 30 minutes when the form
+    /// (never sends it) and saves the outcome: »Udfyldt, ikke sendt« with what the form would send and the filled form as a PDF, a retry in 30 minutes when the form
     /// could not be reached, was too slow or the browser was missing (at most 5 times in a row), or failed with the reason. False when
     /// there was nothing to do.
     /// </summary>

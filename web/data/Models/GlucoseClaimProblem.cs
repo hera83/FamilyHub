@@ -23,4 +23,7 @@ public enum GlucoseClaimProblem
 
     /// <summary>Something else went wrong.</summary>
     Unexpected,
+
+    /// <summary>The form was filled, but the PDF of it could not be saved (step 82).</summary>
+    NotSaved,
 }

@@ -55,10 +55,10 @@ RUN case "$(dpkg --print-architecture)" in arm64) driver=linux-arm64 ;; *) drive
 COPY --from=build /app/publish .
 
 # app_dbs/ (app.db og log.db) og app_files/ er volumes (docker-compose.yml). Nye volumes arver ejer og rettigheder herfra:
-# kun appens bruger kan skrive i dem, og kun den kan læse databaserne.
+# kun appens bruger kan skrive i dem og læse dem (databaserne og reklamationernes PDF'er er persondata).
 RUN mkdir -p /app/app_dbs /app/app_files \
     && chown -R "$APP_UID:$APP_UID" /app/app_dbs /app/app_files \
-    && chmod 700 /app/app_dbs
+    && chmod 700 /app/app_dbs /app/app_files
 
 # Kør som den indbyggede, upriviligerede bruger "app" (UID 1654).
 USER $APP_UID

@@ -287,6 +287,7 @@ public static class SensorClaimRules
         GlucoseClaimProblem.Timeout => "Blanketten svarede ikke i tide.",
         GlucoseClaimProblem.FormChanged => "Blanketten er ændret, så den ikke kan udfyldes automatisk.",
         GlucoseClaimProblem.Rejected => state.ProblemMessage ?? "Blanketten godtog ikke oplysningerne.",
+        GlucoseClaimProblem.NotSaved => "Blanketten blev udfyldt, men den kunne ikke gemmes som PDF. Prøv igen.",
         _ => "Der opstod en uventet fejl.",
     };
 
