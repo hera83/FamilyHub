@@ -10,10 +10,10 @@
     gap: var(--hub-space-4);
 }
 
-/* "Postnr." is short and "By" takes the rest, as on the form. */
+/* "Postnr." is short and "By" takes the rest, as on the form. Room for four digits and the clear button. */
 .cpd-place {
     display: grid;
-    grid-template-columns: minmax(6.5rem, 1fr) 2fr;
+    grid-template-columns: 9rem minmax(0, 1fr);
     gap: var(--hub-space-3);
     min-width: 0;
 }
