@@ -10,4 +10,7 @@ public enum DeviceChangeResult
 
     /// <summary>The time is in the future.</summary>
     InFuture,
+
+    /// <summary>What the box says does not hang together: "Fremstillet" is after "Holdbarhed". Nothing is saved.</summary>
+    InvalidProduct,
 }

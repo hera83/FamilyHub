@@ -37,9 +37,18 @@ public interface IGlucoseDeviceManager
 
     /// <summary>
     /// The device was changed at <paramref name="changedAt"/>, which starts the count again. Up to a quarter of an hour ahead counts
-    /// as now; further ahead is <see cref="DeviceChangeResult.InFuture"/>.
+    /// as now; further ahead is <see cref="DeviceChangeResult.InFuture"/>. The change is kept with what the box says
+    /// (<paramref name="product"/>, cleaned; "Fremstillet" after "Holdbarhed" is <see cref="DeviceChangeResult.InvalidProduct"/>).
+    /// A time that is not later than the latest change corrects that change instead of adding one.
     /// </summary>
-    Task<DeviceChangeResult> RegisterChangeAsync(Guid memberId, GlucoseDeviceKind kind, DateTimeOffset changedAt, CancellationToken cancellationToken = default);
+    Task<DeviceChangeResult> RegisterChangeAsync(
+        Guid memberId, GlucoseDeviceKind kind, DateTimeOffset changedAt, DeviceProductDto? product = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// What the box said at the member's latest change of that kind that had anything filled in, or null. "Skiftet" starts with it,
+    /// because the sensors from the hospital are usually from the same lot.
+    /// </summary>
+    Task<DeviceProductDto?> GetLastProductAsync(Guid memberId, GlucoseDeviceKind kind, CancellationToken cancellationToken = default);
 
     /// <summary>Forgets every device of a member that is removed from the glucose API.</summary>
     Task RemoveMemberAsync(Guid memberId, CancellationToken cancellationToken = default);

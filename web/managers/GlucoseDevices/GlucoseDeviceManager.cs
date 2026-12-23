@@ -111,7 +111,8 @@ public class GlucoseDeviceManager(
     }
 
     public async Task<DeviceChangeResult> RegisterChangeAsync(
-        Guid memberId, GlucoseDeviceKind kind, DateTimeOffset changedAt, CancellationToken cancellationToken = default)
+        Guid memberId, GlucoseDeviceKind kind, DateTimeOffset changedAt, DeviceProductDto? product = null,
+        CancellationToken cancellationToken = default)
     {
         var now = clock.Now;
         if (changedAt > now + GlucoseDeviceRules.FutureTolerance)
@@ -119,8 +120,14 @@ public class GlucoseDeviceManager(
             return DeviceChangeResult.InFuture;
         }
 
+        if (!GlucoseDeviceProducts.IsValid(product))
+        {
+            return DeviceChangeResult.InvalidProduct;
+        }
+
         // A little ahead counts as now, so the count never starts later than the change.
         var at = (changedAt > now ? now : changedAt).ToUniversalTime();
+        var box = GlucoseDeviceProducts.Clean(product);
         var result = DeviceChangeResult.NotUsed;
         await WriteAsync(async current =>
         {
@@ -129,8 +136,11 @@ public class GlucoseDeviceManager(
                 return false;
             }
 
+            // A time that is not later than the latest change puts that change right (a wrong time is corrected by registering
+            // again with an earlier one). A later time is always a new one, also a few hours on: a sensor that failed early.
+            var correctsLatest = existing.ChangedAt is { } latest && at <= latest;
             var device = existing with { ChangedAt = at };
-            await deviceRepository.SaveAsync(device, cancellationToken);
+            await deviceRepository.RegisterChangeAsync(device, box, correctsLatest, cancellationToken);
             current[(memberId, kind)] = device;
             result = DeviceChangeResult.Registered;
             return true;
@@ -138,6 +148,9 @@ public class GlucoseDeviceManager(
 
         return result;
     }
+
+    public Task<DeviceProductDto?> GetLastProductAsync(Guid memberId, GlucoseDeviceKind kind, CancellationToken cancellationToken = default) =>
+        deviceRepository.GetLastProductAsync(memberId, kind, cancellationToken);
 
     public Task RemoveMemberAsync(Guid memberId, CancellationToken cancellationToken = default) =>
         WriteAsync(async current =>

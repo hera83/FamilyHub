@@ -40,6 +40,9 @@ public static class GlucoseDeviceRules
 
         /// <summary>10 days for a sensor, 3 days for an infusion set.</summary>
         public int DefaultIntervalDays => kind == GlucoseDeviceKind.InfusionSet ? 3 : 10;
+
+        /// <summary>"Skiftet" asks for what the box says (<see cref="GlucoseDeviceProducts"/>): only the sensor, which can be claimed.</summary>
+        public bool HasProduct => kind == GlucoseDeviceKind.Sensor;
     }
 
     extension(GlucoseDeviceDto device)
