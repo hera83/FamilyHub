@@ -18,6 +18,19 @@ public static class GlucoseDeviceChangeMapper
 
     public static DeviceProductDto ToProductDto(this GlucoseDeviceChange entity) => CompiledToProduct(entity);
 
+    public static readonly Expression<Func<GlucoseDeviceChange, DeviceChangeDto>> ToChangeExpression = x => new DeviceChangeDto
+    {
+        Id = x.Id,
+        ChangedAt = new DateTimeOffset(x.ChangedAt, TimeSpan.Zero),
+        Product = new DeviceProductDto
+        {
+            Reference = x.Reference,
+            Lot = x.Lot,
+            ManufacturedOn = x.ManufacturedOn,
+            ExpiresOn = x.ExpiresOn,
+        },
+    };
+
     /// <summary>A change has something on it when any of the box's fields is filled in.</summary>
     public static readonly Expression<Func<GlucoseDeviceChange, bool>> HasProductExpression =
         x => x.Reference != null || x.Lot != null || x.ManufacturedOn != null || x.ExpiresOn != null;

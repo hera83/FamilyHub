@@ -19,7 +19,14 @@ public static class ClaimProfileRules
 
     public const string EmailError = "Skriv en e-mail som navn@eksempel.dk.";
 
-    public const string PhoneError = "Skriv et telefonnummer med 8 cifre, fx 12 34 56 78.";
+    public const string PhoneError = "Skriv et dansk telefonnummer med 8 cifre, fx 12 34 56 78.";
+
+    public const string SerialNumberDigitsError = "Serienummeret må kun have cifre.";
+
+    public const string SerialNumberLengthError = "Serienummeret skal have mindst 6 cifre.";
+
+    /// <summary>The shortest serial number the form takes (a number field with at least 6 digits).</summary>
+    public const int MinSerialNumberLength = 6;
 
     public const string PostalCodeError = "Postnummeret skal have 4 cifre.";
 
@@ -98,14 +105,14 @@ public static class ClaimProfileRules
     /// <summary>
     /// The typed value cleaned before it is saved. Null when empty. Text is trimmed with one space between words; the phone is
     /// "00" + country code + number (<see cref="CleanPhone"/>), the postal code four digits (<see cref="CleanPostalCode"/>), the
-    /// e-mail without spaces at the ends and the serial number in upper case. Does not check the value (<see cref="Error"/>).
+    /// e-mail without spaces at the ends and the serial number without spaces and hyphens. Does not check the value (<see cref="Error"/>).
     /// </summary>
     public static string? Clean(ClaimProfileField field, string? value) => field switch
     {
         ClaimProfileField.Email => string.IsNullOrWhiteSpace(value) ? null : value.Trim(),
         ClaimProfileField.Phone => CleanPhone(value),
         ClaimProfileField.PostalCode => CleanPostalCode(value),
-        ClaimProfileField.PumpSerialNumber => CleanText(value, GlucoseClaimProfile.MaxSerialNumberLength)?.ToUpperInvariant(),
+        ClaimProfileField.PumpSerialNumber => CleanSerialNumber(value),
         _ => CleanText(value, MaxSavedLength(field)),
     };
 
@@ -145,6 +152,18 @@ public static class ClaimProfileRules
         return cleaned.Length == 0 ? null : cleaned;
     }
 
+    /// <summary>"123 456" and "123-456" → "123456": the form's number field. Letters stay, so they get an error. Null when empty.</summary>
+    public static string? CleanSerialNumber(string? serialNumber)
+    {
+        if (string.IsNullOrWhiteSpace(serialNumber))
+        {
+            return null;
+        }
+
+        var cleaned = string.Concat(serialNumber.Where(c => !char.IsWhiteSpace(c) && c != '-')).ToUpperInvariant();
+        return cleaned.Length <= GlucoseClaimProfile.MaxSerialNumberLength ? cleaned : cleaned[..GlucoseClaimProfile.MaxSerialNumberLength];
+    }
+
     /// <summary>"DK-8000", "dk 8000" and "8000" → "8000". Null when empty.</summary>
     public static string? CleanPostalCode(string? postalCode)
     {
@@ -164,7 +183,8 @@ public static class ClaimProfileRules
 
     /// <summary>
     /// The error to show under the field for the typed value, or null when it is fine. An empty field is always fine: what a claim
-    /// still needs is <see cref="Missing"/>. Only the e-mail, the phone and the postal code can be wrong.
+    /// still needs is <see cref="Missing"/>. Only the e-mail, the phone, the postal code and the serial number can be wrong, as
+    /// the claim form checks them: a Danish phone number (0045 and 8 digits) and a serial number with at least 6 digits.
     /// </summary>
     public static string? Error(ClaimProfileField field, string? value)
     {
@@ -179,6 +199,8 @@ public static class ClaimProfileRules
             ClaimProfileField.Email when !IsEmail(cleaned) => EmailError,
             ClaimProfileField.Phone when !IsPhone(cleaned) => PhoneError,
             ClaimProfileField.PostalCode when !(cleaned.Length == 4 && cleaned.All(char.IsAsciiDigit)) => PostalCodeError,
+            ClaimProfileField.PumpSerialNumber when !cleaned.All(char.IsAsciiDigit) => SerialNumberDigitsError,
+            ClaimProfileField.PumpSerialNumber when cleaned.Length < MinSerialNumberLength => SerialNumberLengthError,
             _ => null,
         };
     }
@@ -186,9 +208,15 @@ public static class ClaimProfileRules
     /// <summary>No field has an error (<see cref="Error"/>).</summary>
     public static bool IsValid(GlucoseClaimProfileDto profile) => All.All(field => Error(field, profile.Value(field)) is null);
 
-    /// <summary>The fields a claim needs that are not filled in, in the form's order. Every one of them when there are no details.</summary>
+    /// <summary>
+    /// The fields a claim needs that are not filled in, or that are saved but not valid any more (a foreign phone number or a serial
+    /// number with letters from before the form's rules were known), in the form's order. Every one of them when there are no details.
+    /// </summary>
     public static IReadOnlyList<ClaimProfileField> Missing(GlucoseClaimProfileDto? profile) =>
-        [.. Required.Where(field => string.IsNullOrWhiteSpace(profile?.Value(field)))];
+        [.. Required.Where(field => string.IsNullOrWhiteSpace(profile?.Value(field)) || Error(field, profile!.Value(field)) is not null)];
+
+    /// <summary>Everything a claim needs is filled in and valid.</summary>
+    public static bool IsReady(GlucoseClaimProfileDto? profile) => Missing(profile).Count == 0;
 
     /// <summary>
     /// The line under the member's name on Dexcom-indstillinger: "Oplysningerne til reklamation er ikke udfyldt.", "Mangler e-mail og
@@ -239,15 +267,7 @@ public static class ClaimProfileRules
         return dot > 0 && !domain.EndsWith('.') && !domain.Contains("..", StringComparison.Ordinal);
     }
 
-    // "00" + country code + number: a Danish number has 8 digits after "0045", another country 6-15 digits in all after "00".
-    private static bool IsPhone(string phone)
-    {
-        if (phone.Length > GlucoseClaimProfile.MaxPhoneLength || !phone.All(char.IsAsciiDigit) || !phone.StartsWith("00", StringComparison.Ordinal) ||
-            phone.Length > 2 && phone[2] == '0')
-        {
-            return false;
-        }
-
-        return phone.StartsWith("0045", StringComparison.Ordinal) ? phone.Length == 12 : phone.Length is >= 8 and <= 17;
-    }
+    // The form only takes "0045" and digits, and a Danish number has 8.
+    private static bool IsPhone(string phone) =>
+        phone.Length == 12 && phone.StartsWith("0045", StringComparison.Ordinal) && phone.All(char.IsAsciiDigit);
 }

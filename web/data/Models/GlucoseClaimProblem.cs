@@ -1,0 +1,26 @@
+namespace web.Data.Models;
+
+/// <summary>Why the claim form could not be filled (the last try). Stored as text.</summary>
+public enum GlucoseClaimProblem
+{
+    /// <summary>The form's address (ClaimForm:Url) is not set.</summary>
+    NotConfigured,
+
+    /// <summary>The browser that fills the form is missing on the server.</summary>
+    BrowserMissing,
+
+    /// <summary>The form could not be reached.</summary>
+    Unreachable,
+
+    /// <summary>The form did not answer in time.</summary>
+    Timeout,
+
+    /// <summary>The form is not as expected (a field or a choice is missing).</summary>
+    FormChanged,
+
+    /// <summary>The form did not accept a value (the message names the field).</summary>
+    Rejected,
+
+    /// <summary>Something else went wrong.</summary>
+    Unexpected,
+}

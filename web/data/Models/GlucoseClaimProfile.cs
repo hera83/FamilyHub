@@ -41,7 +41,7 @@ public class GlucoseClaimProfile : EntityBase
     /// <summary>"By".</summary>
     public string? City { get; set; }
 
-    /// <summary>"Serienummer Tandem insulinpumpe", upper case.</summary>
+    /// <summary>"Serienummer Tandem insulinpumpe": digits, at least 6 (the form's number field).</summary>
     public string? PumpSerialNumber { get; set; }
 
     /// <summary>"Klinik": the clinic that follows the pump user.</summary>

@@ -6,8 +6,8 @@
     "Udfyld oplysninger" on Dexcom-indstillinger: the member's details for a claim, written once and kept for every claim. The
     fields stand as on the claim form, two by two in the same order and with the same names, so they are easy to copy across.
     Everything may be saved half done; what a claim still needs is the line under the member's name. A field that is filled in
-    wrongly gets its error under the field. The phone and the postal code are saved in the form's format (0045XXXXXXXX and four
-    digits), so that is how they stand the next time. Personal data: nothing typed is logged.
+    wrongly gets its error under the field, also a saved one the form would not take. The phone and the postal code are saved in the
+    form's format (0045XXXXXXXX and four digits), so that is how they stand the next time. Personal data: nothing typed is logged.
 *@
 <HubDialog Open="Member is not null" OpenChanged="OnOpenChanged" Title="Oplysninger til reklamation" Size="DialogSize.Large" CloseOnBackdrop="false">
     <ChildContent>
@@ -24,7 +24,7 @@
                     @Field(ClaimProfileField.PostalCode, InputKind.Number, placeholder: "8000", cssClass: "cpd-postal")
                     @Field(ClaimProfileField.City, InputKind.Name)
                 </div>
-                @Field(ClaimProfileField.PumpSerialNumber, InputKind.Text, cssClass: "cpd-serial")
+                @Field(ClaimProfileField.PumpSerialNumber, InputKind.Number, help: "Kun cifre, mindst 6.")
                 @Field(ClaimProfileField.Clinic, InputKind.Text, placeholder: "Fx Børneambulatoriet", last: true)
             </div>
         }
@@ -77,7 +77,11 @@
         if (profile is null)
         {
             values[ClaimProfileField.PumpUserName] = member.Name;
+            return;
         }
+
+        // A value saved before the form's rules were known (a foreign phone number, letters in the serial number) shows its error at once.
+        Validate();
     }
 
     private RenderFragment Field(ClaimProfileField field, InputKind kind, string? placeholder = null, string? help = null,

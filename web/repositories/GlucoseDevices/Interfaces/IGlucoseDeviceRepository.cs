@@ -21,6 +21,9 @@ public interface IGlucoseDeviceRepository
     /// <summary>What the box said at the member's latest change of that kind that had anything filled in, or null.</summary>
     Task<DeviceProductDto?> GetLastProductAsync(Guid memberId, GlucoseDeviceKind kind, CancellationToken cancellationToken = default);
 
+    /// <summary>The member's latest change of that kind (the device in use now) with its id and what the box said, or null when none.</summary>
+    Task<DeviceChangeDto?> GetLatestChangeAsync(Guid memberId, GlucoseDeviceKind kind, CancellationToken cancellationToken = default);
+
     /// <summary>The member no longer uses the device. False when there was no such row. Its changes are kept.</summary>
     Task<bool> DeleteAsync(Guid memberId, GlucoseDeviceKind kind, CancellationToken cancellationToken = default);
 

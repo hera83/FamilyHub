@@ -18,11 +18,6 @@
     min-width: 0;
 }
 
-/* The serial number stands in capitals, also while it is typed. The manager saves it the same way. */
-.cpd-fields ::deep .cpd-serial .hub-input:not(:placeholder-shown) {
-    text-transform: uppercase;
-}
-
 /* "Postnr." is narrow: its error stands on one line into the room under "By", which never has an error of its own. */
 .cpd-place ::deep .cpd-postal .hub-field__error {
     white-space: nowrap;

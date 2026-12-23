@@ -59,6 +59,8 @@ using web.Repositories.FixedItems;
 using web.Repositories.FixedItems.Interfaces;
 using web.Repositories.GlucoseClaimProfiles;
 using web.Repositories.GlucoseClaimProfiles.Interfaces;
+using web.Repositories.GlucoseClaims;
+using web.Repositories.GlucoseClaims.Interfaces;
 using web.Repositories.GlucoseDevices;
 using web.Repositories.GlucoseDevices.Interfaces;
 using web.Repositories.GlucosePreferences;
@@ -239,6 +241,7 @@ builder.Services.AddSingleton<IMealPlanPreferenceRepository, MealPlanPreferenceR
 builder.Services.AddSingleton<IMambenoIngredientSnapshotRepository, MambenoIngredientSnapshotRepository>();
 builder.Services.AddSingleton<IMealPlanAiPreferenceRepository, MealPlanAiPreferenceRepository>();
 builder.Services.AddSingleton<IGlucoseClaimProfileRepository, GlucoseClaimProfileRepository>();
+builder.Services.AddSingleton<IGlucoseClaimRepository, GlucoseClaimRepository>();
 
 // Import of the old data from before app.db (infrastructure/LegacyData). The imports run in this order: the keys first.
 builder.Services.AddSingleton<LegacyDataFolder>();
@@ -308,6 +311,7 @@ builder.Services.AddHostedService<IngredientSyncWorker>();
 builder.Services.AddHostedService<GlucoseSyncWorker>();
 builder.Services.AddHostedService<SchoolCalendarSyncWorker>();
 builder.Services.AddHostedService<MealPlanAiWorker>();
+builder.Services.AddHostedService<GlucoseClaimWorker>();
 
 var app = builder.Build();
 

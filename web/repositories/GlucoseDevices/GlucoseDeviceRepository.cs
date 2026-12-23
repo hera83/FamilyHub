@@ -86,6 +86,16 @@ public class GlucoseDeviceRepository(IDbContextFactory<WebDbContext> dbContextFa
             .FirstOrDefaultAsync(cancellationToken);
     }
 
+    public async Task<DeviceChangeDto?> GetLatestChangeAsync(Guid memberId, GlucoseDeviceKind kind, CancellationToken cancellationToken = default)
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await dbContext.GlucoseDeviceChanges.AsNoTracking()
+            .Where(x => x.MemberId == memberId && x.Kind == kind)
+            .OrderByDescending(x => x.ChangedAt).ThenByDescending(x => x.CreatedAt)
+            .Select(GlucoseDeviceChangeMapper.ToChangeExpression)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<bool> DeleteAsync(Guid memberId, GlucoseDeviceKind kind, CancellationToken cancellationToken = default)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
