@@ -40,6 +40,18 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
+
+# Browseren til reklamationsblanketten (services/ClaimForm/, Playwright): Chromium uden skærm og dens systempakker.
+# Installeres af Playwrights egen driver fra publish-mappen, så browseren altid passer til pakkens version.
+# Driveren kopieres først for sig, så laget kun bygges igen, når Playwright-pakken skifter version.
+# Browseren ligger uden for /app og kan læses af appens bruger. Den bruges kun til at udfylde blanketten.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+COPY --from=build /app/publish/.playwright /app/.playwright
+RUN case "$(dpkg --print-architecture)" in arm64) driver=linux-arm64 ;; *) driver=linux-x64 ;; esac \
+    && chmod +x "/app/.playwright/node/$driver/node" \
+    && "/app/.playwright/node/$driver/node" /app/.playwright/package/cli.js install --with-deps --only-shell chromium \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --from=build /app/publish .
 
 # app_dbs/ (app.db og log.db) og app_files/ er volumes (docker-compose.yml). Nye volumes arver ejer og rettigheder herfra:
