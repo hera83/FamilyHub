@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject IGlucoseManager Glucose
 @inject IGlucoseDeviceManager Devices
+@inject IGlucoseClaimManager Claims
 @inject IHubClock Clock
 @inject IToastService Toasts
 @inject DialogService Dialogs
@@ -65,20 +66,28 @@
                 <div class="dx-settings__devices">
                     @foreach (var member in Glucose.ShownMembers)
                     {
+                        var profile = Claims.GetProfile(member.Id);
+                        var claimText = profile is null ? "Udfyld oplysninger" : "Redigér oplysninger";
                         <div class="dx-settings__device-member" role="group" aria-labelledby="@($"dx-devices-{member.Id:N}")">
-                            <h3 class="dx-settings__member-name" id="@($"dx-devices-{member.Id:N}")">@member.Name</h3>
+                            <div class="dx-settings__member-head">
+                                <div class="dx-settings__member-title">
+                                    <h3 class="dx-settings__member-name" id="@($"dx-devices-{member.Id:N}")">@member.Name</h3>
+                                    <p class="dx-settings__claim-status">@ClaimProfileRules.StatusText(profile)</p>
+                                </div>
+                                <HubButton Size="ButtonSize.Small" Icon="IconName.Clipboard" Class="dx-settings__claim"
+                                           AriaLabel="@($"{claimText} til reklamation for {member.Name}")" OnClick="() => claimMember = member">@claimText</HubButton>
+                            </div>
                             @foreach (var kind in GlucoseDeviceRules.All)
                             {
                                 var device = Devices.GetDevice(member.Id, kind);
-                                <div class="dx-settings__device">
-                                    <HubSwitch Label="@kind.Label" Description="@DeviceDescription(device)" Value="device is not null"
+                                <div class="dx-settings__device @(device is null ? null : "dx-settings__device--interval")">
+                                    <HubSwitch Label="@kind.Label" Description="@DeviceDescription(kind, device)" Value="device is not null"
                                                ValueChanged="used => SetUsedAsync(member, kind, used)" />
                                     @if (device is not null)
                                     {
                                         <NumberStepper TValue="int" Label="Skiftes hver" Value="device.IntervalDays" ValueChanged="days => SetIntervalAsync(member, kind, days)"
                                                        Min="GlucoseDeviceRules.MinIntervalDays" Max="GlucoseDeviceRules.MaxIntervalDays" Size="ButtonSize.Small"
-                                                       Format="DaysText" DecreaseLabel="Færre dage" IncreaseLabel="Flere dage"
-                                                       Help="@($"Typisk {DaysText(kind.DefaultIntervalDays)}.")" Class="dx-settings__interval" />
+                                                       Format="DaysText" DecreaseLabel="Færre dage" IncreaseLabel="Flere dage" Class="dx-settings__interval" />
                                     }
                                 </div>
                             }
@@ -150,6 +159,7 @@
 </HubPage>
 
 <AddGlucoseMemberDialog Open="adding" OnAdded="OnAdded" OnClose="() => adding = false" />
+<ClaimProfileDialog Member="claimMember" OnClose="() => claimMember = null" />
 
 @code {
     private static readonly IReadOnlyList<ChoiceOption<int>> HourOptions =
@@ -158,6 +168,7 @@
     private GlucoseSettings settings = new();
     private IDisposable? tick;
     private bool adding;
+    private GlucoseMember? claimMember;
 
     private bool IsDefaultRange => settings.LowMmolL == GlucoseSettings.DefaultLow && settings.HighMmolL == GlucoseSettings.DefaultHigh;
 
@@ -175,6 +186,7 @@
         settings = Glucose.Settings;
         Glucose.Changed += OnGlucoseChanged;
         Devices.Changed += OnGlucoseChanged;
+        Claims.Changed += OnGlucoseChanged;
         tick = Clock.SubscribeMinuteTick(time => _ = InvokeAsync(StateHasChanged));
 
         // A member just created in the glucose API shows up here at once, not only at the next half-hourly lookup.
@@ -185,12 +197,20 @@
 
     private static string DaysText(int days) => GlucoseDeviceRules.Count(days, "dag", "dage");
 
-    // Under the switch: when the device is due, or how to start the count.
-    private string? DeviceDescription(GlucoseDeviceDto? device) => device is null
-        ? null
-        : device.DueText(Clock.Now, Clock.TimeZone) is { } due
+    // Under the switch: when the device is due, or how to start the count – and the usual number of days when another is chosen,
+    // so "Skiftes hver" beside it needs no line of its own.
+    private string? DeviceDescription(GlucoseDeviceKind kind, GlucoseDeviceDto? device)
+    {
+        if (device is null)
+        {
+            return null;
+        }
+
+        var when = device.DueText(Clock.Now, Clock.TimeZone) is { } due
             ? DanishFormatHelper.Capitalize(due) + "."
             : "Tryk på Skiftet på Dexcom-siden, når det skiftes næste gang.";
+        return device.IntervalDays == kind.DefaultIntervalDays ? when : $"{when} Typisk {DaysText(kind.DefaultIntervalDays)}.";
+    }
 
     // The switch moves at once – no message. Switched off, the last change is forgotten, so that can be undone.
     private async Task SetUsedAsync(GlucoseMember member, GlucoseDeviceKind kind, bool used)
@@ -238,11 +258,12 @@
 
         if (confirmed)
         {
-            // The member leaves the list at once – no message. Only a failure gets a toast. Its sensor and infusion set go too.
+            // The member leaves the list at once – no message. Only a failure gets a toast. Its sensor, infusion set and claim details go too.
             await Toasts.TryAsync(async () =>
             {
                 await Glucose.RemoveMemberAsync(member.Id);
                 await Devices.RemoveMemberAsync(member.Id);
+                await Claims.RemoveMemberAsync(member.Id);
             }, "Familiemedlemmet blev ikke fjernet", Logger);
         }
     }
@@ -272,6 +293,7 @@
     {
         Glucose.Changed -= OnGlucoseChanged;
         Devices.Changed -= OnGlucoseChanged;
+        Claims.Changed -= OnGlucoseChanged;
         tick?.Dispose();
     }
 }

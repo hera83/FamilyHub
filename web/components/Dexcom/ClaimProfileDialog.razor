@@ -1,0 +1,158 @@
+@inject IGlucoseClaimManager Claims
+@inject IToastService Toasts
+@inject ILogger<ClaimProfileDialog> Logger
+
+@*
+    "Udfyld oplysninger" on Dexcom-indstillinger: the member's details for a claim, written once and kept for every claim. The
+    fields stand as on the claim form, two by two in the same order and with the same names, so they are easy to copy across.
+    Everything may be saved half done; what a claim still needs is the line under the member's name. A field that is filled in
+    wrongly gets its error under the field. The phone and the postal code are saved in the form's format (0045XXXXXXXX and four
+    digits), so that is how they stand the next time. Personal data: nothing typed is logged.
+*@
+<HubDialog Open="Member is not null" OpenChanged="OnOpenChanged" Title="Oplysninger til reklamation" Size="DialogSize.Large" CloseOnBackdrop="false">
+    <ChildContent>
+        @if (Member is { } member)
+        {
+            <p class="cpd-intro">Bruges, når en sensor til @member.Name skal reklameres. Felterne står som på reklamationsblanketten. Gem det, du har nu, og udfyld resten senere.</p>
+            <div class="cpd-fields">
+                @Field(ClaimProfileField.PumpUserName, InputKind.Name)
+                @Field(ClaimProfileField.Guardian, InputKind.Name, help: "Fx en forælder, når pumpebrugeren er et barn.")
+                @Field(ClaimProfileField.Email, InputKind.Email, placeholder: "navn@eksempel.dk")
+                @Field(ClaimProfileField.Phone, InputKind.Phone, placeholder: "12 34 56 78", help: "Gemmes som 0045 og de 8 cifre.")
+                @Field(ClaimProfileField.Address, InputKind.Text, placeholder: "Vej og husnummer")
+                <div class="cpd-place">
+                    @Field(ClaimProfileField.PostalCode, InputKind.Number, placeholder: "8000", cssClass: "cpd-postal")
+                    @Field(ClaimProfileField.City, InputKind.Name)
+                </div>
+                @Field(ClaimProfileField.PumpSerialNumber, InputKind.Text, cssClass: "cpd-serial")
+                @Field(ClaimProfileField.Clinic, InputKind.Text, placeholder: "Fx Børneambulatoriet", last: true)
+            </div>
+        }
+    </ChildContent>
+    <Footer>
+        <HubButton Variant="ButtonVariant.Quiet" OnClick="CloseAsync">Annuller</HubButton>
+        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Check" OnClick="SaveAsync" ErrorMessage="Oplysningerne blev ikke gemt">Gem</HubButton>
+    </Footer>
+</HubDialog>
+
+@code {
+    private readonly Dictionary<ClaimProfileField, string?> values = [];
+    private readonly Dictionary<ClaimProfileField, string?> errors = [];
+    private Guid? loadedFor;
+    private bool saving;
+    private EventCallback saveOnEnter;
+
+    /// <summary>The family member whose details are written. Null = the dialog is closed.</summary>
+    [Parameter]
+    public GlucoseMember? Member { get; set; }
+
+    /// <summary>The dialog closed: saved or cancelled. The page shows the new status itself.</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    protected override void OnInitialized() => saveOnEnter = EventCallback.Factory.Create(this, SaveFromKeyboardAsync);
+
+    protected override void OnParametersSet()
+    {
+        if (Member?.Id == loadedFor)
+        {
+            return;
+        }
+
+        loadedFor = Member?.Id;
+        values.Clear();
+        errors.Clear();
+        if (Member is not { } member)
+        {
+            return;
+        }
+
+        // The saved details as they are kept. The first time the pump user's name is the member's name, which it most often is.
+        var profile = Claims.GetProfile(member.Id);
+        foreach (var field in ClaimProfileRules.All)
+        {
+            values[field] = profile?.Value(field);
+        }
+
+        if (profile is null)
+        {
+            values[ClaimProfileField.PumpUserName] = member.Name;
+        }
+    }
+
+    private RenderFragment Field(ClaimProfileField field, InputKind kind, string? placeholder = null, string? help = null,
+        string? cssClass = null, bool last = false) =>
+        @<HubTextField Label="@field.Label()" Kind="kind" Placeholder="@placeholder" Help="@help" Class="@cssClass"
+                       MaxLength="field.MaxInputLength()" Error="@errors.GetValueOrDefault(field)"
+                       EnterKey="@(last ? EnterKey.Default : EnterKey.Next)" EnterLabel="@(last ? "Gem" : null)"
+                       OnEnter="@(last ? saveOnEnter : EventCallback.Empty)"
+                       Value="@values.GetValueOrDefault(field)" ValueChanged="value => Change(field, value)" />;
+
+    // The error goes as soon as the field is changed; it is checked again on "Gem".
+    private void Change(ClaimProfileField field, string? value)
+    {
+        values[field] = value;
+        errors.Remove(field);
+    }
+
+    // Enter on the last field: the button is not pressed, so a failure needs its own toast.
+    private Task SaveFromKeyboardAsync() => Toasts.TryAsync(SaveAsync, "Oplysningerne blev ikke gemt", Logger);
+
+    // The status under the member's name changes at once – no message (feedback.md).
+    private async Task SaveAsync()
+    {
+        if (saving || Member is not { } member || !Validate())
+        {
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            var profile = ClaimProfileRules.All.Aggregate(new GlucoseClaimProfileDto { MemberId = member.Id },
+                (draft, field) => draft.With(field, values.GetValueOrDefault(field)));
+            if (await Claims.SaveProfileAsync(member.Id, profile) == SaveClaimProfileResult.Saved)
+            {
+                await CloseAsync();
+            }
+            else
+            {
+                Validate();
+            }
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private bool Validate()
+    {
+        errors.Clear();
+        foreach (var field in ClaimProfileRules.All)
+        {
+            if (ClaimProfileRules.Error(field, values.GetValueOrDefault(field)) is { } error)
+            {
+                errors[field] = error;
+            }
+        }
+
+        return errors.Count == 0;
+    }
+
+    private async Task OnOpenChanged(bool open)
+    {
+        if (!open)
+        {
+            await CloseAsync();
+        }
+    }
+
+    private Task CloseAsync()
+    {
+        loadedFor = null;
+        values.Clear();
+        errors.Clear();
+        return OnClose.InvokeAsync();
+    }
+}

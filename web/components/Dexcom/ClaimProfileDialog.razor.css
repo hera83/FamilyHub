@@ -1,0 +1,29 @@
+.cpd-intro {
+    margin: 0 0 var(--hub-space-4);
+    color: var(--hub-text-muted);
+}
+
+/* Two by two as on the claim form: name and guardian, e-mail and phone, address and postal code with city, serial number and clinic. */
+.cpd-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+    gap: var(--hub-space-4);
+}
+
+/* "Postnr." is short and "By" takes the rest, as on the form. */
+.cpd-place {
+    display: grid;
+    grid-template-columns: minmax(6.5rem, 1fr) 2fr;
+    gap: var(--hub-space-3);
+    min-width: 0;
+}
+
+/* The serial number stands in capitals, also while it is typed. The manager saves it the same way. */
+.cpd-fields ::deep .cpd-serial .hub-input:not(:placeholder-shown) {
+    text-transform: uppercase;
+}
+
+/* "Postnr." is narrow: its error stands on one line into the room under "By", which never has an error of its own. */
+.cpd-place ::deep .cpd-postal .hub-field__error {
+    white-space: nowrap;
+}

@@ -34,17 +34,21 @@
     margin-top: var(--hub-space-4);
 }
 
-/* A block per family member shown: the name, then a switch for each device with its interval under it when it is on. */
+/*
+   A block per family member shown: the name with the claim details' status under it and the button to the right, then one line
+   for each device. The container query lets the lines follow the card's width, also at a bigger display size.
+*/
 .dx-settings__devices {
     display: flex;
     flex-direction: column;
     gap: var(--hub-space-6);
+    container: dx-devices / inline-size;
 }
 
 .dx-settings__device-member {
     display: flex;
     flex-direction: column;
-    gap: var(--hub-space-3);
+    gap: var(--hub-space-2);
 }
 
 .dx-settings__device-member + .dx-settings__device-member {
@@ -52,11 +56,33 @@
     border-top: 1px solid var(--hub-border);
 }
 
+.dx-settings__member-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--hub-space-2) var(--hub-space-4);
+}
+
+.dx-settings__member-title {
+    display: flex;
+    flex: 1 1 16rem;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+}
+
 .dx-settings__member-name {
     font-size: var(--hub-text-lg);
     font-weight: var(--hub-weight-bold);
 }
 
+.dx-settings__claim-status {
+    color: var(--hub-text-muted);
+    font-size: var(--hub-text-sm);
+}
+
+/* Narrow: the switch on its own line with "Skiftes hver" under it. Also where the browser has no subgrid. */
 .dx-settings__device {
     display: flex;
     flex-direction: column;
@@ -65,4 +91,55 @@
 
 .dx-settings__device ::deep .dx-settings__interval {
     padding-left: var(--hub-space-4);
+}
+
+/* "Skiftes hver" beside its label, with a value a little smaller than a stepper on its own. The buttons keep their size for touch. */
+.dx-settings__device ::deep .dx-settings__interval .hub-stepper__value {
+    min-width: 6.5rem;
+    font-size: var(--hub-text-lg);
+}
+
+/*
+   Wide: one line per device. The switch is still the whole line – text, then "Skiftes hver", then the toggle – and the stepper
+   lies on top of it in the middle column (a button in a button is not allowed). The switch is a subgrid, so its text ends where
+   the stepper begins and never runs under it. The stepper's padding is a little room around − and + that takes a skewed tap
+   instead of the switch, so changing the days never switches the device off.
+*/
+@supports (grid-template-columns: subgrid) {
+    @container dx-devices (min-width: 40rem) {
+        .dx-settings__device--interval {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto auto;
+            column-gap: var(--hub-space-3);
+            align-items: center;
+        }
+
+        .dx-settings__device--interval ::deep .hub-switch {
+            display: grid;
+            grid-template-columns: subgrid;
+            grid-row: 1;
+            grid-column: 1 / -1;
+            align-self: stretch;
+            column-gap: var(--hub-space-3);
+        }
+
+        .dx-settings__device--interval ::deep .hub-switch__text {
+            grid-column: 1;
+        }
+
+        .dx-settings__device--interval ::deep .hub-switch__track {
+            grid-column: 3;
+        }
+
+        .dx-settings__device--interval ::deep .dx-settings__interval {
+            position: relative;
+            z-index: 1;
+            grid-row: 1;
+            grid-column: 2;
+            flex-direction: row;
+            align-items: center;
+            gap: var(--hub-space-3);
+            padding: var(--hub-space-1) var(--hub-space-3);
+        }
+    }
 }
