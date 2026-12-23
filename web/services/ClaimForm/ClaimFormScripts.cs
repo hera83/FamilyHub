@@ -96,4 +96,38 @@ internal static class ClaimFormScripts
 
     /// <summary>Tells the form a text field was left, as a user would (some of its checks run on blur).</summary>
     public const string Blur = "element => element.dispatchEvent(new Event('blur'))";
+
+    /// <summary>
+    /// Before the PDF, on a page as wide as the PDF's: a field and its label stay on one page, a text area grows to its whole text, and a
+    /// text field whose value is wider than the field is shown as a box that wraps the whole value (the field is hidden), so nothing in
+    /// the PDF is cut off. Only changes how the page looks; sends nothing.
+    /// </summary>
+    public const string FitForPdf = """
+        () => {
+          const style = document.createElement('style');
+          style.textContent = '.form-field, .form-group { break-inside: avoid; page-break-inside: avoid; }';
+          document.head.append(style);
+          for (const area of document.querySelectorAll('textarea')) {
+            area.style.overflow = 'hidden';
+            area.style.height = 'auto';
+            area.style.height = (area.scrollHeight + 2) + 'px';
+          }
+          for (const input of document.querySelectorAll('input')) {
+            if (!['text', 'email', 'tel', 'number', 'search', 'url'].includes(input.type) || input.offsetParent === null) continue;
+            if (input.scrollWidth <= input.clientWidth) continue;
+            const look = getComputedStyle(input);
+            const box = document.createElement('div');
+            box.textContent = input.value;
+            for (const name of ['font', 'color', 'padding', 'border', 'borderRadius', 'backgroundColor', 'lineHeight']) box.style[name] = look[name];
+            box.style.boxSizing = 'border-box';
+            box.style.width = '100%';
+            box.style.whiteSpace = 'pre-wrap';
+            box.style.overflowWrap = 'anywhere';
+            box.style.minHeight = input.offsetHeight + 'px';
+            input.style.display = 'none';
+            input.after(box);
+          }
+          return true;
+        }
+        """;
 }

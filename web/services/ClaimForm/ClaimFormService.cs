@@ -10,8 +10,8 @@ namespace web.Services.ClaimForm;
 /// Light pattern without HTTP: Rubin Medical's claim form (Lime Forms) is a Vue app with conditional fields and its own
 /// validation, so it is filled in a browser without a screen (Microsoft.Playwright). <c>ClaimForm:*</c> is read on every call.
 /// Never sends: there is no code that presses a button or Enter (the form's »Næste« is its submit button), every request that is
-/// not GET/HEAD/OPTIONS is stopped, and dialogs are dismissed. A singleton; every call has its own browser.
-/// Logs nothing: the fields are personal data.
+/// not GET/HEAD/OPTIONS is stopped, and dialogs are dismissed. When the form has accepted every value, the browser saves the page as a
+/// PDF (made by the browser itself, it sends nothing). A singleton; every call has its own browser. Logs nothing: the fields are personal data.
 /// </summary>
 public class ClaimFormService(IConfiguration configuration) : IClaimFormService
 {
@@ -24,6 +24,14 @@ public class ClaimFormService(IConfiguration configuration) : IClaimFormService
     private const int MaxReselects = 3;
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    /// <summary>The width of the PDF's page without the margins, in CSS pixels: A4 (210 mm) less 2 x 10 mm.</summary>
+    private const int PdfPageWidthPx = 718;
+
+    /// <summary>The line at the bottom of every page of the PDF: when it was filled (the browser's date in Danish time) and the page.</summary>
+    private const string FooterTemplate =
+        "<div style=\"width:100%;padding:0 10mm;font-family:Arial,sans-serif;font-size:8px;color:#555;text-align:center;\">" +
+        "Udfyldt <span class=\"date\"></span> · Side <span class=\"pageNumber\"></span> af <span class=\"totalPages\"></span></div>";
 
     public async Task<FillResponseDto> FillAsync(FillRequestDto request, CancellationToken cancellationToken = default)
     {
@@ -162,11 +170,7 @@ public class ClaimFormService(IConfiguration configuration) : IClaimFormService
         var submission = await ReadAsync<List<SubmittedField>>(page, ClaimFormScripts.ReadSubmission)
             ?? throw Changed("Blankettens indhold kunne ikke læses.");
 
-        if (stopped > 0)
-        {
-            throw Changed("Blanketten prøvede at sende noget eller viste en dialog, mens den blev udfyldt. Den er stoppet, og intet er sendt.");
-        }
-
+        ThrowIfStopped(stopped);
         if (errors.Count > 0)
         {
             throw new ClaimFormException(HttpStatusCode.BadRequest, ClaimFormProblem.Rejected,
@@ -184,13 +188,46 @@ public class ClaimFormService(IConfiguration configuration) : IClaimFormService
                 "Blanketten ville ikke sende: " + string.Join(", ", missing) + ".");
         }
 
+        // Only a form that accepted everything is saved as a PDF: the page as it is now, which is what the form would send.
+        stage.Name = Stage.Printing;
+        var pdf = await PrintAsync(page);
+        ThrowIfStopped(stopped);
+
         return new FillResponseDto
         {
             Fields = submission
                 .Where(field => !string.IsNullOrEmpty(field.Value))
                 .Select(field => new FilledFieldDto { Label = Label(field.Uuid, field.Label), Value = field.Text ?? field.Value })
-                .ToList()
+                .ToList(),
+            Pdf = pdf
         };
+    }
+
+    private static void ThrowIfStopped(int stopped)
+    {
+        if (stopped > 0)
+        {
+            throw Changed("Blanketten prøvede at sende noget eller viste en dialog, mens den blev udfyldt. Den er stoppet, og intet er sendt.");
+        }
+    }
+
+    // The browser's own PDF of the page, as it looks on the screen (A4, with the backgrounds), with every answer shown whole.
+    // Makes no request to the form.
+    private static async Task<byte[]> PrintAsync(IPage page)
+    {
+        // As wide as the PDF's page (A4 without the margins), so the form has one column as in the PDF before the fields are fitted.
+        await page.SetViewportSizeAsync(PdfPageWidthPx, 1000);
+        await page.EvaluateAsync(ClaimFormScripts.FitForPdf);
+        await page.EmulateMediaAsync(new PageEmulateMediaOptions { Media = Media.Screen });
+        return await page.PdfAsync(new PagePdfOptions
+        {
+            Format = "A4",
+            PrintBackground = true,
+            DisplayHeaderFooter = true,
+            HeaderTemplate = "<span></span>",
+            FooterTemplate = FooterTemplate,
+            Margin = new Margin { Top = "12mm", Bottom = "16mm", Left = "10mm", Right = "10mm" }
+        });
     }
 
     // Every field and every choice the service needs must be on the form; otherwise it has been changed.
@@ -301,6 +338,11 @@ public class ClaimFormService(IConfiguration configuration) : IClaimFormService
         {
             throw;
         }
+        catch (Exception ex) when (stage.Name == Stage.Printing && ex is PlaywrightException or TimeoutException)
+        {
+            throw new ClaimFormException(HttpStatusCode.BadGateway, ClaimFormProblem.Unreachable,
+                "Browseren kunne ikke gemme den udfyldte blanket som PDF. Prøv igen senere.", ex);
+        }
         catch (PlaywrightException ex) when (stage.Name == Stage.Launching || IsBrowserMissing(ex))
         {
             throw new ClaimFormException(HttpStatusCode.InternalServerError, ClaimFormProblem.BrowserMissing,
@@ -377,6 +419,7 @@ public class ClaimFormService(IConfiguration configuration) : IClaimFormService
         public const string Checking = "checking";
         public const string Filling = "filling";
         public const string Reading = "reading";
+        public const string Printing = "printing";
 
         public string Name { get; set; } = Launching;
         public string Field { get; set; } = string.Empty;

@@ -1,6 +1,6 @@
 # ClaimForm (service)
 
-**Formål:** Udfylder Rubin Medicals reklamationsblanket til Dexcom G7-sensorer (Lime Forms) i en browser uden skærm og returnerer det, blanketten ville sende. **Sender aldrig.**
+**Formål:** Udfylder Rubin Medicals reklamationsblanket til Dexcom G7-sensorer (Lime Forms) i en browser uden skærm og returnerer det, blanketten ville sende, og den udfyldte side som PDF. **Sender aldrig.**
 **Brug det når:** en reklamation over en sensor skal udfyldes (baggrundsjobbet for reklamationer, step 78).
 **Brug det ikke til:** reklamationerne selv, pumpebrugerens oplysninger eller sensorens skift (det er `GlucoseClaims` og `GlucoseDevices` i appens egen database).
 **Eksternt system og konfiguration:** blanketten på `https://rubinmedical.lime-forms.se/forms/<id>`, en Vue-app (custom element `<lime-form>`), der henter sin definition fra `/forms/<id>/json`. Sektion `ClaimForm` (`Url`, `TimeoutSeconds` = 90, `BrowserChannel`, tom = Playwrights Chromium). Mønster: light uden HTTP (Microsoft.Playwright).
@@ -8,12 +8,20 @@
 ## Metoder
 | Metode | Endpoint | Beskrivelse |
 |---|---|---|
-| `FillAsync(FillRequestDto request)` | `GET <ClaimForm:Url>` og blankettens scripts | Åbner blanketten, tjekker at felterne og valgene findes, udfylder dem, kører blankettens validering og læser det, den ville sende. Returnerer felterne som label og værdi. |
+| `FillAsync(FillRequestDto request)` | `GET <ClaimForm:Url>` og blankettens scripts | Åbner blanketten, tjekker at felterne og valgene findes, udfylder dem, kører blankettens validering og læser det, den ville sende. Returnerer felterne som label og værdi og den udfyldte side som PDF (`Pdf`, A4, step 81). |
 
 ## Sikkerhed: intet sendes
 - Der findes ingen kode, der trykker på en knap. **Næste** er blankettens submit-knap, og Enter i et tekstfelt kunne sende, så der trykkes aldrig Enter (`FillAsync` skriver uden taster).
 - Alle forespørgsler, der ikke er GET, HEAD eller OPTIONS, afbrydes, før de forlader browseren. Prøver siden alligevel (eller viser den en dialog), så er resultatet `FormChanged`, og intet er sendt.
 - Testene tjekker begge dele for hver kombination, og `RealServerChecks.The_claim_form_is_filled_without_sending` gør det mod den rigtige blanket.
+
+## Den udfyldte blanket som PDF (step 81)
+- Når blanketten har godtaget alle værdier, skriver den samme browser siden ud som PDF (`page.PdfAsync`, A4, margen 12/10/16/10 mm). En PDF hører til udfyldningen: fejler den, er udfyldningen ikke lykkedes (`Unreachable`, nyt forsøg som ved andre browserfejl).
+- Siden vises, som den ser ud på skærmen (`EmulateMedia` med `screen`), ikke med blankettens print-stil. Bredden sættes først til 718 px (A4 minus margen), så felterne står i én kolonne i fuld bredde.
+- `ClaimFormScripts.FitForPdf` gør klar: et felt og dets overskrift deles ikke mellem to sider (`break-inside: avoid`), et tekstområde bliver så højt som teksten, og et tekstfelt med mere tekst end feltets bredde erstattes af en boks med hele teksten i samme stil. Intet sendes, og der trykkes ikke på noget.
+- Sidefoden er »Udfyldt <dato og tid> · Side x af y« (browserens egen dato). Ingen adresse og intet sidehoved.
+- Efter PDF'en tjekkes igen, at siden ikke prøvede at sende noget eller viste en dialog (ellers `FormChanged`).
+- PDF'en er persondata (pumpebrugerens oplysninger): servicen gemmer og logger den ikke, kalderen bestemmer, om den gemmes.
 
 ## Blankettens felter (data-uuid i `ClaimFormFields`)
 Faste: **Klistermærke med Rubin Medical logo** (bekræftelsen), **Forespørgsel** = »Reklamation«, **Produkt** = »Dexcom G7-Sensor« (`1050`) og **Informationen i reklamationsformularen** (»Jeg bekræfter, at alle oplysninger er korrekte og sandfærdige.«).
@@ -37,5 +45,5 @@ Sensoren (vises, når produktet er valgt): **Sensorens LOT-nummer** (7-10 tegn),
 - **Det, blanketten ville sende**, er felterne i dens store (`$store.state.formData`) med `include_in_submission` og `has_input`, sorteret efter modul og felt.
 - **En ændret blanket** (et felt eller et valg mangler) giver `FormChanged` med feltets navn, før noget udfyldes.
 - Fejlene oversættes: tom eller ugyldig `ClaimForm:Url` → `NotConfigured` (500), browser eller driver mangler eller ukendt kanal → `BrowserMissing` (500), kan ikke hentes → `Unreachable` (502), for langsom → `Timeout` (504), ændret blanket → `FormChanged` (502), afvist værdi eller manglende svar → `Rejected` (400). Beskederne nævner felternes navne, aldrig værdierne.
-- Én browser pr. kald (ca. 4 sekunder). Servicen er en singleton og logger intet: felterne er persondata.
+- Én browser pr. kald (ca. 4 sekunder, med PDF'en ca. 5). Servicen er en singleton og logger intet: felterne er persondata.
 - Blankettens indledning siger, at en reklamation skal ske senest 3 måneder efter fejlen.
