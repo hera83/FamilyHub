@@ -87,6 +87,8 @@ using web.Repositories.SchoolSchedules;
 using web.Repositories.SchoolSchedules.Interfaces;
 using web.Repositories.ShoppingMarks;
 using web.Repositories.ShoppingMarks.Interfaces;
+using web.Services.ClaimForm;
+using web.Services.ClaimForm.Interfaces;
 using web.Services.Dexcom;
 using web.Services.Dexcom.Interfaces;
 using web.Services.Google;
@@ -288,6 +290,8 @@ builder.Services.AddSingleton<Func<IOpenAIService>>(services => () => services.G
 builder.Services.AddSingleton<IDexcomConfigurationProvider, DexcomConfigurationProvider>();
 builder.Services.AddSingleton<DexcomHttpClientFactory>();
 builder.Services.AddSingleton<IDexcomService, DexcomService>();
+// Rubin Medical's claim form, filled in a browser without a screen (Playwright). Only fills, never sends (services/ClaimForm).
+builder.Services.AddSingleton<IClaimFormService, ClaimFormService>();
 
 // The screen's own UI services: one per screen (Blazor circuit).
 builder.Services.AddScoped<IToastService, ToastService>();

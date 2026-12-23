@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics;
 using web.Managers.PrintJobs.Dtos;
 using web.Managers.Recipes.Dtos;
+using web.Services.ClaimForm;
 using web.Services.Dexcom;
 using web.Services.Google;
 using web.Services.RecipeBook;
@@ -26,6 +27,7 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
             MambenoException ex => (int)ex.StatusCode,
             PrintException ex => (int)ex.StatusCode,
             DexcomException ex => (int)ex.StatusCode,
+            ClaimFormException ex => (int)ex.StatusCode,
             _ => StatusCodes.Status500InternalServerError
         };
 
