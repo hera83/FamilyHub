@@ -25,6 +25,8 @@ using web.Managers.FamilyLists.Interfaces;
 using web.Managers.FamilyLists.Rules;
 using web.Managers.Glucose;
 using web.Managers.Glucose.Interfaces;
+using web.Managers.GlucoseClaims;
+using web.Managers.GlucoseClaims.Interfaces;
 using web.Managers.GlucoseDevices;
 using web.Managers.GlucoseDevices.Interfaces;
 using web.Managers.Households;
@@ -55,6 +57,8 @@ using web.Repositories.FamilyLists;
 using web.Repositories.FamilyLists.Interfaces;
 using web.Repositories.FixedItems;
 using web.Repositories.FixedItems.Interfaces;
+using web.Repositories.GlucoseClaimProfiles;
+using web.Repositories.GlucoseClaimProfiles.Interfaces;
 using web.Repositories.GlucoseDevices;
 using web.Repositories.GlucoseDevices.Interfaces;
 using web.Repositories.GlucosePreferences;
@@ -232,6 +236,7 @@ builder.Services.AddSingleton<IGlucoseDeviceRepository, GlucoseDeviceRepository>
 builder.Services.AddSingleton<IMealPlanPreferenceRepository, MealPlanPreferenceRepository>();
 builder.Services.AddSingleton<IMambenoIngredientSnapshotRepository, MambenoIngredientSnapshotRepository>();
 builder.Services.AddSingleton<IMealPlanAiPreferenceRepository, MealPlanAiPreferenceRepository>();
+builder.Services.AddSingleton<IGlucoseClaimProfileRepository, GlucoseClaimProfileRepository>();
 
 // Import of the old data from before app.db (infrastructure/LegacyData). The imports run in this order: the keys first.
 builder.Services.AddSingleton<LegacyDataFolder>();
@@ -263,6 +268,7 @@ builder.Services.AddSingleton<IGlucoseManager, GlucoseManager>();
 builder.Services.AddSingleton<IFamilyListManager, FamilyListManager>();
 builder.Services.AddSingleton<IGlucoseDeviceManager, GlucoseDeviceManager>();
 builder.Services.AddSingleton<IMealPlanAiManager, MealPlanAiManager>();
+builder.Services.AddSingleton<IGlucoseClaimManager, GlucoseClaimManager>();
 
 // Eksterne services
 builder.Services.AddSingleton<IGoogleConfigurationProvider, GoogleConfigurationProvider>();
@@ -364,6 +370,7 @@ await using (var scope = app.Services.CreateAsyncScope())
     await scope.ServiceProvider.GetRequiredService<IShoppingListManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<IGlucoseManager>().LoadAsync();
     await scope.ServiceProvider.GetRequiredService<IGlucoseDeviceManager>().LoadAsync();
+    await scope.ServiceProvider.GetRequiredService<IGlucoseClaimManager>().LoadAsync();
 }
 
 // The error page (/Error) in all environments. GlobalExceptionHandler logs, so the middleware must not log a second time.
