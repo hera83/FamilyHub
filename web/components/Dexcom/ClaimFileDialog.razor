@@ -1,0 +1,74 @@
+@implements IDisposable
+@inject IGlucoseClaimManager Claims
+@inject IHubClock Clock
+
+@*
+    One of a claim's files on Dexcom-indstillinger (step 83): the filled claim form as a PDF, shown in the browser's own PDF view
+    in a frame without its toolbar, so the kitchen screen has no buttons to print or download. "Tilbage" goes back to the claim
+    (the list opens it again), the cross closes both. Live: if the file goes (the claim was put right, so its PDF with the old
+    answers is deleted), the dialog goes back to the claim, and if the claim goes (removed on another screen), it closes.
+*@
+<HubDialog Open="Current is not null" OpenChanged="OnOpenChanged" Title="@(Current is { } file ? GlucoseClaimLook.FileTitle(file) : "")" Size="DialogSize.ExtraLarge">
+    <ChildContent>
+        @if (Current is { } file)
+        {
+            <p class="cfd-intro">@MemberName · @GlucoseClaimLook.FileSubtitle(file, Clock.Now, Clock.TimeZone). Blanketten er ikke sendt.</p>
+            <iframe class="cfd-frame" src="@GlucoseClaimLook.FileViewUrl(file.Id)" title="@($"{GlucoseClaimLook.FileTitle(file)} for {MemberName}")"></iframe>
+        }
+    </ChildContent>
+    <Footer>
+        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.ArrowLeft" OnClick="BackAsync">Tilbage</HubButton>
+    </Footer>
+</HubDialog>
+
+@code {
+    /// <summary>The file to show; null = the dialog is closed.</summary>
+    [Parameter]
+    public GlucoseClaimFileDto? File { get; set; }
+
+    [Parameter, EditorRequired]
+    public string MemberName { get; set; } = "";
+
+    /// <summary>"Tilbage": the list closes this dialog and opens the claim again.</summary>
+    [Parameter]
+    public EventCallback OnBack { get; set; }
+
+    /// <summary>The cross, Escape or a tap outside: closes this dialog and goes back to the list.</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    // The file as the manager has it now: null when it was deleted since, or its claim was removed (a removed claim keeps its files
+    // for 10 minutes, so "Fortryd" gets them back, but they are not shown).
+    private GlucoseClaimFileDto? Current => File is { } file && Claims.GetClaim(file.ClaimId) is not null ? Claims.GetFile(file.Id) : null;
+
+    protected override void OnInitialized() => Claims.Changed += OnClaimsChanged;
+
+    private Task BackAsync() => OnBack.InvokeAsync();
+
+    private async Task OnOpenChanged(bool open)
+    {
+        if (!open)
+        {
+            await OnClose.InvokeAsync();
+        }
+    }
+
+    // The frame keeps its address, so the PDF is not loaded again when something else changes.
+    private void OnClaimsChanged() => _ = InvokeAsync(async () =>
+    {
+        if (File is not { } file || Current is not null)
+        {
+            StateHasChanged();
+        }
+        else if (Claims.GetClaim(file.ClaimId) is null)
+        {
+            await OnClose.InvokeAsync();
+        }
+        else
+        {
+            await OnBack.InvokeAsync();
+        }
+    });
+
+    public void Dispose() => Claims.Changed -= OnClaimsChanged;
+}

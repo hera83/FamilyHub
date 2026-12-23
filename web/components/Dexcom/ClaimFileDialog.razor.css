@@ -1,0 +1,16 @@
+.cfd-intro {
+    color: var(--hub-text-muted);
+}
+
+/*
+    The PDF as tall as the screen allows: the dialog's title, line and "Tilbage" take about 15rem with the space around it. The
+    browser's PDF view scrolls the pages itself (also with a finger), and has its own grey background in both themes.
+*/
+.cfd-frame {
+    display: block;
+    width: 100%;
+    height: max(18rem, calc(100dvh - 17rem));
+    border: 1px solid var(--hub-border);
+    border-radius: var(--hub-radius-md);
+    background: var(--hub-surface-sunken);
+}

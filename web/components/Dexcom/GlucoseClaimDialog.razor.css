@@ -28,6 +28,22 @@
     font-weight: var(--hub-weight-bold);
 }
 
+/* "Filer": the list of the claim's files, or one line until the form is filled. */
+.gcd-files__missing {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--hub-space-3) var(--hub-space-4);
+}
+
+.gcd-files__missing .gcd-files__empty {
+    flex: 1 1 18rem;
+}
+
+.gcd-files__empty {
+    color: var(--hub-text-muted);
+}
+
 .gcd-part__help {
     margin-top: calc(-1 * var(--hub-space-2));
     color: var(--hub-text-subtle);

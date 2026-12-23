@@ -77,6 +77,7 @@ public enum IconName
     Lock,
     Unlock,
     Gift,
+    FileText,
 
     // Glucose: drawn for Family Hub in the same style (the skin as a line at the bottom)
     Sensor,

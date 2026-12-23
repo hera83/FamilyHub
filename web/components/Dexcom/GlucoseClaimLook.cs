@@ -1,7 +1,10 @@
 using web.Components.Ui;
+using web.Data.Models;
 using web.Extensions;
+using web.Managers.GlucoseDevices.Rules;
 using web.Managers.GlucoseClaims.Dtos;
 using web.Managers.GlucoseClaims.Rules;
+using web.Repositories.GlucoseClaimFiles.Dtos;
 using web.Repositories.GlucoseClaims.Dtos;
 
 namespace web.Components.Dexcom;
@@ -55,4 +58,38 @@ public static class GlucoseClaimLook
 
     /// <summary>"Prøv igen" is offered for a claim that failed or waits for a retry.</summary>
     public static bool CanRetry(SensorClaimProgress progress) => progress is SensorClaimProgress.Failed or SensorClaimProgress.Retrying;
+
+    /// <summary>A file's name on the screen: "Udfyldt blanket". The name it is opened with (and its date) comes from the server.</summary>
+    public static string FileTitle(GlucoseClaimFileDto file) => file.Kind switch
+    {
+        GlucoseClaimFileKind.FilledForm => "Udfyldt blanket",
+        _ => file.OriginalFileName,
+    };
+
+    /// <summary>The line under a file: "PDF · 132 kB · gemt i dag kl. 14:05".</summary>
+    public static string FileSubtitle(GlucoseClaimFileDto file, DateTimeOffset now, TimeZoneInfo timeZone) =>
+        $"{FileType(file)} · {FileSize(file.SizeBytes)} · gemt {GlucoseDeviceRules.When(file.CreatedAt, now, timeZone)}";
+
+    /// <summary>"PDF" for a PDF, otherwise the file name's extension in capitals.</summary>
+    public static string FileType(GlucoseClaimFileDto file) =>
+        file.ContentType == ClaimFileRules.PdfContentType
+            ? "PDF"
+            : Path.GetExtension(file.OriginalFileName).TrimStart('.').ToUpperInvariant() is { Length: > 0 } extension ? extension : "Fil";
+
+    /// <summary>"820 B", "132 kB" or "1,2 MB" (1 kB = 1024 bytes, as the operating system shows it).</summary>
+    public static string FileSize(long bytes) => bytes switch
+    {
+        < 1024 => $"{bytes} B",
+        < 1024 * 1024 => $"{Math.Max(1, (int)Math.Round(bytes / 1024d, MidpointRounding.AwayFromZero))} kB",
+        _ => (bytes / (1024d * 1024d)).ToString("0.#", DanishFormatHelper.Culture) + " MB",
+    };
+
+    /// <summary>The address that shows a file (<c>ClaimFilesController.Show</c>).</summary>
+    public static string FileUrl(Guid id) => $"/ClaimFiles/Show/{id:D}";
+
+    /// <summary>
+    /// The address in the dialog's frame: the browser's own PDF view without its toolbar and side panel, the page as wide as the frame.
+    /// So there are no buttons to print or download on the kitchen screen.
+    /// </summary>
+    public static string FileViewUrl(Guid id) => FileUrl(id) + "#toolbar=0&navpanes=0&view=FitH";
 }

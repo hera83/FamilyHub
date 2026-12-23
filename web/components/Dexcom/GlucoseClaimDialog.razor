@@ -4,10 +4,11 @@
 @inject IToastService Toasts
 
 @*
-    A claim on Dexcom-indstillinger: where it is, the sensor it is over, what went wrong and – once filled in – every field the
-    claim form would send (the member's details included), so the family can check that everything came with. Live: the
-    status follows the background job. "Ret" opens the claim again (the list closes this dialog first), "Prøv igen" puts a
-    claim that failed back in the queue and "Fjern" removes it at once with "Fortryd". The form is never sent yet.
+    A claim on Dexcom-indstillinger: where it is, its files (the filled form as a PDF, step 83), the sensor it is over, what went
+    wrong and – once filled in – every field the claim form would send (the member's details included), so the family can check
+    that everything came with. Live: the status and the files follow the background job. A tap on a file opens it (the list
+    closes this dialog first), "Udfyld igen" fills a claim again that was filled without its PDF, "Ret" opens the claim again,
+    "Prøv igen" puts a claim that failed back in the queue and "Fjern" removes it at once with "Fortryd". The form is never sent yet.
 *@
 <HubDialog Open="Claim is not null" OpenChanged="OnOpenChanged" Title="Reklamation over sensoren" Size="DialogSize.Large">
     <ChildContent>
@@ -36,6 +37,34 @@
                     @ClaimProfileRules.StatusText(Claims.GetProfile(claim.MemberId)) Reklamationen udfyldes, når de er udfyldt under Sensor og indstik.
                 </InfoBox>
             }
+
+            // A claim removed on another screen keeps its files for "Fortryd", but they are not shown.
+            var files = Claims.GetClaim(claim.Id) is null ? Array.Empty<GlucoseClaimFileDto>() : Claims.GetFiles(claim.Id);
+            <section class="gcd-part" aria-labelledby="@($"{idPrefix}-files")">
+                <h3 class="gcd-part__heading" id="@($"{idPrefix}-files")">Filer</h3>
+                @if (files.Count > 0)
+                {
+                    <HubList Class="gcd-files">
+                        @foreach (var file in files)
+                        {
+                            <HubListItem Icon="IconName.FileText" Title="@GlucoseClaimLook.FileTitle(file)"
+                                         Subtitle="@GlucoseClaimLook.FileSubtitle(file, Clock.Now, Clock.TimeZone)"
+                                         OnClick="() => OnShowFile.InvokeAsync(file)" />
+                        }
+                    </HubList>
+                }
+                else if (ClaimFileRules.IsMissingFilledForm(claim, files))
+                {
+                    <div class="gcd-files__missing">
+                        <p class="gcd-files__empty">Blanketten blev udfyldt, før Family Hub gemte den som PDF. Udfyld den igen for at få den med. Den sendes stadig ikke.</p>
+                        <HubButton Size="ButtonSize.Small" Icon="IconName.Refresh" OnClick="RetryAsync" ErrorMessage="Reklamationen blev ikke sat i kø">Udfyld igen</HubButton>
+                    </div>
+                }
+                else
+                {
+                    <p class="gcd-files__empty">Den udfyldte blanket kommer her som PDF, når reklamationen er udfyldt.</p>
+                }
+            </section>
 
             <section class="gcd-part" aria-labelledby="@($"{idPrefix}-sensor")">
                 <h3 class="gcd-part__heading" id="@($"{idPrefix}-sensor")">Sensoren</h3>
@@ -116,6 +145,10 @@
     [Parameter, EditorRequired]
     public string MemberName { get; set; } = "";
 
+    /// <summary>A tap on a file: the list closes this dialog and shows the file.</summary>
+    [Parameter]
+    public EventCallback<GlucoseClaimFileDto> OnShowFile { get; set; }
+
     /// <summary>"Ret": the list closes this dialog and opens the claim to put it right.</summary>
     [Parameter]
     public EventCallback<GlucoseClaimDto> OnEdit { get; set; }
@@ -139,7 +172,7 @@
 
     private static string DateText(DateOnly? date) => date is { } value ? GlucoseClaimLook.BoxDate(value) : "";
 
-    // A new status shows at once – no message. Another screen may also have removed it: then it just closes.
+    // "Prøv igen" and "Udfyld igen". A new status shows at once – no message. Another screen may also have removed it: then it just closes.
     private async Task RetryAsync()
     {
         if (Claim is { } claim && !await Claims.RetryAsync(claim.Id) && Claims.GetClaim(claim.Id) is null)

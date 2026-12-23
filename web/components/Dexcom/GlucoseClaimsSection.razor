@@ -6,7 +6,8 @@
 @*
     "Reklamationer" on Dexcom-indstillinger: the family's claims over sensors, newest first under each member, so a claim can be
     found again with the sensor it was over (LOT, holdbarhed and the day it was put in) and where it is. A tap opens the claim
-    with everything it holds. Live: the status follows the background job, and a retry's time is read again every minute.
+    with everything it holds, and a file in it opens the PDF of the filled form (one dialog at a time: "Tilbage" goes back to the
+    claim). Live: the status follows the background job, and a retry's time is read again every minute.
     Members with no claims are left out; no claims at all is one line on how to make one.
 *@
 <HubSection Title="Reklamationer"
@@ -49,7 +50,8 @@
     </HubCard>
 </HubSection>
 
-<GlucoseClaimDialog Claim="showing?.Claim" MemberName="@(showing?.Member.Name ?? "")" OnEdit="Edit" OnClose="() => showing = null" />
+<GlucoseClaimDialog Claim="showing?.Claim" MemberName="@(showing?.Member.Name ?? "")" OnShowFile="ShowFile" OnEdit="Edit" OnClose="() => showing = null" />
+<ClaimFileDialog File="viewing?.File" MemberName="@(viewing?.Member.Name ?? "")" OnBack="BackToClaim" OnClose="() => viewing = null" />
 <SensorClaimDialog Claim="editing?.Claim" MemberId="@(editing?.Member.Id ?? Guid.Empty)" MemberName="@(editing?.Member.Name ?? "")"
                    OnSaved="() => editing = null" OnClose="() => editing = null" />
 
@@ -57,6 +59,7 @@
     private IDisposable? tick;
     private (GlucoseMember Member, GlucoseClaimDto Claim)? showing;
     private (GlucoseMember Member, GlucoseClaimDto Claim)? editing;
+    private (GlucoseMember Member, GlucoseClaimDto Claim, GlucoseClaimFileDto File)? viewing;
 
     // Every member the glucose API has (also one that is not shown), with their claims newest first.
     private IReadOnlyList<(GlucoseMember Member, IReadOnlyList<GlucoseClaimDto> MemberClaims)> WithClaims =>
@@ -77,6 +80,27 @@
         }
 
         showing = null;
+    }
+
+    // One dialog at a time: the claim closes while its file is shown, and "Tilbage" opens it again.
+    private void ShowFile(GlucoseClaimFileDto file)
+    {
+        if (showing is { } shown)
+        {
+            viewing = (shown.Member, shown.Claim, file);
+        }
+
+        showing = null;
+    }
+
+    private void BackToClaim()
+    {
+        if (viewing is { } viewed)
+        {
+            showing = (viewed.Member, viewed.Claim);
+        }
+
+        viewing = null;
     }
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
