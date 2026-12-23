@@ -1,0 +1,182 @@
+@implements IDisposable
+@inject IGlucoseClaimManager Claims
+@inject IHubClock Clock
+@inject IToastService Toasts
+
+@*
+    A claim on Dexcom-indstillinger: where it is, the sensor it is over, what went wrong and – once filled in – every field the
+    claim form would send (the member's details included), so the family can check that everything came with. Live: the
+    status follows the background job. "Ret" opens the claim again (the list closes this dialog first), "Prøv igen" puts a
+    claim that failed back in the queue and "Fjern" removes it at once with "Fortryd". The form is never sent yet.
+*@
+<HubDialog Open="Claim is not null" OpenChanged="OnOpenChanged" Title="Reklamation over sensoren" Size="DialogSize.Large">
+    <ChildContent>
+        @if (Current is { } claim)
+        {
+            var progress = claim.Progress(Claims.IsProfileReady(claim.MemberId), Clock.Now);
+            <p class="gcd-intro">@MemberName · Lavet @DanishFormatHelper.LongDayMonth(GlucoseClaimLook.LocalDay(claim.CreatedAt, Clock.TimeZone))</p>
+            <div class="gcd-status" role="status">
+                <HubBadge Tone="GlucoseClaimLook.Tone(progress)"><Icon Name="GlucoseClaimLook.Icon(progress)" /> @StatusText(claim)</HubBadge>
+                @if (claim.State.FilledAt is { } filled && progress == SensorClaimProgress.Filled)
+                {
+                    <span class="gcd-status__when">@WhenText(filled). Blanketten er ikke sendt.</span>
+                }
+            </div>
+            @if (claim.State.ProblemText() is { } problem && GlucoseClaimLook.CanRetry(progress))
+            {
+                <InfoBox Tone="@(progress == SensorClaimProgress.Failed ? HubTone.Danger : HubTone.Warning)" Title="@problem">
+                    @(progress == SensorClaimProgress.Failed
+                        ? "Ret reklamationen, eller tryk på Prøv igen, når det er ordnet."
+                        : $"Family Hub prøver igen af sig selv, højst {SensorClaimRules.MaxAttempts} gange i træk.")
+                </InfoBox>
+            }
+            else if (progress == SensorClaimProgress.WaitingForDetails)
+            {
+                <InfoBox Tone="HubTone.Warning" Title="Oplysningerne til reklamation mangler">
+                    @ClaimProfileRules.StatusText(Claims.GetProfile(claim.MemberId)) Reklamationen udfyldes, når de er udfyldt under Sensor og indstik.
+                </InfoBox>
+            }
+
+            <section class="gcd-part" aria-labelledby="@($"{idPrefix}-sensor")">
+                <h3 class="gcd-part__heading" id="@($"{idPrefix}-sensor")">Sensoren</h3>
+                <dl class="hub-facts">
+                    @if (claim.Details.Reference is { } reference)
+                    {
+                        <dt>REF</dt>
+                        <dd>@reference</dd>
+                    }
+                    <dt>@SensorClaimField.Lot.Label</dt>
+                    <dd>@claim.Details.Lot</dd>
+                    @if (claim.Details.ManufacturedOn is { } made)
+                    {
+                        <dt>Fremstillet</dt>
+                        <dd>@GlucoseClaimLook.BoxDate(made)</dd>
+                    }
+                    <dt>@SensorClaimField.ExpiresOn.Label</dt>
+                    <dd>@DateText(claim.Details.ExpiresOn)</dd>
+                    <dt>Sat i</dt>
+                    <dd>@DateText(claim.Details.InsertedOn)</dd>
+                    <dt>Fejlede</dt>
+                    <dd>@DateText(claim.Details.FailedOn)</dd>
+                </dl>
+            </section>
+
+            <section class="gcd-part" aria-labelledby="@($"{idPrefix}-fault")">
+                <h3 class="gcd-part__heading" id="@($"{idPrefix}-fault")">Fejlen</h3>
+                <dl class="hub-facts">
+                    <dt>@SensorClaimField.Placement.Label</dt>
+                    <dd>@claim.Details.Placement</dd>
+                    <dt>Fejl</dt>
+                    <dd>@claim.Details.Issue?.Label</dd>
+                    @foreach (var question in claim.Details.Issue?.Questions ?? [])
+                    {
+                        <dt>@question.Label</dt>
+                        <dd>@claim.Details.AnswerText(question)</dd>
+                    }
+                </dl>
+            </section>
+
+            @if (claim.State.FilledFields.Count > 0)
+            {
+                <section class="gcd-part" aria-labelledby="@($"{idPrefix}-form")">
+                    <h3 class="gcd-part__heading" id="@($"{idPrefix}-form")">Det, blanketten ville sende</h3>
+                    <p class="gcd-part__help">Blanketten er udfyldt, men ikke sendt. Familiemedlemmets oplysninger og blankettens to bekræftelser er med.</p>
+                    <dl class="hub-facts">
+                        @foreach (var field in claim.State.FilledFields)
+                        {
+                            <dt>@field.Label</dt>
+                            <dd>@field.Value</dd>
+                        }
+                    </dl>
+                </section>
+            }
+        }
+    </ChildContent>
+    <Footer>
+        @if (Current is { } claim)
+        {
+            <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Trash" OnClick="RemoveAsync" ErrorMessage="Reklamationen blev ikke fjernet">Fjern</HubButton>
+            @if (GlucoseClaimLook.CanRetry(claim.Progress(Claims.IsProfileReady(claim.MemberId), Clock.Now)))
+            {
+                <HubButton Icon="IconName.Refresh" OnClick="RetryAsync" ErrorMessage="Reklamationen blev ikke sat i kø">Prøv igen</HubButton>
+            }
+            <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Edit" OnClick="() => OnEdit.InvokeAsync(claim)">Ret</HubButton>
+        }
+    </Footer>
+</HubDialog>
+
+@code {
+    private readonly string idPrefix = $"gcd-{Guid.NewGuid():N}";
+    private IDisposable? tick;
+
+    /// <summary>The claim to show; null = the dialog is closed. Read again from the manager, so the status is live.</summary>
+    [Parameter]
+    public GlucoseClaimDto? Claim { get; set; }
+
+    [Parameter, EditorRequired]
+    public string MemberName { get; set; } = "";
+
+    /// <summary>"Ret": the list closes this dialog and opens the claim to put it right.</summary>
+    [Parameter]
+    public EventCallback<GlucoseClaimDto> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    // The claim as it is now (the job may have filled it since), or as it was when it was removed on another screen.
+    private GlucoseClaimDto? Current => Claim is { } claim ? Claims.GetClaim(claim.Id) ?? claim : null;
+
+    protected override void OnInitialized()
+    {
+        Claims.Changed += OnClaimsChanged;
+        tick = Clock.SubscribeMinuteTick(time => _ = InvokeAsync(StateHasChanged));
+    }
+
+    private string StatusText(GlucoseClaimDto claim) =>
+        claim.StatusText(Claims.IsProfileReady(claim.MemberId), Clock.Now, Clock.TimeZone);
+
+    private string WhenText(DateTimeOffset filled) => "Udfyldt " + GlucoseDeviceRules.When(filled, Clock.Now, Clock.TimeZone);
+
+    private static string DateText(DateOnly? date) => date is { } value ? GlucoseClaimLook.BoxDate(value) : "";
+
+    // A new status shows at once – no message. Another screen may also have removed it: then it just closes.
+    private async Task RetryAsync()
+    {
+        if (Claim is { } claim && !await Claims.RetryAsync(claim.Id) && Claims.GetClaim(claim.Id) is null)
+        {
+            await OnClose.InvokeAsync();
+        }
+    }
+
+    // Removed at once with "Fortryd" (feedback.md).
+    private async Task RemoveAsync()
+    {
+        if (Claim is not { } claim)
+        {
+            return;
+        }
+
+        var removed = await Claims.RemoveClaimAsync(claim.Id);
+        await OnClose.InvokeAsync();
+        if (removed is not null)
+        {
+            Toasts.Undoable("Reklamationen er fjernet", () => Claims.RestoreClaimAsync(removed));
+        }
+    }
+
+    private async Task OnOpenChanged(bool open)
+    {
+        if (!open)
+        {
+            await OnClose.InvokeAsync();
+        }
+    }
+
+    private void OnClaimsChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Claims.Changed -= OnClaimsChanged;
+        tick?.Dispose();
+    }
+}

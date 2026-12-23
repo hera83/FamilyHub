@@ -1,0 +1,416 @@
+@inject IGlucoseClaimManager Claims
+@inject IHubClock Clock
+@inject IToastService Toasts
+@inject ILogger<SensorClaimDialog> Logger
+
+@*
+    "Reklamér" at "Skiftet" (Sensor) and "Ret" on Dexcom-indstillinger (Claim): the last things the claim form needs that Family
+    Hub does not know. "Placering" first – a text field with the four usual places as choices right under it, so it is mostly one
+    tap – then the fault as on the form with the form's own questions for it (yes/no as choices, only free text as fields), and
+    last the sensor: LOT and "Holdbarhed" from the change (they can be put right) and the two dates, today as the day it failed.
+    The member's details for a claim and the form's two confirmations are added by Family Hub, so they are not asked here.
+    "Reklamér" saves the claim in the queue (the background job fills the form and never sends it yet), "Annuller" saves nothing.
+    A sensor that already has a claim opens that claim, so a sensor is never claimed twice. Personal data: nothing is logged.
+*@
+<HubDialog Open="IsOpen" OpenChanged="OnOpenChanged" Title="@Title" Size="DialogSize.Large" CloseOnBackdrop="false">
+    <ChildContent>
+        @if (IsOpen)
+        {
+            <p class="scd-intro">@MemberName · Sensor@(details.InsertedOn is { } inserted ? $" sat i {DanishFormatHelper.ShortDate(inserted)}" : null)</p>
+            @if (loading)
+            {
+                <HubSkeleton Lines="4" />
+            }
+            else
+            {
+                <p class="scd-help">
+                    Family Hub udfylder Rubin Medicals reklamationsblanket i baggrunden med oplysningerne til reklamation for @MemberName
+                    og sætter blankettens to bekræftelser. Blanketten sendes ikke endnu.
+                </p>
+                @if (existingFound && editing is { } existing)
+                {
+                    <InfoBox Tone="HubTone.Info" Title="Sensoren har allerede en reklamation">
+                        Lavet @DanishFormatHelper.LongDayMonth(GlucoseClaimLook.LocalDay(existing.CreatedAt, Clock.TimeZone)). Ret den her, så sensoren kun reklameres én gang.
+                    </InfoBox>
+                }
+                @if (!Claims.IsProfileReady(MemberId))
+                {
+                    <InfoBox Tone="HubTone.Warning" Title="Oplysningerne til reklamation mangler">
+                        @ClaimProfileRules.StatusText(Claims.GetProfile(MemberId)) Reklamationen gemmes og udfyldes, når de er udfyldt under
+                        Dexcom-indstillinger.
+                    </InfoBox>
+                }
+
+                <div class="scd-fields">
+                    <div class="scd-placement">
+                        <HubTextField Label="@SensorClaimField.Placement.Label" Value="@details.Placement" ValueChanged="ChangePlacement"
+                                      Placeholder="Fx Arm venstre side" MaxLength="SensorClaimField.Placement.MaxLength" EnterKey="EnterKey.Done"
+                                      Error="@ErrorOf(SensorClaimField.Placement)" />
+                        <HubChoice TValue="string" Options="PlacementOptions" Value="@details.Placement" ValueChanged="ChangePlacement"
+                                   Appearance="ChoiceAppearance.Chips" Class="scd-suggestions" />
+                    </div>
+
+                    <div class="scd-question">
+                        <HubChoice TValue="SensorClaimIssue?" Label="@SensorClaimField.Issue.Label" Options="IssueOptions" Value="details.Issue"
+                                   ValueChanged="ChangeIssue" Appearance="ChoiceAppearance.Chips" />
+                        @ErrorLine(SensorClaimField.Issue)
+                    </div>
+
+                    @foreach (var question in details.Issue?.Questions ?? [])
+                    {
+                        @Question(question)
+                    }
+
+                    <section class="scd-sensor" aria-labelledby="@sensorHeadingId">
+                        <h3 class="scd-sensor__heading" id="@sensorHeadingId">Sensoren</h3>
+                        <p class="scd-sensor__help">@SensorHelp</p>
+                        <HubTextField Label="@SensorClaimField.Lot.Label" Value="@details.Lot" ValueChanged="ChangeLot" Kind="InputKind.Number"
+                                      MaxLength="SensorClaimField.Lot.MaxLength" Error="@ErrorOf(SensorClaimField.Lot)" Class="scd-lot" />
+                        <SensorDateField Label="@SensorClaimField.ExpiresOn.Label" Value="details.ExpiresOn" ValueChanged="ChangeExpires"
+                                         Min="today.AddYears(-GlucoseDeviceProducts.YearsAround)" Max="today.AddYears(GlucoseDeviceProducts.YearsAround)"
+                                         Start="today" Error="@ErrorOf(SensorClaimField.ExpiresOn)" />
+                        <SensorDateField Label="@SensorClaimField.InsertedOn.Label" Value="details.InsertedOn" ValueChanged="ChangeInserted"
+                                         Min="today.AddYears(-1)" Max="today" Start="details.FailedOn ?? today" Error="@ErrorOf(SensorClaimField.InsertedOn)" />
+                        <SensorDateField Label="@SensorClaimField.FailedOn.Label" Value="details.FailedOn" ValueChanged="ChangeFailed"
+                                         Min="FailedMin" Max="today" Start="today" Error="@ErrorOf(SensorClaimField.FailedOn)" />
+                    </section>
+                </div>
+            }
+        }
+    </ChildContent>
+    <Footer>
+        <HubButton Variant="ButtonVariant.Quiet" OnClick="CloseAsync">Annuller</HubButton>
+        <HubButton Variant="ButtonVariant.Primary" Icon="@(editing is null ? IconName.Clipboard : IconName.Check)" OnClick="SaveAsync"
+                   Disabled="loading" ErrorMessage="Reklamationen blev ikke gemt">@(editing is null ? "Reklamér" : "Gem")</HubButton>
+    </Footer>
+</HubDialog>
+
+@code {
+    private static readonly IReadOnlyList<ChoiceOption<string>> PlacementOptions =
+        [.. SensorClaimRules.PlacementSuggestions.Select(place => new ChoiceOption<string>(place, place))];
+
+    private static readonly IReadOnlyList<ChoiceOption<SensorClaimIssue?>> IssueOptions =
+        [.. SensorClaimRules.Issues.Select(issue => new ChoiceOption<SensorClaimIssue?>(issue, issue.Label))];
+
+    private static readonly IReadOnlyList<ChoiceOption<bool?>> YesNoOptions = [new(true, "Ja"), new(false, "Nej")];
+
+    private static readonly IReadOnlyList<ChoiceOption<SensorClaimMoment?>> MomentOptions =
+        [.. Enum.GetValues<SensorClaimMoment>().Select(moment => new ChoiceOption<SensorClaimMoment?>(moment, moment.Label))];
+
+    private readonly string sensorHeadingId = $"scd-sensor-{Guid.NewGuid():N}";
+    private readonly Dictionary<SensorClaimField, string> errors = [];
+    private object? shownFor;
+    private int opened;
+    private DateOnly today;
+    private bool loading;
+    private bool saving;
+
+    // What is filled in. A new claim starts from the sensor in use, "Ret" from the claim.
+    private GlucoseClaimDetailsDto details = new();
+    private Guid? changeId;
+    private GlucoseClaimDto? editing;
+    private bool existingFound;
+
+    /// <summary>A new claim over this sensor in use (with a registered change). Null with <see cref="Claim"/> null = closed.</summary>
+    [Parameter]
+    public GlucoseDeviceDto? Sensor { get; set; }
+
+    /// <summary>"Ret": the claim to put right.</summary>
+    [Parameter]
+    public GlucoseClaimDto? Claim { get; set; }
+
+    /// <summary>The member's id in the glucose API.</summary>
+    [Parameter, EditorRequired]
+    public Guid MemberId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string MemberName { get; set; } = "";
+
+    /// <summary>The claim is saved (new or put right). The card goes on to "Skiftet"; the settings page just closes.</summary>
+    [Parameter]
+    public EventCallback OnSaved { get; set; }
+
+    /// <summary>"Annuller" or the cross: nothing is saved.</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private bool IsOpen => Sensor is not null || Claim is not null;
+
+    private string Title => editing is null ? "Reklamér over sensoren" : "Ret reklamationen";
+
+    private string SensorHelp => details.Lot is null && details.ExpiresOn is null
+        ? "Står på sensorens æske. Rubin Medical skal bruge LOT og holdbarheden."
+        : "Fra æsken, da sensoren blev sat i. Ret det, hvis æsken siger noget andet.";
+
+    // The form takes claims up to 3 months after the sensor failed, and it cannot fail before it was put in.
+    private DateOnly FailedMin
+    {
+        get
+        {
+            var earliest = today.AddMonths(-SensorClaimRules.ClaimMonths);
+            return details.InsertedOn is { } inserted && inserted > earliest && inserted <= today ? inserted : earliest;
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        object? current = (object?)Claim ?? Sensor;
+        var opening = current is not null && shownFor is null;
+        shownFor = current;
+        if (!opening)
+        {
+            return;
+        }
+
+        today = Clock.Today;
+        errors.Clear();
+        existingFound = false;
+        editing = null;
+        changeId = null;
+        details = new GlucoseClaimDetailsDto();
+
+        if (Claim is { } claim)
+        {
+            Edit(Claims.GetClaim(claim.Id) ?? claim);
+            return;
+        }
+
+        if (Sensor is not { } sensor)
+        {
+            return;
+        }
+
+        // What is known of the sensor in use: the box, the day it was put in and today. Read again every time it opens.
+        var openedNow = ++opened;
+        loading = true;
+        try
+        {
+            var prepared = await Claims.PrepareAsync(sensor);
+            if (openedNow != opened || Sensor is null)
+            {
+                return;
+            }
+
+            if (prepared.ChangeId is { } id && Claims.FindClaimForChange(id) is { } existing)
+            {
+                Edit(existing);
+                existingFound = true;
+            }
+            else
+            {
+                changeId = prepared.ChangeId;
+                details = prepared.Details;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The claim can still be made; the sensor's fields are just empty. No values in the log.
+            Logger.LogWarning(ex, "Could not read the sensor for a new claim");
+            details = SensorClaimRules.Prepare(null, sensor.ChangedAt, today, Clock.TimeZone);
+        }
+        finally
+        {
+            if (openedNow == opened)
+            {
+                loading = false;
+            }
+        }
+    }
+
+    private void Edit(GlucoseClaimDto claim)
+    {
+        editing = claim;
+        changeId = claim.ChangeId;
+        details = claim.Details;
+    }
+
+    private RenderFragment Question(SensorClaimField question) => question.AnswerKind switch
+    {
+        SensorClaimAnswerKind.YesNo =>
+            @<div class="scd-question">
+                <HubChoice TValue="bool?" Label="@question.Label" Options="YesNoOptions" Value="YesNo(question)"
+                           ValueChanged="value => ChangeYesNo(question, value)" />
+                @ErrorLine(question)
+            </div>,
+        SensorClaimAnswerKind.Moment =>
+            @<div class="scd-question">
+                <HubChoice TValue="SensorClaimMoment?" Label="@question.Label" Options="MomentOptions" Value="details.Error11Moment"
+                           ValueChanged="ChangeMoment" Appearance="ChoiceAppearance.Chips" />
+                @ErrorLine(question)
+            </div>,
+        var kind =>
+            @<HubTextField Label="@question.Label" Value="@details.AnswerText(question)" ValueChanged="value => ChangeText(question, value)"
+                           Kind="@(kind == SensorClaimAnswerKind.LongText ? InputKind.Multiline : InputKind.Text)" Rows="3"
+                           MaxLength="question.MaxLength" EnterKey="EnterKey.Done" Error="@ErrorOf(question)" />,
+    };
+
+    // A choice has no Error of its own: the same line as under a field.
+    private RenderFragment ErrorLine(SensorClaimField field) =>
+        @<text>
+            @if (ErrorOf(field) is { } error)
+            {
+                <p class="hub-field__error"><Icon Name="IconName.AlertCircle" /><span>@error</span></p>
+            }
+        </text>;
+
+    private string? ErrorOf(SensorClaimField field) => errors.GetValueOrDefault(field);
+
+    private bool? YesNo(SensorClaimField question) => question switch
+    {
+        SensorClaimField.UsedOverpatch => details.UsedOverpatch,
+        SensorClaimField.CleanedSite => details.CleanedSite,
+        _ => details.Calibrated,
+    };
+
+    // The error goes as soon as the field is changed; everything is checked again on "Reklamér".
+    private void Changed(SensorClaimField field) => errors.Remove(field);
+
+    private void ChangePlacement(string? value)
+    {
+        details = details with { Placement = value };
+        Changed(SensorClaimField.Placement);
+    }
+
+    // Another fault asks other questions: their errors go, and the answers stay until saved (Clean keeps only the fault's own).
+    private void ChangeIssue(SensorClaimIssue? value)
+    {
+        details = details with { Issue = value };
+        Changed(SensorClaimField.Issue);
+        foreach (var question in SensorClaimRules.Issues.SelectMany(issue => issue.Questions))
+        {
+            errors.Remove(question);
+        }
+    }
+
+    private void ChangeYesNo(SensorClaimField question, bool? value)
+    {
+        details = question switch
+        {
+            SensorClaimField.UsedOverpatch => details with { UsedOverpatch = value },
+            SensorClaimField.CleanedSite => details with { CleanedSite = value },
+            _ => details with { Calibrated = value },
+        };
+        Changed(question);
+    }
+
+    private void ChangeMoment(SensorClaimMoment? value)
+    {
+        details = details with { Error11Moment = value };
+        Changed(SensorClaimField.Error11Moment);
+    }
+
+    private void ChangeText(SensorClaimField question, string? value)
+    {
+        details = question switch
+        {
+            SensorClaimField.PumpErrorMessage => details with { PumpErrorMessage = value },
+            SensorClaimField.MissingValuesFor => details with { MissingValuesFor = value },
+            SensorClaimField.WrongValues => details with { WrongValues = value },
+            _ => details with { Description = value },
+        };
+        Changed(question);
+    }
+
+    private void ChangeLot(string? value)
+    {
+        details = details with { Lot = value };
+        Changed(SensorClaimField.Lot);
+    }
+
+    private void ChangeExpires(DateOnly? value)
+    {
+        details = details with { ExpiresOn = value };
+        Changed(SensorClaimField.ExpiresOn);
+    }
+
+    // The day it failed follows when the day it was put in is moved past it, so the two can never be the wrong way round.
+    private void ChangeInserted(DateOnly? value)
+    {
+        details = details with { InsertedOn = value };
+        if (value is { } inserted && details.FailedOn is { } failed && failed < inserted)
+        {
+            details = details with { FailedOn = inserted };
+            Changed(SensorClaimField.FailedOn);
+        }
+
+        Changed(SensorClaimField.InsertedOn);
+    }
+
+    private void ChangeFailed(DateOnly? value)
+    {
+        details = details with { FailedOn = value };
+        Changed(SensorClaimField.FailedOn);
+    }
+
+    private bool Validate()
+    {
+        errors.Clear();
+        foreach (var (field, error) in SensorClaimRules.Errors(details, Clock.Today))
+        {
+            errors[field] = error;
+        }
+
+        return errors.Count == 0;
+    }
+
+    // The list on Dexcom-indstillinger shows the claim at once – no message (feedback.md).
+    private async Task SaveAsync()
+    {
+        if (saving || loading || !IsOpen || !Validate())
+        {
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            var result = editing is { } claim
+                ? await Claims.UpdateClaimAsync(claim.Id, details)
+                : await Claims.CreateClaimAsync(MemberId, changeId, details);
+            switch (result)
+            {
+                case SaveSensorClaimResult.Saved:
+                    Reset();
+                    await OnSaved.InvokeAsync();
+                    break;
+                case SaveSensorClaimResult.NotFound:
+                    // Removed on another screen while it was put right.
+                    Toasts.Warning("Reklamationen er fjernet", "Den blev fjernet på en anden skærm.");
+                    await CloseAsync();
+                    break;
+                default:
+                    Validate();
+                    break;
+            }
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task OnOpenChanged(bool open)
+    {
+        if (!open)
+        {
+            await CloseAsync();
+        }
+    }
+
+    private void Reset()
+    {
+        shownFor = null;
+        opened++;
+        loading = false;
+        errors.Clear();
+        editing = null;
+        existingFound = false;
+        details = new GlucoseClaimDetailsDto();
+    }
+
+    private Task CloseAsync()
+    {
+        Reset();
+        return OnClose.InvokeAsync();
+    }
+}

@@ -1,0 +1,54 @@
+.scd-intro {
+    color: var(--hub-text-muted);
+}
+
+.scd-help {
+    margin-top: calc(-1 * var(--hub-space-2));
+    color: var(--hub-text-subtle);
+    font-size: var(--hub-text-sm);
+}
+
+/* Placement, the fault, its questions and the sensor under each other with room between them. */
+.scd-fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-5);
+}
+
+/* The four usual places right under the field: a tap writes one in it. */
+.scd-placement {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-2);
+}
+
+.scd-question {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-2);
+}
+
+/* "Sensoren": LOT and the three dates, as "Fra æsken" at Skiftet. */
+.scd-sensor {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-4);
+    padding-top: var(--hub-space-4);
+    border-top: 1px solid var(--hub-border);
+}
+
+.scd-sensor__heading {
+    font-size: var(--hub-text-lg);
+    font-weight: var(--hub-weight-bold);
+}
+
+.scd-sensor__help {
+    margin-top: calc(-1 * var(--hub-space-3));
+    color: var(--hub-text-subtle);
+    font-size: var(--hub-text-sm);
+}
+
+/* LOT is at most ten digits: no need for the whole width. */
+.scd-sensor ::deep .scd-lot {
+    max-width: 20rem;
+}

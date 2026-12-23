@@ -1,0 +1,35 @@
+.gcd-intro {
+    color: var(--hub-text-muted);
+}
+
+.gcd-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--hub-space-2) var(--hub-space-3);
+}
+
+.gcd-status__when {
+    color: var(--hub-text-muted);
+    font-size: var(--hub-text-sm);
+}
+
+/* "Sensoren", "Fejlen" and what the form would send, each under a line. */
+.gcd-part {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-3);
+    padding-top: var(--hub-space-4);
+    border-top: 1px solid var(--hub-border);
+}
+
+.gcd-part__heading {
+    font-size: var(--hub-text-lg);
+    font-weight: var(--hub-weight-bold);
+}
+
+.gcd-part__help {
+    margin-top: calc(-1 * var(--hub-space-2));
+    color: var(--hub-text-subtle);
+    font-size: var(--hub-text-sm);
+}

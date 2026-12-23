@@ -1,0 +1,89 @@
+@implements IDisposable
+@inject IGlucoseManager Glucose
+@inject IGlucoseClaimManager Claims
+@inject IHubClock Clock
+
+@*
+    "Reklamationer" on Dexcom-indstillinger: the family's claims over sensors, newest first under each member, so a claim can be
+    found again with the sensor it was over (LOT, holdbarhed and the day it was put in) and where it is. A tap opens the claim
+    with everything it holds. Live: the status follows the background job, and a retry's time is read again every minute.
+    Members with no claims are left out; no claims at all is one line on how to make one.
+*@
+<HubSection Title="Reklamationer"
+            Description="Sensorer, der ikke holdt deres dage. Family Hub udfylder Rubin Medicals reklamationsblanket i baggrunden, men sender den ikke endnu.">
+    <HubCard>
+        @if (!Glucose.IsConfigured || Glucose.Members.Count == 0)
+        {
+            <p class="hub-muted">Reklamationerne vises her, når familiemedlemmerne er sat op.</p>
+        }
+        else if (WithClaims.Count == 0)
+        {
+            <p class="hub-muted">Ingen reklamationer endnu. Tryk på <strong>Skiftet</strong> på Dexcom-siden, når en sensor ikke holder sine dage, og vælg <strong>Reklamér</strong>.</p>
+        }
+        else
+        {
+            <div class="gcs-members">
+                @foreach (var (member, claims) in WithClaims)
+                {
+                    var ready = Claims.IsProfileReady(member.Id);
+                    <div class="gcs-member" role="group" aria-labelledby="@($"gcs-{member.Id:N}")">
+                        <h3 class="gcs-member__name" id="@($"gcs-{member.Id:N}")">@member.Name</h3>
+                        <HubList Class="gcs-list">
+                            @foreach (var claim in claims)
+                            {
+                                var progress = claim.Progress(ready, Clock.Now);
+                                <HubListItem Icon="IconName.Sensor" Title="@GlucoseClaimLook.Title(claim)" Subtitle="@GlucoseClaimLook.SensorText(claim.Details)"
+                                             OnClick="() => showing = (member, claim)">
+                                    <Trailing>
+                                        <HubBadge Tone="GlucoseClaimLook.Tone(progress)" Class="gcs-status">
+                                            <Icon Name="GlucoseClaimLook.Icon(progress)" /> @claim.StatusText(ready, Clock.Now, Clock.TimeZone)
+                                        </HubBadge>
+                                    </Trailing>
+                                </HubListItem>
+                            }
+                        </HubList>
+                    </div>
+                }
+            </div>
+        }
+    </HubCard>
+</HubSection>
+
+<GlucoseClaimDialog Claim="showing?.Claim" MemberName="@(showing?.Member.Name ?? "")" OnEdit="Edit" OnClose="() => showing = null" />
+<SensorClaimDialog Claim="editing?.Claim" MemberId="@(editing?.Member.Id ?? Guid.Empty)" MemberName="@(editing?.Member.Name ?? "")"
+                   OnSaved="() => editing = null" OnClose="() => editing = null" />
+
+@code {
+    private IDisposable? tick;
+    private (GlucoseMember Member, GlucoseClaimDto Claim)? showing;
+    private (GlucoseMember Member, GlucoseClaimDto Claim)? editing;
+
+    // Every member the glucose API has (also one that is not shown), with their claims newest first.
+    private IReadOnlyList<(GlucoseMember Member, IReadOnlyList<GlucoseClaimDto> MemberClaims)> WithClaims =>
+        [.. Glucose.Members.Select(member => (member, Claims.GetClaims(member.Id))).Where(x => x.Item2.Count > 0)];
+
+    protected override void OnInitialized()
+    {
+        Claims.Changed += OnChanged;
+        tick = Clock.SubscribeMinuteTick(time => _ = InvokeAsync(StateHasChanged));
+    }
+
+    // One dialog at a time: the claim closes before it opens to be put right.
+    private void Edit(GlucoseClaimDto claim)
+    {
+        if (showing is { } shown)
+        {
+            editing = (shown.Member, claim);
+        }
+
+        showing = null;
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Claims.Changed -= OnChanged;
+        tick?.Dispose();
+    }
+}

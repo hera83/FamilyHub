@@ -1,0 +1,21 @@
+.gcs-members {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-5);
+}
+
+.gcs-member {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-2);
+}
+
+.gcs-member__name {
+    font-size: var(--hub-text-lg);
+    font-weight: var(--hub-weight-bold);
+}
+
+/* The status keeps its words on one line; the claim's own lines wrap beside it. */
+.gcs-member ::deep .gcs-status {
+    white-space: nowrap;
+}

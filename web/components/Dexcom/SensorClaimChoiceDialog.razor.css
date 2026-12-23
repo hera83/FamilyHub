@@ -1,0 +1,7 @@
+.scc-intro {
+    color: var(--hub-text-muted);
+}
+
+.scc-text {
+    margin-top: var(--hub-space-2);
+}

@@ -1,6 +1,8 @@
 @*
     The member's sensor and infusion set on the Dexcom page: a row each with the icon, the time left, a bar that empties and
-    when it has to be changed – and "Skiftet", which asks when it was changed and starts the count again.
+    when it has to be changed – and "Skiftet", which asks when it was changed and starts the count again. A sensor changed more
+    than 12 hours early (SensorClaimRules.CanClaim) first asks whether to claim it: "Reklamér" opens the claim and then "Skiftet",
+    "Fortsæt" goes straight to "Skiftet". One dialog at a time: each closes before the next opens.
     Less than a day left is yellow and a time that is up red, always with an icon and words. Small on purpose: the page must
     fit without scrolling. The page leaves the card out when the member uses neither.
 *@
@@ -35,16 +37,20 @@
                     </div>
                     <HubButton Size="ButtonSize.Small" Class="dx-device__changed"
                                AriaLabel="@($"{DanishFormatHelper.Capitalize(device.Kind.Definite)} er skiftet")"
-                               OnClick="() => changing = device">Skiftet</HubButton>
+                               OnClick="() => Changed(device)">Skiftet</HubButton>
                 </li>
             }
         </ul>
     </HubCard>
 </div>
 
+<SensorClaimChoiceDialog Device="choosing" MemberName="@MemberName" Now="Now" OnClaim="Claim" OnContinue="Continue" OnClose="() => choosing = null" />
+<SensorClaimDialog Sensor="claiming" MemberId="MemberId" MemberName="@MemberName" OnSaved="Claimed" OnClose="() => claiming = null" />
 <DeviceChangedDialog Device="changing" MemberId="MemberId" MemberName="@MemberName" OnClose="() => changing = null" />
 
 @code {
+    private GlucoseDeviceDto? choosing;
+    private GlucoseDeviceDto? claiming;
     private GlucoseDeviceDto? changing;
 
     [Parameter, EditorRequired]
@@ -62,4 +68,35 @@
 
     [Parameter, EditorRequired]
     public TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
+
+    private void Changed(GlucoseDeviceDto device)
+    {
+        if (SensorClaimRules.CanClaim(device, Now))
+        {
+            choosing = device;
+        }
+        else
+        {
+            changing = device;
+        }
+    }
+
+    private void Continue()
+    {
+        changing = choosing;
+        choosing = null;
+    }
+
+    private void Claim()
+    {
+        claiming = choosing;
+        choosing = null;
+    }
+
+    // The claimed sensor has to be changed: "Skiftet" for the new one follows at once.
+    private void Claimed()
+    {
+        changing = claiming;
+        claiming = null;
+    }
 }
