@@ -1,0 +1,101 @@
+@*
+    A date from the sensor's box ("Fremstillet", "Holdbarhed"), picked without the keyboard. It may be empty: then it says
+    "Ikke udfyldt" with "Vælg dato", so a quick "Gem" never saves today as a date that only looks right. Once chosen it is a
+    month and a day side by side, like a holiday on Skole: the day steps through the calendar and the month follows, so a
+    date half a year away is a few taps on the month. "Fjern dato" empties it again. A saved date outside Min and Max is
+    still shown and kept.
+*@
+<div class="sdf-field @(Error is null ? null : "sdf-field--invalid")" role="group" aria-labelledby="@headingId"
+     aria-describedby="@(Error is null ? null : ErrorId)">
+    <div class="sdf-field__top">
+        <span class="sdf-field__heading" id="@headingId">@Label</span>
+        @if (Value is not null)
+        {
+            <HubButton Variant="ButtonVariant.Quiet" Size="ButtonSize.Small" Icon="IconName.X" AriaLabel="@($"Fjern dato for {Label}")"
+                       OnClick="() => ValueChanged.InvokeAsync(null)">Fjern dato</HubButton>
+        }
+    </div>
+    @if (Value is { } value)
+    {
+        <div class="sdf-field__steppers">
+            <NumberStepper TValue="int" Value="MonthIndex(value)" ValueChanged="OnMonthChanged"
+                           Min="MonthIndex(EffectiveMin)" Max="MonthIndex(EffectiveMax)" Format="MonthText"
+                           DecreaseLabel="@($"{Label}: måneden før")" IncreaseLabel="@($"{Label}: måneden efter")" />
+            <NumberStepper TValue="int" Value="value.DayNumber" ValueChanged="OnDayChanged"
+                           Min="EffectiveMin.DayNumber" Max="EffectiveMax.DayNumber" Format="DayText"
+                           DecreaseLabel="@($"{Label}: dagen før")" IncreaseLabel="@($"{Label}: dagen efter")" />
+        </div>
+    }
+    else
+    {
+        <div class="sdf-field__empty">
+            <span class="sdf-field__none">Ikke udfyldt</span>
+            <HubButton Icon="IconName.Calendar" AriaLabel="@($"Vælg dato for {Label}")"
+                       OnClick="() => ValueChanged.InvokeAsync(Clamp(Start))">Vælg dato</HubButton>
+        </div>
+    }
+    @if (Error is not null)
+    {
+        <p class="hub-field__error" id="@ErrorId"><Icon Name="IconName.AlertCircle" /><span>@Error</span></p>
+    }
+</div>
+
+@code {
+    private readonly string headingId = $"sdf-field-{Guid.NewGuid():N}";
+    private string ErrorId => $"{headingId}-error";
+
+    /// <summary>"Fremstillet" – also in the buttons' labels for a screen reader ("Fremstillet: dagen efter").</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    /// <summary>The date; null = not filled in.</summary>
+    [Parameter]
+    public DateOnly? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<DateOnly?> ValueChanged { get; set; }
+
+    /// <summary>The earliest day that can be picked.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Min { get; set; }
+
+    /// <summary>The latest day that can be picked.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Max { get; set; }
+
+    /// <summary>The day "Vælg dato" starts on (kept inside Min and Max).</summary>
+    [Parameter, EditorRequired]
+    public DateOnly Start { get; set; }
+
+    /// <summary>Validation error under the date.</summary>
+    [Parameter]
+    public string? Error { get; set; }
+
+    // A saved date outside the limits widens them, so it is shown as it is and not moved by the first tap.
+    private DateOnly EffectiveMin => Value is { } value && value < Min ? value : Min;
+
+    private DateOnly EffectiveMax => Value is { } value && value > Max ? value : Max;
+
+    private static int MonthIndex(DateOnly date) => date.Year * 12 + date.Month - 1;
+
+    private static string MonthText(int index) => DanishFormatHelper.MonthYear(new DateOnly(index / 12, index % 12 + 1, 1));
+
+    /// <summary>"Mandag 16." – the month stands in the stepper beside it.</summary>
+    private static string DayText(int dayNumber) =>
+        DanishFormatHelper.Capitalize(DateOnly.FromDayNumber(dayNumber).ToString("dddd d.", DanishFormatHelper.Culture));
+
+    // The day stays where it was, as far as the new month and the limits go (31 January → 28 February).
+    private Task OnMonthChanged(int index)
+    {
+        var year = index / 12;
+        var month = index % 12 + 1;
+        var day = Value?.Day ?? 1;
+        var date = new DateOnly(year, month, Math.Min(day, DateTime.DaysInMonth(year, month)));
+        return ValueChanged.InvokeAsync(Clamp(date));
+    }
+
+    // One day back or forward, also over the end of a month.
+    private Task OnDayChanged(int dayNumber) => ValueChanged.InvokeAsync(Clamp(DateOnly.FromDayNumber(dayNumber)));
+
+    private DateOnly Clamp(DateOnly date) => date < EffectiveMin ? EffectiveMin : date > EffectiveMax ? EffectiveMax : date;
+}

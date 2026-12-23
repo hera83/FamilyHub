@@ -1,37 +1,67 @@
 @inject IGlucoseDeviceManager Devices
 @inject IHubClock Clock
 @inject IToastService Toasts
+@inject ILogger<DeviceChangedDialog> Logger
 
 @*
     "Skiftet" on the Dexcom page: when was the sensor or the infusion set changed? Today and the clock now (to the quarter of an
-    hour) are chosen already, so a change just made is one tap on "Gem". The day and the time can be moved back, which is also how
-    a change that was forgotten is put right. "Gem" starts the count again. One extra tap, so a brush against the kitchen
-    screen never resets the count.
+    hour) are chosen already, so a change just made is one tap on "Gem". The day and the time stand side by side with one line
+    under them (the date and the next change) and can be moved back, which is also how a change that was forgotten is put right.
+    "Gem" starts the count again. One extra tap, so a brush against the kitchen screen never resets the count.
+
+    The sensor also asks what its box says (REF, LOT, "Fremstillet" and "Holdbarhed"), so a sensor that does not last its days
+    can be claimed later. The fields are filled in with the last known values every time the dialog opens – sensors from the
+    hospital are usually from the same lot – so "Gem" is still one tap. They are all optional.
 *@
-<HubDialog Open="Device is not null" OpenChanged="OnOpenChanged" Title="@Title" Size="DialogSize.Small">
+<HubDialog Open="Device is not null" OpenChanged="OnOpenChanged" Title="@Title" Size="@(HasProduct ? DialogSize.Large : DialogSize.Medium)">
     <ChildContent>
         @if (Device is { } device)
         {
             <p class="dcd-intro">@MemberName · @device.Kind.Label</p>
-            <div class="dcd-fields">
-                <NumberStepper TValue="int" Label="Dag" Value="dayOffset" ValueChanged="ChangeDay" Min="-GlucoseDeviceRules.MaxIntervalDays" Max="0"
-                               Format="DayText" Help="@DanishFormatHelper.LongDate(today.AddDays(dayOffset))"
-                               DecreaseLabel="Dagen før" IncreaseLabel="Dagen efter" />
-                <div class="dcd-time">
+            <div class="dcd-when">
+                <div class="dcd-when__steppers">
+                    <NumberStepper TValue="int" Label="Dag" Value="dayOffset" ValueChanged="ChangeDay" Min="-GlucoseDeviceRules.MaxIntervalDays" Max="0"
+                                   Format="DayText" DecreaseLabel="Dagen før" IncreaseLabel="Dagen efter" />
                     <NumberStepper TValue="int" Label="Klokken" @bind-Value="minutes" Min="0" Max="LastMinutes" Step="15"
-                                   Format="ClockText" DecreaseLabel="Tidligere" IncreaseLabel="Senere"
-                                   Help="@(error is null ? NextText(device) : null)" />
-                    @if (error is not null)
-                    {
-                        <p class="hub-field__error"><Icon Name="IconName.AlertCircle" /><span>@error</span></p>
-                    }
+                                   Format="ClockText" DecreaseLabel="Tidligere" IncreaseLabel="Senere" />
                 </div>
+                @if (error is not null)
+                {
+                    <p class="hub-field__error"><Icon Name="IconName.AlertCircle" /><span>@error</span></p>
+                }
+                else
+                {
+                    <p class="hub-field__help dcd-when__help">@WhenText(device)</p>
+                }
             </div>
+            @if (HasProduct)
+            {
+                <section class="dcd-box" aria-labelledby="@boxHeadingId" aria-busy="@(loading ? "true" : null)">
+                    <h3 class="dcd-box__heading" id="@boxHeadingId">Fra æsken</h3>
+                    @if (!loading)
+                    {
+                        <p class="dcd-box__help">@BoxHelp</p>
+                        <div class="dcd-box__codes">
+                            <HubTextField Label="REF" Value="@reference" ValueChanged="v => reference = v" Placeholder="Fx STS-GS-003"
+                                          MaxLength="GlucoseDeviceProducts.MaxReferenceLength" EnterKey="EnterKey.Next" Class="dcd-ref"
+                                          autocapitalize="characters" />
+                            <HubTextField Label="LOT" Value="@lot" ValueChanged="ChangeLot" Kind="InputKind.Number"
+                                          MaxLength="GlucoseDeviceProducts.MaxLotDigits" Error="@lotError" />
+                        </div>
+                        <SensorDateField Label="Fremstillet" Value="manufactured" ValueChanged="ChangeManufactured"
+                                         Min="today.AddYears(-GlucoseDeviceProducts.YearsAround)" Max="today" Start="today" />
+                        <SensorDateField Label="Holdbarhed" Value="expires" ValueChanged="ChangeExpires"
+                                         Min="manufactured ?? today.AddYears(-GlucoseDeviceProducts.YearsAround)"
+                                         Max="today.AddYears(GlucoseDeviceProducts.YearsAround)"
+                                         Start="today" Error="@datesError" />
+                    }
+                </section>
+            }
         }
     </ChildContent>
     <Footer>
         <HubButton Variant="ButtonVariant.Quiet" OnClick="CloseAsync">Annuller</HubButton>
-        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Check" OnClick="SaveAsync" ErrorMessage="Skiftet blev ikke gemt">Gem</HubButton>
+        <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Check" OnClick="SaveAsync" Disabled="loading" ErrorMessage="Skiftet blev ikke gemt">Gem</HubButton>
     </Footer>
 </HubDialog>
 
@@ -39,12 +69,24 @@
     private const int MinutesPerDay = 24 * 60;
     private const int Quarter = 15;
 
+    private readonly string boxHeadingId = $"dcd-box-{Guid.NewGuid():N}";
     private GlucoseDeviceDto? shownFor;
+    private int opened;
     private DateOnly today;
     private int nowMinutes;
     private int dayOffset;
     private int minutes;
     private string? error;
+
+    // The sensor's box. Filled in with the last known values when the dialog opens.
+    private bool loading;
+    private bool prefilled;
+    private string? reference;
+    private string? lot;
+    private DateOnly? manufactured;
+    private DateOnly? expires;
+    private string? lotError;
+    private string? datesError;
 
     /// <summary>The device that was changed; null = the dialog is closed.</summary>
     [Parameter]
@@ -61,25 +103,84 @@
 
     private string Title => Device is { } device ? $"Hvornår blev {device.Kind.Definite} skiftet?" : "";
 
+    private bool HasProduct => Device?.Kind.HasProduct == true;
+
+    private string BoxHelp => prefilled
+        ? "Udfyldt fra den sidste sensor. Ret det, hvis æsken siger noget andet."
+        : "Står på sensorens æske. Bruges, hvis sensoren ikke holder sine dage.";
+
     /// <summary>Today the clock stops at now (to the quarter of an hour); a day before, any time.</summary>
     private int LastMinutes => dayOffset == 0 ? nowMinutes : MinutesPerDay - Quarter;
 
     private DateTimeOffset ChangedAt => GlucoseDeviceRules.LocalTime(today.AddDays(dayOffset), minutes, Clock.TimeZone);
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
-        // Every time the dialog opens: today and the clock now, rounded down to the quarter of an hour.
-        if (Device is not null && shownFor is null)
+        var opening = Device is not null && shownFor is null;
+        shownFor = Device;
+        if (!opening || Device is not { } device)
         {
-            var now = Clock.Now;
-            today = Clock.Today;
-            nowMinutes = (int)now.TimeOfDay.TotalMinutes / Quarter * Quarter;
-            dayOffset = 0;
-            minutes = nowMinutes;
-            error = null;
+            return;
         }
 
-        shownFor = Device;
+        // Every time the dialog opens: today and the clock now, rounded down to the quarter of an hour.
+        var now = Clock.Now;
+        today = Clock.Today;
+        nowMinutes = (int)now.TimeOfDay.TotalMinutes / Quarter * Quarter;
+        dayOffset = 0;
+        minutes = nowMinutes;
+        error = null;
+        ClearBox();
+
+        if (!device.Kind.HasProduct)
+        {
+            return;
+        }
+
+        // The last known box, read again every time (another screen may have saved a new one).
+        var openedNow = ++opened;
+        loading = true;
+        try
+        {
+            var last = await Devices.GetLastProductAsync(MemberId, device.Kind);
+            if (openedNow != opened || Device is null)
+            {
+                return;
+            }
+
+            if (last is not null)
+            {
+                prefilled = true;
+                reference = last.Reference;
+                lot = GlucoseDeviceProducts.LotText(last.Lot);
+                manufactured = last.ManufacturedOn;
+                expires = last.ExpiresOn;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The fields are just empty; "Gem" still works and says so if the database fails. No values in the log.
+            Logger.LogWarning(ex, "Could not read the last sensor box for the change dialog");
+        }
+        finally
+        {
+            if (openedNow == opened)
+            {
+                loading = false;
+            }
+        }
+    }
+
+    private void ClearBox()
+    {
+        loading = false;
+        prefilled = false;
+        reference = null;
+        lot = null;
+        manufactured = null;
+        expires = null;
+        lotError = null;
+        datesError = null;
     }
 
     private void ChangeDay(int value)
@@ -89,11 +190,42 @@
         error = null;
     }
 
-    private string DayText(int offset) => DanishFormatHelper.RelativeDay(today.AddDays(offset), today);
+    private void ChangeLot(string? value)
+    {
+        lot = value;
+        lotError = null;
+    }
+
+    // "Holdbarhed" follows when "Fremstillet" is moved past it, so the two can never be the wrong way round.
+    private void ChangeManufactured(DateOnly? value)
+    {
+        manufactured = value;
+        if (value is { } made && expires is { } expiry && expiry < made)
+        {
+            expires = made;
+        }
+
+        datesError = null;
+    }
+
+    private void ChangeExpires(DateOnly? value)
+    {
+        expires = value;
+        datesError = null;
+    }
+
+    // "I dag", "I går", "Tors. 1." – short, so the day and the clock fit on one line. The help line has the day in full.
+    private string DayText(int offset) => offset switch
+    {
+        0 or -1 => DanishFormatHelper.RelativeDay(today.AddDays(offset), today),
+        _ => DanishFormatHelper.Capitalize(today.AddDays(offset).ToString("ddd d.", DanishFormatHelper.Culture)),
+    };
 
     private static string ClockText(int value) => $"{value / 60:00}:{value % 60:00}";
 
-    // "Næste skift fredag kl. 07:00." – what the count will say after "Gem".
+    // "Torsdag 1. oktober · Næste skift tirsdag kl. 21:30." – the day in full and what the count will say after "Gem".
+    private string WhenText(GlucoseDeviceDto device) => $"{DanishFormatHelper.LongDate(today.AddDays(dayOffset))} · {NextText(device)}";
+
     private string NextText(GlucoseDeviceDto device)
     {
         var now = Clock.Now;
@@ -105,15 +237,30 @@
 
     private async Task SaveAsync()
     {
-        if (Device is not { } device)
+        if (Device is not { } device || loading)
         {
             return;
         }
 
-        switch (await Devices.RegisterChangeAsync(MemberId, device.Kind, ChangedAt))
+        DeviceProductDto? product = null;
+        if (device.Kind.HasProduct)
+        {
+            if (!GlucoseDeviceProducts.TryParseLot(lot, out var lotNumber))
+            {
+                lotError = GlucoseDeviceProducts.LotError;
+                return;
+            }
+
+            product = new DeviceProductDto { Reference = reference, Lot = lotNumber, ManufacturedOn = manufactured, ExpiresOn = expires };
+        }
+
+        switch (await Devices.RegisterChangeAsync(MemberId, device.Kind, ChangedAt, product))
         {
             case DeviceChangeResult.InFuture:
                 error = "Tidspunktet er ikke kommet endnu";
+                return;
+            case DeviceChangeResult.InvalidProduct:
+                datesError = GlucoseDeviceProducts.DatesError;
                 return;
             case DeviceChangeResult.NotUsed:
                 // Switched off on another screen while the dialog was open.
@@ -137,6 +284,7 @@
     private Task CloseAsync()
     {
         error = null;
+        ClearBox();
         return OnClose.InvokeAsync();
     }
 }

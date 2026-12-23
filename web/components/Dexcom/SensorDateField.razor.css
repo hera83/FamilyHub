@@ -1,0 +1,42 @@
+.sdf-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hub-space-2);
+}
+
+/* The heading with "Fjern dato" to the right of it, so the month and the day have the whole line. */
+.sdf-field__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--hub-space-3);
+    min-height: 2.75rem;
+}
+
+.sdf-field__heading {
+    font-size: var(--hub-text-md);
+    font-weight: var(--hub-weight-bold);
+}
+
+/* Month and day on one line; under each other when there is no room (a phone). */
+.sdf-field__steppers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--hub-space-3);
+}
+
+.sdf-field__empty {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--hub-space-4);
+}
+
+.sdf-field__none {
+    color: var(--hub-text-muted);
+}
+
+/* The same size as "Dag" and "Klokken" in "Skiftet", so the dialog reads as one. The buttons keep their size for touch. */
+.sdf-field__steppers ::deep .hub-stepper__value {
+    font-size: var(--hub-text-lg);
+}
