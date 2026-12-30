@@ -12,11 +12,14 @@
     The sensor also asks what its box says (REF, LOT, "Fremstillet" and "Holdbarhed"), so a sensor that does not last its days
     can be claimed later. The fields are filled in with the last known values every time the dialog opens – sensors from the
     hospital are usually from the same lot – so "Gem" is still one tap. They are all optional.
+
+    "Notice" is what led here, above everything else: SensorChangeFlow says that the claim is sent.
 *@
 <HubDialog Open="Device is not null" OpenChanged="OnOpenChanged" Title="@Title" Size="@(HasProduct ? DialogSize.Large : DialogSize.Medium)">
     <ChildContent>
         @if (Device is { } device)
         {
+            @Notice
             <p class="dcd-intro">@MemberName · @device.Kind.Label</p>
             <div class="dcd-when">
                 <div class="dcd-when__steppers">
@@ -97,6 +100,10 @@
 
     [Parameter, EditorRequired]
     public string MemberName { get; set; } = "";
+
+    /// <summary>Shown at the top, e.g. that the claim over the old sensor is sent.</summary>
+    [Parameter]
+    public RenderFragment? Notice { get; set; }
 
     [Parameter]
     public EventCallback OnClose { get; set; }

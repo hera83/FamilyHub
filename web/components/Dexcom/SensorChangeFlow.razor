@@ -2,13 +2,13 @@
 @inject IGlucoseClaimManager Claims
 @inject IGlucoseDeviceManager Devices
 @inject IHubClock Clock
-@inject IToastService Toasts
 @inject ILogger<SensorChangeFlow> Logger
 
 @*
     The way from "Skiftet" to the new sensor, one dialog at a time (step 91). A sensor changed before its time is claimed first: "Reklamér"
     saves the claim and shows it, the background job fills the form, the family looks it through and presses "Send", and when it is sent
-    (or only tested, outside production) "Skiftet" opens by itself for the new sensor. A claim that could not be filled or sent, or may
+    (or only tested, outside production) "Skiftet" opens by itself for the new sensor and says so at the top: a toast would cover the
+    title on a small screen (step 92). A claim that could not be filled or sent, or may
     have been received, stays on the screen, because there is something to read; "Registrér ny sensor" goes on from there.
     Used by the Dexcom page (ChangeAsync) and the list on Dexcom-indstillinger (ShowAsync), so the claim is the same in both places.
     Only the screen that pressed "Send" goes on, only while it shows the claim, and only when the claim is over the sensor in use.
@@ -20,7 +20,18 @@
 <GlucoseClaimDialog Claim="@(step == Step.Claim ? claim : null)" MemberName="@memberName" CanChangeSensor="canChangeSensor"
                     OnShowFile="ShowFile" OnEdit="Edit" OnSending="SendingAsync" OnChangeSensor="ChangeSensor" OnClose="Close" />
 <ClaimFileDialog File="@(step == Step.File ? file : null)" MemberName="@memberName" OnBack="BackToClaimAsync" OnClose="Close" />
-<DeviceChangedDialog Device="@(step == Step.Change ? device : null)" MemberId="memberId" MemberName="@memberName" OnClose="Close" />
+<DeviceChangedDialog Device="@(step == Step.Change ? device : null)" MemberId="memberId" MemberName="@memberName" OnClose="Close">
+    <Notice>
+        @if (outcome == SensorClaimProgress.Sent)
+        {
+            <InfoBox Tone="HubTone.Success" Title="Reklamationen er sendt">Svaret fra Rubin Medical står under Reklamationer på Dexcom-indstillinger.</InfoBox>
+        }
+        else if (outcome == SensorClaimProgress.Tested)
+        {
+            <InfoBox Title="Reklamationen er testet, ikke sendt">Rubin Medical har ikke fået den.</InfoBox>
+        }
+    </Notice>
+</DeviceChangedDialog>
 
 @code {
     private Step step;
@@ -37,6 +48,9 @@
 
     // The claim this screen pressed "Send" on, until its outcome is here.
     private Guid? sentHere;
+
+    // How that went, when "Skiftet" opened by itself after it.
+    private SensorClaimProgress? outcome;
 
     private enum Step
     {
@@ -106,6 +120,7 @@
         file = null;
         canChangeSensor = false;
         sentHere = null;
+        outcome = null;
     }
 
     private void GoTo(Step next) => step = next;
@@ -194,15 +209,8 @@
         }
 
         ChangeSensor();
+        outcome = step == Step.Change ? progress : null;
         StateHasChanged();
-        if (progress == SensorClaimProgress.Sent)
-        {
-            Toasts.Success("Reklamationen er sendt", "Svaret fra Rubin Medical står under Reklamationer på Dexcom-indstillinger.");
-        }
-        else
-        {
-            Toasts.Info("Reklamationen er testet, ikke sendt", "Rubin Medical har ikke fået den.");
-        }
     }
 
     // On to "Skiftet" for the new sensor.
