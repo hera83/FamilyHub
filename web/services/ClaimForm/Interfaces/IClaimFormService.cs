@@ -1,4 +1,5 @@
 using web.Services.ClaimForm.Dtos.Fill;
+using web.Services.ClaimForm.Dtos.Send;
 
 namespace web.Services.ClaimForm.Interfaces;
 
@@ -11,4 +12,13 @@ public interface IClaimFormService
     /// Throws <see cref="ClaimFormException"/>.
     /// </summary>
     Task<FillResponseDto> FillAsync(FillRequestDto request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fills the form as <see cref="FillAsync"/> does, goes on with »Næste« and presses »Send« once: the claim is sent to Rubin Medical, and
+    /// that cannot be undone. Only sent when the form would send exactly <paramref name="approved"/> (the fields the family has seen from
+    /// <see cref="FillAsync"/>), otherwise <see cref="ClaimFormProblem.Outdated"/>.
+    /// Throws <see cref="ClaimFormException"/> (or a cancellation) only when nothing was sent, or the server refused it. After the claim has left the
+    /// page it always returns: <see cref="SendOutcome.Sent"/>, or <see cref="SendOutcome.Unconfirmed"/> when nobody knows whether it was received.
+    /// </summary>
+    Task<SendResponseDto> SendAsync(FillRequestDto request, IReadOnlyList<FilledFieldDto> approved, CancellationToken cancellationToken = default);
 }

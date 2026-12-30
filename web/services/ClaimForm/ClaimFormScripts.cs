@@ -3,7 +3,7 @@ namespace web.Services.ClaimForm;
 /// <summary>
 /// The scripts the service runs inside the claim form's page. The form is a Vue app (Lime Forms): its store holds the fields and
 /// exactly what the form would send, its date fields belong to a bootstrap date picker, and vee-validate checks the fields.
-/// None of the scripts submits anything, clicks a button or presses a key.
+/// None of the scripts submits anything, clicks a button or presses a key (»Næste« and »Send« are pressed by ClaimFormService.Send.cs).
 /// </summary>
 internal static class ClaimFormScripts
 {
@@ -15,7 +15,7 @@ internal static class ClaimFormScripts
             if (!node || seen.has(node)) return null;
             seen.add(node);
             const vm = node.__vue__;
-            if (vm && vm.$store && vm.$store.state && vm.$store.state.formData) return vm.$store.state.formData;
+            if (vm && vm.$store && vm.$store.state && vm.$store.state.formData) return vm.$store.state;
             if (node.shadowRoot) for (const child of node.shadowRoot.querySelectorAll('*')) { const found = visit(child); if (found) return found; }
             return null;
           };
@@ -26,7 +26,7 @@ internal static class ClaimFormScripts
 
     /// <summary>Every field in the form's store with its type and the values of its choices, as JSON, or null without a store.</summary>
     public const string ReadForm = "() => {" + FindStore + """
-          const data = findStore();
+          const data = findStore()?.formData;
           if (!data) return null;
           return JSON.stringify(Object.values(data).map(f => ({
             uuid: f.part_uuid,
@@ -38,7 +38,7 @@ internal static class ClaimFormScripts
 
     /// <summary>What the form would send (the fields with include_in_submission and has_input), in the form's order, as JSON.</summary>
     public const string ReadSubmission = "() => {" + FindStore + """
-          const data = findStore();
+          const data = findStore()?.formData;
           if (!data) return null;
           return JSON.stringify(Object.values(data)
             .filter(f => f.include_in_submission === true && f.has_input === true)
@@ -48,6 +48,13 @@ internal static class ClaimFormScripts
               const option = (f.options || []).find(o => o !== null && typeof o === 'object' && String(o.value) === value);
               return { uuid: f.part_uuid, label: f.label || '', value, text: option ? String(option.text) : null };
             }));
+        }
+        """;
+
+    /// <summary>Where the form sends the claim, and its own id for this filling, as JSON, or null without a store.</summary>
+    public const string ReadTarget = "() => {" + FindStore + """
+          const form = findStore()?.form;
+          return form ? JSON.stringify({ endpoint: form.endpoint || null, requestId: form.xLimeFormsRequestId || null }) : null;
         }
         """;
 

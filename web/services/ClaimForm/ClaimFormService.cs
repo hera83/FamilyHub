@@ -9,11 +9,12 @@ namespace web.Services.ClaimForm;
 /// <summary>
 /// Light pattern without HTTP: Rubin Medical's claim form (Lime Forms) is a Vue app with conditional fields and its own
 /// validation, so it is filled in a browser without a screen (Microsoft.Playwright). <c>ClaimForm:*</c> is read on every call.
-/// Never sends: there is no code that presses a button or Enter (the form's »Næste« is its submit button), every request that is
-/// not GET/HEAD/OPTIONS is stopped, and dialogs are dismissed. When the form has accepted every value, the browser saves the page as a
-/// PDF (made by the browser itself, it sends nothing). A singleton; every call has its own browser. Logs nothing: the fields are personal data.
+/// <c>FillAsync</c> never sends: it presses no button and no Enter, every request that is not GET/HEAD/OPTIONS is stopped, and dialogs are
+/// dismissed. When the form has accepted every value, the browser saves the page as a PDF (made by the browser itself, it sends nothing).
+/// <c>SendAsync</c> (ClaimFormService.Send.cs) fills the form the same way, goes on with »Næste« and presses »Send« once.
+/// A singleton; every call has its own browser. Logs nothing: the fields are personal data.
 /// </summary>
-public class ClaimFormService(IConfiguration configuration) : IClaimFormService
+public partial class ClaimFormService(IConfiguration configuration) : IClaimFormService
 {
     public const int DefaultTimeoutSeconds = 90;
 
@@ -28,22 +29,27 @@ public class ClaimFormService(IConfiguration configuration) : IClaimFormService
     /// <summary>The width of the PDF's page without the margins, in CSS pixels: A4 (210 mm) less 2 x 10 mm.</summary>
     private const int PdfPageWidthPx = 718;
 
-    /// <summary>The line at the bottom of every page of the PDF: when it was filled (the browser's date in Danish time) and the page.</summary>
-    private const string FooterTemplate =
+    /// <summary>The line at the bottom of every page of a PDF: what the page is, when (the browser's date in Danish time) and the page.</summary>
+    private static string FooterTemplate(string what) =>
         "<div style=\"width:100%;padding:0 10mm;font-family:Arial,sans-serif;font-size:8px;color:#555;text-align:center;\">" +
-        "Udfyldt <span class=\"date\"></span> · Side <span class=\"pageNumber\"></span> af <span class=\"totalPages\"></span></div>";
+        what + " <span class=\"date\"></span> · Side <span class=\"pageNumber\"></span> af <span class=\"totalPages\"></span></div>";
 
     public async Task<FillResponseDto> FillAsync(FillRequestDto request, CancellationToken cancellationToken = default)
     {
         var address = Address();
         // Every value is checked before the browser starts, so a missing answer never opens the form.
         var expected = ClaimFormFields.All(request);
-        var timeout = TimeSpan.FromSeconds(TimeoutSeconds());
+        return await InBrowserAsync(
+            (browser, stage) => FillPageAsync(browser, address, request, expected, stage), TimeSpan.FromSeconds(TimeoutSeconds()), cancellationToken);
+    }
 
+    // One browser for one call: started, given to the work and closed again, whatever happens. Problems become ClaimFormException.
+    private async Task<T> InBrowserAsync<T>(Func<IBrowser, Stage, Task<T>> action, TimeSpan timeout, CancellationToken cancellationToken)
+    {
         var stage = new Stage();
         IPlaywright? playwright = null;
         IBrowser? browser = null;
-        Task<FillResponseDto>? work = null;
+        Task<T>? work = null;
         try
         {
             work = RunAsync(async () =>
@@ -51,7 +57,7 @@ public class ClaimFormService(IConfiguration configuration) : IClaimFormService
                 playwright = await Playwright.CreateAsync();
                 browser = await LaunchAsync(playwright);
                 stage.Name = Stage.Loading;
-                return await FillPageAsync(browser, address, request, expected, stage);
+                return await action(browser, stage);
             }, stage);
             return await work.WaitAsync(timeout, cancellationToken);
         }
@@ -112,37 +118,60 @@ public class ClaimFormService(IConfiguration configuration) : IClaimFormService
 
     private async Task<FillResponseDto> FillPageAsync(IBrowser browser, Uri address, FillRequestDto request, IReadOnlyList<ClaimFormEntry> expected, Stage stage)
     {
-        await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
-        {
-            Locale = "da-DK",
-            TimezoneId = "Europe/Copenhagen",
-            ViewportSize = new ViewportSize { Width = 1280, Height = 1000 }
-        });
-        await PrepareAsync(context);
+        await using var context = await NewContextAsync(browser);
+        var form = await OpenPageAsync(context, gate: null);
+        var submission = await FillFormAsync(form, address, request, expected, stage);
 
-        // Registered last, so it runs first: everything that is not a GET (or HEAD/OPTIONS) is stopped before anything else sees it.
-        var stopped = 0;
+        // Only a form that accepted everything is saved as a PDF: the page as it is now, which is what the form would send.
+        stage.Name = Stage.Printing;
+        var pdf = await PrintAsync(form.Page, "Udfyldt");
+        ThrowIfStopped(form);
+
+        return new FillResponseDto { Fields = ToFields(submission), Pdf = pdf };
+    }
+
+    private static Task<IBrowserContext> NewContextAsync(IBrowser browser) => browser.NewContextAsync(new BrowserNewContextOptions
+    {
+        Locale = "da-DK",
+        TimezoneId = "Europe/Copenhagen",
+        ViewportSize = new ViewportSize { Width = 1280, Height = 1000 }
+    });
+
+    // The page with the form's way out closed: everything that is not a GET (or HEAD/OPTIONS) is stopped, but the one request the gate lets through.
+    private async Task<FormPage> OpenPageAsync(IBrowserContext context, ClaimFormSendGate? gate)
+    {
+        await PrepareAsync(context);
+        var form = new FormPage();
+
+        // Registered last, so it runs first: a request is stopped before anything else sees it.
         await context.RouteAsync("**/*", async route =>
         {
-            if (route.Request.Method is "GET" or "HEAD" or "OPTIONS")
+            if (route.Request.Method is "GET" or "HEAD" or "OPTIONS" || gate?.TryPass(route.Request) == true)
             {
                 await route.FallbackAsync();
                 return;
             }
 
-            Interlocked.Increment(ref stopped);
+            form.CountStopped();
             await route.AbortAsync();
         });
 
-        var page = await context.NewPageAsync();
-        page.Dialog += (_, dialog) =>
+        form.Page = await context.NewPageAsync();
+        form.Page.Dialog += (_, dialog) =>
         {
-            Interlocked.Increment(ref stopped);
+            form.CountStopped();
             _ = dialog.DismissAsync();
         };
-        page.SetDefaultTimeout(StepTimeoutMs);
-        page.SetDefaultNavigationTimeout(StepTimeoutMs * 2);
+        form.Page.SetDefaultTimeout(StepTimeoutMs);
+        form.Page.SetDefaultNavigationTimeout(StepTimeoutMs * 2);
+        return form;
+    }
 
+    // Loads the form, fills it and returns what it would send, when it has accepted every value. Presses no button.
+    private static async Task<List<SubmittedField>> FillFormAsync(
+        FormPage form, Uri address, FillRequestDto request, IReadOnlyList<ClaimFormEntry> expected, Stage stage)
+    {
+        var page = form.Page;
         stage.Name = Stage.Loading;
         await page.GotoAsync(address.ToString(), new PageGotoOptions { WaitUntil = WaitUntilState.Load });
         await page.Locator(Field(ClaimFormFields.Product)).First.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached });
@@ -170,7 +199,7 @@ public class ClaimFormService(IConfiguration configuration) : IClaimFormService
         var submission = await ReadAsync<List<SubmittedField>>(page, ClaimFormScripts.ReadSubmission)
             ?? throw Changed("Blankettens indhold kunne ikke læses.");
 
-        ThrowIfStopped(stopped);
+        ThrowIfStopped(form);
         if (errors.Count > 0)
         {
             throw new ClaimFormException(HttpStatusCode.BadRequest, ClaimFormProblem.Rejected,
@@ -188,24 +217,18 @@ public class ClaimFormService(IConfiguration configuration) : IClaimFormService
                 "Blanketten ville ikke sende: " + string.Join(", ", missing) + ".");
         }
 
-        // Only a form that accepted everything is saved as a PDF: the page as it is now, which is what the form would send.
-        stage.Name = Stage.Printing;
-        var pdf = await PrintAsync(page);
-        ThrowIfStopped(stopped);
-
-        return new FillResponseDto
-        {
-            Fields = submission
-                .Where(field => !string.IsNullOrEmpty(field.Value))
-                .Select(field => new FilledFieldDto { Label = Label(field.Uuid, field.Label), Value = field.Text ?? field.Value })
-                .ToList(),
-            Pdf = pdf
-        };
+        return submission;
     }
 
-    private static void ThrowIfStopped(int stopped)
+    private static List<FilledFieldDto> ToFields(IEnumerable<SubmittedField> submission) =>
+        submission
+            .Where(field => !string.IsNullOrEmpty(field.Value))
+            .Select(field => new FilledFieldDto { Label = Label(field.Uuid, field.Label), Value = field.Text ?? field.Value })
+            .ToList();
+
+    private static void ThrowIfStopped(FormPage form)
     {
-        if (stopped > 0)
+        if (form.Stopped > 0)
         {
             throw Changed("Blanketten prøvede at sende noget eller viste en dialog, mens den blev udfyldt. Den er stoppet, og intet er sendt.");
         }
@@ -213,7 +236,7 @@ public class ClaimFormService(IConfiguration configuration) : IClaimFormService
 
     // The browser's own PDF of the page, as it looks on the screen (A4, with the backgrounds), with every answer shown whole.
     // Makes no request to the form.
-    private static async Task<byte[]> PrintAsync(IPage page)
+    private static async Task<byte[]> PrintAsync(IPage page, string what)
     {
         // As wide as the PDF's page (A4 without the margins), so the form has one column as in the PDF before the fields are fitted.
         await page.SetViewportSizeAsync(PdfPageWidthPx, 1000);
@@ -225,7 +248,7 @@ public class ClaimFormService(IConfiguration configuration) : IClaimFormService
             PrintBackground = true,
             DisplayHeaderFooter = true,
             HeaderTemplate = "<span></span>",
-            FooterTemplate = FooterTemplate,
+            FooterTemplate = FooterTemplate(what),
             Margin = new Margin { Top = "12mm", Bottom = "16mm", Left = "10mm", Right = "10mm" }
         });
     }
@@ -341,7 +364,7 @@ public class ClaimFormService(IConfiguration configuration) : IClaimFormService
         catch (Exception ex) when (stage.Name == Stage.Printing && ex is PlaywrightException or TimeoutException)
         {
             throw new ClaimFormException(HttpStatusCode.BadGateway, ClaimFormProblem.Unreachable,
-                "Browseren kunne ikke gemme den udfyldte blanket som PDF. Prøv igen senere.", ex);
+                "Browseren kunne ikke gemme blanketten som PDF. Prøv igen senere.", ex);
         }
         catch (PlaywrightException ex) when (stage.Name == Stage.Launching || IsBrowserMissing(ex))
         {
@@ -352,6 +375,14 @@ public class ClaimFormService(IConfiguration configuration) : IClaimFormService
         {
             throw new ClaimFormException(HttpStatusCode.GatewayTimeout, ClaimFormProblem.Timeout,
                 "Reklamationsblanketten blev ikke hentet i tide. Prøv igen senere.", ex);
+        }
+        catch (TimeoutException ex) when (stage.Name == Stage.Confirming)
+        {
+            throw Changed("Blanketten viste ikke siden »Bekræft oplysninger« efter »Næste«. Intet er sendt.", ex);
+        }
+        catch (TimeoutException ex) when (stage.Name == Stage.Sending)
+        {
+            throw Changed("Der kunne ikke trykkes på »Send« i blanketten. Intet er sendt.", ex);
         }
         catch (TimeoutException ex)
         {
@@ -420,9 +451,23 @@ public class ClaimFormService(IConfiguration configuration) : IClaimFormService
         public const string Filling = "filling";
         public const string Reading = "reading";
         public const string Printing = "printing";
+        public const string Confirming = "confirming";
+        public const string Sending = "sending";
 
         public string Name { get; set; } = Launching;
         public string Field { get; set; } = string.Empty;
+    }
+
+    /// <summary>The form's page and how many times it tried to send something, or showed a dialog, when it must not.</summary>
+    private sealed class FormPage
+    {
+        private int stopped;
+
+        public IPage Page { get; set; } = null!;
+
+        public int Stopped => Volatile.Read(ref stopped);
+
+        public void CountStopped() => Interlocked.Increment(ref stopped);
     }
 
     private sealed record FormField(string? Uuid, string? Type, List<string> Options);
