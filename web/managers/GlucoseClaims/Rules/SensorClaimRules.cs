@@ -262,6 +262,7 @@ public static class SensorClaimRules
     public static SensorClaimProgress Progress(this GlucoseClaimDto claim, bool profileReady, DateTimeOffset now) => claim.State.Status switch
     {
         GlucoseClaimStatus.Filling => SensorClaimProgress.Filling,
+        GlucoseClaimStatus.Filled when claim.State.Problem == GlucoseClaimProblem.TestMode => SensorClaimProgress.Tested,
         GlucoseClaimStatus.Filled when claim.State.Problem is not (null or GlucoseClaimProblem.Outdated) => SensorClaimProgress.NotSent,
         GlucoseClaimStatus.Filled => SensorClaimProgress.Filled,
         GlucoseClaimStatus.Failed => SensorClaimProgress.Failed,
@@ -276,8 +277,8 @@ public static class SensorClaimRules
 
     /// <summary>
     /// "Venter på oplysningerne til reklamation", "Udfyldes snart", "Prøver igen i dag kl. 14:30", "Udfyldes nu", "Udfyldt, ikke sendt",
-    /// "Kunne ikke udfyldes", "Sendes snart", "Sendes nu", "Sendt i dag kl. 14:30", "Blev ikke sendt" or "Måske sendt i dag kl. 14:30". In the
-    /// household's time zone.
+    /// "Kunne ikke udfyldes", "Sendes snart", "Sendes nu", "Sendt i dag kl. 14:30", "Blev ikke sendt", "Testet, ikke sendt" or "Måske sendt i dag kl.
+    /// 14:30". In the household's time zone.
     /// </summary>
     public static string StatusText(this GlucoseClaimDto claim, bool profileReady, DateTimeOffset now, TimeZoneInfo timeZone) =>
         claim.Progress(profileReady, now) switch
@@ -288,6 +289,7 @@ public static class SensorClaimRules
             SensorClaimProgress.Filled => "Udfyldt, ikke sendt",
             SensorClaimProgress.Failed => "Kunne ikke udfyldes",
             SensorClaimProgress.NotSent => "Blev ikke sendt",
+            SensorClaimProgress.Tested => "Testet, ikke sendt",
             SensorClaimProgress.SendQueued => "Sendes snart",
             SensorClaimProgress.Sending => "Sendes nu",
             SensorClaimProgress.Sent => "Sendt" + SentWhen(claim.State, now, timeZone),
@@ -307,6 +309,7 @@ public static class SensorClaimRules
         GlucoseClaimProblem.Rejected => state.ProblemMessage ?? "Blanketten godtog ikke oplysningerne.",
         GlucoseClaimProblem.NotSaved => "Blanketten blev udfyldt, men den kunne ikke gemmes som PDF. Prøv igen.",
         GlucoseClaimProblem.Outdated => "Oplysningerne er ændret, siden blanketten blev udfyldt, så den blev ikke sendt. Se den nye blanket igennem, og send den igen.",
+        GlucoseClaimProblem.TestMode => "Family Hub kører ikke i produktion, så intet blev sendt til Rubin Medical.",
         _ => "Der opstod en uventet fejl.",
     };
 

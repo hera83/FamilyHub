@@ -20,6 +20,12 @@ public interface IGlucoseClaimManager
     /// <summary>Raised after the details or a claim changed (also when the job fills one). May come from any thread: use <c>InvokeAsync</c>.</summary>
     event Action? Changed;
 
+    /// <summary>
+    /// Whether »Send« really sends to Rubin Medical (only in production, <c>IClaimFormService.SendsForReal</c>). Otherwise it runs the same way
+    /// and ends as »Testet, ikke sendt«, and the screens say so before it is pressed.
+    /// </summary>
+    bool SendsForReal { get; }
+
     /// <summary>Reads every member's details and every claim from app.db, and puts claims that were being filled back in the queue. One that was being sent is unconfirmed. Called once at start-up.</summary>
     Task LoadAsync(CancellationToken cancellationToken = default);
 

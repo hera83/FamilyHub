@@ -11,10 +11,11 @@ namespace web.Services.ClaimForm;
 /// validation, so it is filled in a browser without a screen (Microsoft.Playwright). <c>ClaimForm:*</c> is read on every call.
 /// <c>FillAsync</c> never sends: it presses no button and no Enter, every request that is not GET/HEAD/OPTIONS is stopped, and dialogs are
 /// dismissed. When the form has accepted every value, the browser saves the page as a PDF (made by the browser itself, it sends nothing).
-/// <c>SendAsync</c> (ClaimFormService.Send.cs) fills the form the same way, goes on with »Næste« and presses »Send« once.
+/// <c>SendAsync</c> (ClaimFormService.Send.cs) fills the form the same way, goes on with »Næste« and presses »Send« once – only in
+/// production (<see cref="SendsForReal"/>). Anywhere else it stops before »Næste«.
 /// A singleton; every call has its own browser. Logs nothing: the fields are personal data.
 /// </summary>
-public partial class ClaimFormService(IConfiguration configuration) : IClaimFormService
+public partial class ClaimFormService(IConfiguration configuration, IHostEnvironment environment) : IClaimFormService
 {
     public const int DefaultTimeoutSeconds = 90;
 
@@ -421,8 +422,7 @@ public partial class ClaimFormService(IConfiguration configuration) : IClaimForm
 
     private Uri Address()
     {
-        var url = configuration["ClaimForm:Url"];
-        if (!Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var address) || address.Scheme is not ("http" or "https"))
+        if (ConfiguredAddress() is not { } address)
         {
             throw new ClaimFormException(HttpStatusCode.InternalServerError, ClaimFormProblem.NotConfigured,
                 "ClaimForm:Url er ikke sat til reklamationsblankettens adresse.");
@@ -430,6 +430,9 @@ public partial class ClaimFormService(IConfiguration configuration) : IClaimForm
 
         return address;
     }
+
+    private Uri? ConfiguredAddress() =>
+        Uri.TryCreate(configuration["ClaimForm:Url"]?.Trim(), UriKind.Absolute, out var address) && address.Scheme is "http" or "https" ? address : null;
 
     private int TimeoutSeconds() =>
         int.TryParse(configuration["ClaimForm:TimeoutSeconds"], out var seconds) && seconds > 0 ? seconds : DefaultTimeoutSeconds;

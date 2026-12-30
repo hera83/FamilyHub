@@ -12,7 +12,7 @@
     the claim form sends (the member's details included), so the family can check that everything came with. Live: the status and
     the files follow the background job. A tap on a file opens it (the list closes this dialog first). "Send" asks first, because
     it cannot be undone, and the job sends the claim once. A claim that may have been received says so and has "Send igen" with its own
-    question. "Udfyld igen" fills a claim again that was filled without its PDF, "Ret" opens the claim again (not when it is
+    question. Outside production nothing is sent (step 89): the dialog and the question say so, and the claim ends as "Testet, ikke sendt". "Udfyld igen" fills a claim again that was filled without its PDF, "Ret" opens the claim again (not when it is
     sent), "Prøv igen" puts a claim that failed back in the queue and "Fjern" removes it at once with "Fortryd". After "Send",
     "Prøv igen" and "Udfyld igen" the dialog goes back to the top, where the status and the answer are.
 *@
@@ -51,6 +51,14 @@
             {
                 <InfoBox Tone="HubTone.Warning" Title="Blanketten er udfyldt igen">@claim.State.ProblemText()</InfoBox>
             }
+            else if (progress == SensorClaimProgress.Tested)
+            {
+                <InfoBox Tone="HubTone.Info" Title="Reklamationen er kun testet">
+                    @(Claims.SendsForReal
+                        ? "Rubin Medical har ikke fået den. Se den igennem, og tryk på Send."
+                        : "Family Hub kører ikke i produktion, så Rubin Medical har ikke fået den.")
+                </InfoBox>
+            }
             else if (progress == SensorClaimProgress.SendUnconfirmed)
             {
                 <InfoBox Tone="HubTone.Warning" Title="Det er ikke sikkert, at Rubin Medical har fået reklamationen">
@@ -65,6 +73,13 @@
             {
                 <InfoBox Tone="HubTone.Warning" Title="Oplysningerne til reklamation mangler">
                     @ClaimProfileRules.StatusText(Claims.GetProfile(claim.MemberId)) Reklamationen udfyldes, når de er udfyldt under Sensor og indstik.
+                </InfoBox>
+            }
+
+            @if (!Claims.SendsForReal && progress is SensorClaimProgress.Filled or SensorClaimProgress.NotSent or SensorClaimProgress.SendUnconfirmed)
+            {
+                <InfoBox Tone="HubTone.Info" Title="Family Hub kører ikke i produktion">
+                    Send prøver hele forløbet, men intet sendes til Rubin Medical.
                 </InfoBox>
             }
 
@@ -269,7 +284,14 @@
     private async Task SendAsync(GlucoseClaimDto shown)
     {
         var again = shown.State.Status == GlucoseClaimStatus.SendUnconfirmed;
-        var confirmed = await Dialogs.ConfirmAsync(again
+        var confirmed = await Dialogs.ConfirmAsync(!Claims.SendsForReal
+            ? new ConfirmOptions
+            {
+                Title = "Prøv at sende reklamationen?",
+                Message = "Family Hub kører ikke i produktion. Blanketten udfyldes og tjekkes igen, men der trykkes hverken på Næste eller Send, så Rubin Medical får den ikke.",
+                ConfirmText = "Prøv",
+            }
+            : again
             ? new ConfirmOptions
             {
                 Title = "Send reklamationen igen?",

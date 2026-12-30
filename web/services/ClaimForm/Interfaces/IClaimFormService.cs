@@ -14,9 +14,16 @@ public interface IClaimFormService
     Task<FillResponseDto> FillAsync(FillRequestDto request, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Whether <see cref="SendAsync"/> really sends: only in the environment Production, or when the form is on this computer (the local
+    /// copy for demo runs and tests). Otherwise it always ends with <see cref="ClaimFormProblem.TestMode"/>.
+    /// </summary>
+    bool SendsForReal { get; }
+
+    /// <summary>
     /// Fills the form as <see cref="FillAsync"/> does, goes on with »Næste« and presses »Send« once: the claim is sent to Rubin Medical, and
     /// that cannot be undone. Only sent when the form would send exactly <paramref name="approved"/> (the fields the family has seen from
     /// <see cref="FillAsync"/>), otherwise <see cref="ClaimFormProblem.Outdated"/>.
+    /// Outside production neither button is pressed (<see cref="SendsForReal"/>).
     /// Throws <see cref="ClaimFormException"/> (or a cancellation) only when nothing was sent, or the server refused it. After the claim has left the
     /// page it always returns: <see cref="SendOutcome.Sent"/>, or <see cref="SendOutcome.Unconfirmed"/> when nobody knows whether it was received.
     /// </summary>

@@ -57,7 +57,7 @@ public static class GlucoseClaimLook
         SensorClaimProgress.Sent => HubTone.Success,
         SensorClaimProgress.Failed or SensorClaimProgress.NotSent => HubTone.Danger,
         SensorClaimProgress.WaitingForDetails or SensorClaimProgress.Retrying or SensorClaimProgress.SendUnconfirmed => HubTone.Warning,
-        SensorClaimProgress.Filling or SensorClaimProgress.Filled or SensorClaimProgress.SendQueued or SensorClaimProgress.Sending => HubTone.Info,
+        SensorClaimProgress.Filling or SensorClaimProgress.Filled or SensorClaimProgress.Tested or SensorClaimProgress.SendQueued or SensorClaimProgress.Sending => HubTone.Info,
         _ => HubTone.Neutral,
     };
 
@@ -65,7 +65,7 @@ public static class GlucoseClaimLook
     public static IconName Icon(SensorClaimProgress progress) => progress switch
     {
         SensorClaimProgress.Sent => IconName.CheckCircle,
-        SensorClaimProgress.Filled => IconName.FileText,
+        SensorClaimProgress.Filled or SensorClaimProgress.Tested => IconName.FileText,
         SensorClaimProgress.Failed or SensorClaimProgress.NotSent => IconName.XCircle,
         SensorClaimProgress.WaitingForDetails or SensorClaimProgress.SendUnconfirmed => IconName.AlertTriangle,
         SensorClaimProgress.Retrying => IconName.Refresh,
@@ -76,8 +76,9 @@ public static class GlucoseClaimLook
     /// <summary>"Prøv igen" is offered for a claim that failed or waits for a retry.</summary>
     public static bool CanRetry(SensorClaimProgress progress) => progress is SensorClaimProgress.Failed or SensorClaimProgress.Retrying;
 
-    /// <summary>"Send" is offered for a filled claim, also one that was not sent the last time.</summary>
-    public static bool CanSend(SensorClaimProgress progress) => progress is SensorClaimProgress.Filled or SensorClaimProgress.NotSent;
+    /// <summary>"Send" is offered for a filled claim, also one that was not sent the last time or only tested.</summary>
+    public static bool CanSend(SensorClaimProgress progress) =>
+        progress is SensorClaimProgress.Filled or SensorClaimProgress.NotSent or SensorClaimProgress.Tested;
 
     /// <summary>The heading over the form's fields: what will be sent, or what was.</summary>
     public static string FieldsHeading(SensorClaimProgress progress) => progress switch

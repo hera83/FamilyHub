@@ -9,6 +9,7 @@ namespace web.Services.ClaimForm;
 // Sending: the form filled as in FillAsync, »Næste« (which sends nothing: it shows the page »Bekræft oplysninger«) and »Send«, which posts the
 // claim once. The gate decides what happened: until the claim has passed it, every problem is an exception and nothing was sent.
 // Afterwards nothing is an exception any more, but a refusal by the form's server.
+// Only in production: anywhere else the form is filled and compared as always, but neither button is pressed and the page has no way out.
 public partial class ClaimFormService
 {
     private const string NextButton = "button.next-btn";
@@ -18,18 +19,31 @@ public partial class ClaimFormService
     /// <summary>How long the form's server may take to answer the claim, before it is unconfirmed.</summary>
     private static readonly TimeSpan AnswerTimeout = TimeSpan.FromSeconds(60);
 
+    // Decided here and not on the screens, so nothing can get around it. Every other environment is a test, also one nobody has thought of.
+    // A form on this computer itself is the local copy that demo runs and tests use (demo-claim-form.mjs), never Rubin Medical.
+    public bool SendsForReal => SendsForRealTo(ConfiguredAddress());
+
+    private bool SendsForRealTo(Uri? address) => environment.IsProduction() || address is { IsLoopback: true };
+
     public async Task<SendResponseDto> SendAsync(
         FillRequestDto request, IReadOnlyList<FilledFieldDto> approved, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(approved);
         var address = Address();
         var expected = ClaimFormFields.All(request);
+        var forReal = SendsForRealTo(address);
         var gate = new ClaimFormSendGate();
+        if (!forReal)
+        {
+            // Locked before the page opens: whatever happens on it, nothing can leave it.
+            gate.Lock();
+        }
+
         var sending = new Sending();
         try
         {
             return await InBrowserAsync(
-                (browser, stage) => SendPageAsync(browser, address, request, expected, approved, gate, sending, stage),
+                (browser, stage) => SendPageAsync(browser, address, request, expected, approved, forReal, gate, sending, stage),
                 TimeSpan.FromSeconds(TimeoutSeconds()) + AnswerTimeout, cancellationToken);
         }
         catch (Exception) when (!gate.Lock() && !sending.Refused)
@@ -41,7 +55,7 @@ public partial class ClaimFormService
 
     private async Task<SendResponseDto> SendPageAsync(
         IBrowser browser, Uri address, FillRequestDto request, IReadOnlyList<ClaimFormEntry> expected, IReadOnlyList<FilledFieldDto> approved,
-        ClaimFormSendGate gate, Sending sending, Stage stage)
+        bool forReal, ClaimFormSendGate gate, Sending sending, Stage stage)
     {
         await using var context = await NewContextAsync(browser);
         var form = await OpenPageAsync(context, gate);
@@ -60,6 +74,13 @@ public partial class ClaimFormService
         if (!Uri.TryCreate(target?.Endpoint, UriKind.Absolute, out var endpoint) || endpoint.GetLeftPart(UriPartial.Authority) != address.GetLeftPart(UriPartial.Authority))
         {
             throw Changed("Blanketten vil sende til en anden adresse end sin egen. Intet er sendt.");
+        }
+
+        if (!forReal)
+        {
+            ThrowIfStopped(form);
+            throw new ClaimFormException(HttpStatusCode.Conflict, ClaimFormProblem.TestMode,
+                "Family Hub kører ikke i produktion. Blanketten er udfyldt og tjekket, men intet er sendt.");
         }
 
         sending.RequestId = target!.RequestId;

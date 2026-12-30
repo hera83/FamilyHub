@@ -24,6 +24,9 @@ public enum SensorClaimProgress
     /// <summary>»Blev ikke sendt«: »Send« was pressed, but nothing was sent. The reason is in the problem, and it can be sent again.</summary>
     NotSent,
 
+    /// <summary>»Testet, ikke sendt«: »Send« was pressed outside production. It is still filled, and can be sent.</summary>
+    Tested,
+
     /// <summary>»Sendes snart«: waiting for the background job.</summary>
     SendQueued,
 

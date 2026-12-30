@@ -8,6 +8,7 @@
 ## Metoder
 | Metode | Beskrivelse |
 |---|---|
+| `SendsForReal` | Om **Send** sender til Rubin Medical (kun i produktion, fra `IClaimFormService`). Skærmen siger det, før der trykkes. |
 | `LoadAsync()` | Læser alle oplysninger, reklamationer og filer fra `app.db`. En reklamation, der var ved at blive udfyldt, da appen stoppede, kommer i køen igen. En, der var ved at blive sendt, bliver `SendUnconfirmed` og sendes aldrig igen af sig selv. Filerne ryddes op: ingen fil uden reklamation, ingen række uden fil og en udfyldt blanket kun på en reklamation, der er udfyldt eller sendt (`SensorClaimRules.IsFilledIn`, `RemoveStrayAsync` og `DeleteForClaimsAsync`). Kaldes én gang ved opstart og vækker jobbet. |
 | `GetProfile(Guid memberId)` | Medlemmets oplysninger, eller `null`, hvis der ikke er gemt nogen. |
 | `IsProfileReady(Guid memberId)` | Medlemmets oplysninger har alt, en reklamation skal bruge, uden fejl (`ClaimProfileRules.IsReady`). |
@@ -41,6 +42,7 @@ Status `Sending` gemmes, før browseren starter, og udfaldet gemmes, også når 
 - Blanketten forlod Family Hub, men svaret mangler eller er en serverfejl: `SendUnconfirmed` (»Måske sendt«). Det samme efter en genstart midt i en afsendelse og ved en uventet fejl. Familien spørger Rubin Medical, før den sender igen (`again`).
 - Intet blev sendt, eller blanketten blev afvist (`ClaimFormException`): `Filled` igen med problemet og blankettens tekst (»Blev ikke sendt«). Var det et nyt forsøg efter »Måske sendt«, bliver den stående som `SendUnconfirmed`, fordi det første kan være modtaget.
 - Blanketten ville sende noget andet end det, familien har set (`Outdated`, eller medlemmets oplysninger mangler nu): den udfyldte blanket slettes, og reklamationen udfyldes igen. Problemet bliver stående på den nye udfyldte reklamation, så familien ser, hvorfor den ikke blev sendt.
+- Uden for produktion (step 89, `SendsForReal` er falsk): blanketten udfyldes og tjekkes igen, men intet sendes. `Filled` med problemet `TestMode` (»Testet, ikke sendt«), så den stadig kan rettes, fjernes og sendes for alvor. Ingen kvittering og ingen nye PDF'er. En, der måske er sendt, bliver ved med at være det. Kun en `Information` i loggen.
 - Appen lukker, før noget er sendt: `SendQueued` igen, så den sendes ved næste start.
 
 ## Regler
@@ -57,7 +59,7 @@ Status `Sending` gemmes, før browseren starter, og udfaldet gemmes, også når 
 - **Placering** er fri tekst med forslagene **Arm venstre side**, **Arm højre side**, **Mave venstre side** og **Mave højre side** (`PlacementSuggestions`).
 - Rensning (`Clean`): tekst trimmet med ét mellemrum, REF med store bogstaver, LOT uden mellemrum, og svar på spørgsmål, fejlen ikke har, fjernes (blanketten skjuler dem).
 - Fejl (`Errors`, i den rækkefølge **Reklamér** viser felterne): placering og fejl skal vælges, hvert spørgsmål skal besvares, LOT skal have 7-10 cifre (`LotError`, som blanketten), holdbarhed og isætningsdato skal udfyldes, ingen dato efter i dag, sensoren kan ikke fejle før den blev sat i, og der skal reklameres senest 3 måneder efter, at den fejlede (`TooLateError`, blankettens regel). Tekst højst 200 tegn, beskrivelsen 400. REF og fremstillingsdatoen er ikke nødvendige.
-- Hvor reklamationen er (`Progress`, `StatusText`): »Venter på oplysningerne til reklamation«, »Udfyldes snart«, »Prøver igen i dag kl. 14:30«, »Udfyldes nu«, »Udfyldt, ikke sendt«, »Kunne ikke udfyldes«, »Sendes snart«, »Sendes nu«, »Sendt i dag kl. 14:30«, »Blev ikke sendt« (udfyldt med et problem) og »Måske sendt i dag kl. 14:30«. `IsSentOrOnItsWay` og `IsFilledIn` samler statusserne. Problemet på dansk (`ProblemText`).
+- Hvor reklamationen er (`Progress`, `StatusText`): »Venter på oplysningerne til reklamation«, »Udfyldes snart«, »Prøver igen i dag kl. 14:30«, »Udfyldes nu«, »Udfyldt, ikke sendt«, »Kunne ikke udfyldes«, »Sendes snart«, »Sendes nu«, »Sendt i dag kl. 14:30«, »Blev ikke sendt« (udfyldt med et problem), »Testet, ikke sendt« og »Måske sendt i dag kl. 14:30«. `IsSentOrOnItsWay` og `IsFilledIn` samler statusserne. Problemet på dansk (`ProblemText`).
 
 `Rules/ClaimFileRules` (filerne, step 82): `PdfContentType`, `KeptAfterRemoval` (10 minutter), `Title` (»Udfyldt blanket«, »Bekræftede oplysninger« og »Kvittering«), `FileName` (med dagen i husstandens tid) og `IsMissingFilledForm`.
 

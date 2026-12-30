@@ -34,6 +34,8 @@ public class GlucoseClaimManager(
 
     public event Action? Changed;
 
+    public bool SendsForReal => claimForm.SendsForReal;
+
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
         await gate.WaitAsync(cancellationToken);
@@ -565,6 +567,12 @@ public class GlucoseClaimManager(
         {
             // The app is stopping and nothing was sent (IClaimFormService.SendAsync): it is sent at the next start, as the family asked.
             return new SendOutcomeState(claim.State with { Status = GlucoseClaimStatus.SendQueued }, [], []);
+        }
+        catch (ClaimFormException ex) when (ex.Problem == ClaimFormProblem.TestMode)
+        {
+            // Not a failure: filled, checked and deliberately not sent.
+            logger.LogInformation("Glucose claim {ClaimId} tested, not sent: the app does not run in production", claim.Id);
+            return new SendOutcomeState(NotSent(claim.State) with { Problem = GlucoseClaimProblem.TestMode }, [], []);
         }
         catch (ClaimFormException ex)
         {

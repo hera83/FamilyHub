@@ -23,4 +23,10 @@ public enum ClaimFormProblem
 
     /// <summary>Only when sending: the form would send something else than the family has seen, so it must be filled and seen again.</summary>
     Outdated,
+
+    /// <summary>
+    /// Only when sending: the app does not run in production, so the form was filled and checked, but neither »Næste« nor »Send« was
+    /// pressed. Nothing is wrong and nothing was sent.
+    /// </summary>
+    TestMode,
 }

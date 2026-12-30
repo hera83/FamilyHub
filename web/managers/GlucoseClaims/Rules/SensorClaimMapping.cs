@@ -67,6 +67,7 @@ public static class SensorClaimMapping
         ClaimFormProblem.FormChanged => GlucoseClaimProblem.FormChanged,
         ClaimFormProblem.Rejected => GlucoseClaimProblem.Rejected,
         ClaimFormProblem.Outdated => GlucoseClaimProblem.Outdated,
+        ClaimFormProblem.TestMode => GlucoseClaimProblem.TestMode,
         _ => GlucoseClaimProblem.Unexpected,
     };
 
