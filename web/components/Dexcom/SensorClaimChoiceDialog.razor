@@ -1,20 +1,40 @@
+@inject IGlucoseClaimManager Claims
+@inject IHubClock Clock
+
 @*
     "Skiftet" on a sensor with more than 12 hours left (SensorClaimRules.CanClaim): a sensor changed that early most often did not
     last its days, so the family is asked whether to claim it first. "Fortsæt" is the change as always, "Reklamér" opens the claim
     and then the change. Closing it (the cross or a tap outside) does neither. Small on purpose: two choices and one line.
+    A sensor whose claim is not sent yet (step 91) says so instead: "Se reklamationen" opens it, so it can be sent now.
 *@
-<HubDialog Open="Device is not null" OpenChanged="OnOpenChanged" Title="Holdt sensoren ikke sine dage?" Size="DialogSize.Small">
+<HubDialog Open="Device is not null" OpenChanged="OnOpenChanged" Title="@(Claim is null ? "Holdt sensoren ikke sine dage?" : "Reklamationen er ikke sendt")"
+           Size="DialogSize.Small">
     <ChildContent>
-        @if (Device is { } device)
+        @if (Device is not null && Claim is { } claim)
         {
-            <p class="scc-intro">@MemberName · @(device.LeftWords(Now) is { } left ? $"Sensoren har {left}." : "Sensoren er ikke registreret.")</p>
+            <p class="scc-intro">@MemberName · @claim.StatusText(Claims.IsProfileReady(claim.MemberId), Clock.Now, Clock.TimeZone)</p>
+            <p class="scc-text">
+                I har reklameret over sensoren, men Rubin Medical har ikke fået reklamationen endnu. Den kan også sendes senere fra
+                Dexcom-indstillinger.
+            </p>
+        }
+        else if (Device is { } device)
+        {
+            <p class="scc-intro">@MemberName · @(device.LeftWords(Clock.Now) is { } left ? $"Sensoren har {left}." : "Sensoren er ikke registreret.")</p>
             <p class="scc-text">
                 Gik den i stykker før tid, kan I reklamere over den hos Rubin Medical, før den nye sensor registreres.
             </p>
         }
     </ChildContent>
     <Footer>
-        <HubButton Icon="IconName.Clipboard" OnClick="() => OnClaim.InvokeAsync()">Reklamér</HubButton>
+        @if (Claim is null)
+        {
+            <HubButton Icon="IconName.Clipboard" OnClick="() => OnClaim.InvokeAsync()">Reklamér</HubButton>
+        }
+        else
+        {
+            <HubButton Icon="IconName.FileText" OnClick="() => OnShowClaim.InvokeAsync()">Se reklamationen</HubButton>
+        }
         <HubButton Variant="ButtonVariant.Primary" Icon="IconName.ArrowRight" OnClick="() => OnContinue.InvokeAsync()">Fortsæt</HubButton>
     </Footer>
 </HubDialog>
@@ -24,17 +44,22 @@
     [Parameter]
     public GlucoseDeviceDto? Device { get; set; }
 
+    /// <summary>The sensor's claim that is not sent yet, or null when it has none.</summary>
+    [Parameter]
+    public GlucoseClaimDto? Claim { get; set; }
+
     [Parameter, EditorRequired]
     public string MemberName { get; set; } = "";
 
-    [Parameter]
-    public DateTimeOffset Now { get; set; }
-
-    /// <summary>"Reklamér": the card closes this dialog and opens the claim.</summary>
+    /// <summary>"Reklamér": the flow closes this dialog and opens a new claim.</summary>
     [Parameter]
     public EventCallback OnClaim { get; set; }
 
-    /// <summary>"Fortsæt": the card closes this dialog and opens "Skiftet" as always.</summary>
+    /// <summary>"Se reklamationen": the flow closes this dialog and shows the claim.</summary>
+    [Parameter]
+    public EventCallback OnShowClaim { get; set; }
+
+    /// <summary>"Fortsæt": the flow closes this dialog and opens "Skiftet" as always.</summary>
     [Parameter]
     public EventCallback OnContinue { get; set; }
 

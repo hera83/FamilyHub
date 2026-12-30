@@ -1,0 +1,275 @@
+@implements IDisposable
+@inject IGlucoseClaimManager Claims
+@inject IGlucoseDeviceManager Devices
+@inject IHubClock Clock
+@inject IToastService Toasts
+@inject ILogger<SensorChangeFlow> Logger
+
+@*
+    The way from "Skiftet" to the new sensor, one dialog at a time (step 91). A sensor changed before its time is claimed first: "Reklamér"
+    saves the claim and shows it, the background job fills the form, the family looks it through and presses "Send", and when it is sent
+    (or only tested, outside production) "Skiftet" opens by itself for the new sensor. A claim that could not be filled or sent, or may
+    have been received, stays on the screen, because there is something to read; "Registrér ny sensor" goes on from there.
+    Used by the Dexcom page (ChangeAsync) and the list on Dexcom-indstillinger (ShowAsync), so the claim is the same in both places.
+    Only the screen that pressed "Send" goes on, only while it shows the claim, and only when the claim is over the sensor in use.
+*@
+<SensorClaimChoiceDialog Device="@(step == Step.Choice ? device : null)" Claim="claim" MemberName="@memberName"
+                         OnClaim="() => GoTo(Step.NewClaim)" OnShowClaim="ShowClaimAsync" OnContinue="() => GoTo(Step.Change)" OnClose="Close" />
+<SensorClaimDialog Sensor="@(step == Step.NewClaim ? device : null)" Claim="@(step == Step.Edit ? claim : null)" MemberId="memberId"
+                   MemberName="@memberName" OnSaved="SavedAsync" OnContinue="() => GoTo(Step.Change)" OnClose="ClaimClosedAsync" />
+<GlucoseClaimDialog Claim="@(step == Step.Claim ? claim : null)" MemberName="@memberName" CanChangeSensor="canChangeSensor"
+                    OnShowFile="ShowFile" OnEdit="Edit" OnSending="SendingAsync" OnChangeSensor="ChangeSensor" OnClose="Close" />
+<ClaimFileDialog File="@(step == Step.File ? file : null)" MemberName="@memberName" OnBack="BackToClaimAsync" OnClose="Close" />
+<DeviceChangedDialog Device="@(step == Step.Change ? device : null)" MemberId="memberId" MemberName="@memberName" OnClose="Close" />
+
+@code {
+    private Step step;
+    private Guid memberId;
+    private string memberName = "";
+
+    // The sensor or infusion set "Skiftet" is about, and the claim and the file on the screen.
+    private GlucoseDeviceDto? device;
+    private GlucoseClaimDto? claim;
+    private GlucoseClaimFileDto? file;
+
+    // The claim is over the sensor in use, so there is a new one to register.
+    private bool canChangeSensor;
+
+    // The claim this screen pressed "Send" on, until its outcome is here.
+    private Guid? sentHere;
+
+    private enum Step
+    {
+        Closed,
+
+        /// <summary>Claim it, or go on? Or: its claim is not sent yet.</summary>
+        Choice,
+
+        /// <summary>"Reklamér".</summary>
+        NewClaim,
+
+        /// <summary>The claim with its status, files and "Send".</summary>
+        Claim,
+
+        /// <summary>One of the claim's PDFs.</summary>
+        File,
+
+        /// <summary>"Ret".</summary>
+        Edit,
+
+        /// <summary>"Skiftet".</summary>
+        Change,
+    }
+
+    protected override void OnInitialized()
+    {
+        Claims.Changed += OnClaimsChanged;
+        Devices.Changed += OnDevicesChanged;
+    }
+
+    /// <summary>
+    /// "Skiftet" on the Dexcom page. A sensor that did not last its days asks first whether to claim it, and one whose claim is not sent yet
+    /// says so. Everything else – also a sensor whose claim is sent – goes straight to the change.
+    /// </summary>
+    public async Task ChangeAsync(GlucoseDeviceDto changed, string name)
+    {
+        ArgumentNullException.ThrowIfNull(changed);
+        var existing = changed.Kind == GlucoseDeviceKind.Sensor ? await FindClaimAsync(changed) : null;
+        Open(changed.MemberId, name);
+        device = changed;
+        claim = existing is not null && IsNotSentYet(existing) ? existing : null;
+        step = claim is not null || (existing is null && SensorClaimRules.CanClaim(changed, Clock.Now)) ? Step.Choice : Step.Change;
+        StateHasChanged();
+    }
+
+    /// <summary>Shows a claim from the list on Dexcom-indstillinger.</summary>
+    public Task ShowAsync(GlucoseClaimDto shown, string name)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+        Open(shown.MemberId, name);
+        claim = shown;
+        return ShowClaimAsync();
+    }
+
+    private void Open(Guid member, string name)
+    {
+        Close();
+        memberId = member;
+        memberName = name;
+    }
+
+    private void Close()
+    {
+        step = Step.Closed;
+        device = null;
+        claim = null;
+        file = null;
+        canChangeSensor = false;
+        sentHere = null;
+    }
+
+    private void GoTo(Step next) => step = next;
+
+    // A test outside production is as far as a claim gets there, so it counts as sent.
+    private bool IsNotSentYet(GlucoseClaimDto existing) =>
+        !SensorClaimRules.IsSentOrOnItsWay(existing.State.Status)
+        && (Claims.SendsForReal || existing.Progress(profileReady: true, Clock.Now) != SensorClaimProgress.Tested);
+
+    private async Task ShowClaimAsync()
+    {
+        file = null;
+        step = Step.Claim;
+        StateHasChanged();
+        await RefreshCanChangeAsync();
+    }
+
+    private Task SavedAsync(GlucoseClaimDto saved)
+    {
+        claim = saved;
+        return ShowClaimAsync();
+    }
+
+    // "Annuller": a new claim is dropped, and "Ret" goes back to the claim, if it is still there.
+    private Task ClaimClosedAsync()
+    {
+        if (step == Step.Edit && claim is { } edited && Claims.GetClaim(edited.Id) is not null)
+        {
+            return ShowClaimAsync();
+        }
+
+        Close();
+        return Task.CompletedTask;
+    }
+
+    private void Edit(GlucoseClaimDto edited)
+    {
+        claim = edited;
+        step = Step.Edit;
+    }
+
+    private void ShowFile(GlucoseClaimFileDto shown)
+    {
+        file = shown;
+        step = Step.File;
+    }
+
+    // The claim may have been sent while the file was open.
+    private async Task BackToClaimAsync()
+    {
+        await ShowClaimAsync();
+        await ContinueAfterSendingAsync();
+    }
+
+    // "Send" was pressed here. The job may be done already.
+    private Task SendingAsync(GlucoseClaimDto sending)
+    {
+        sentHere = sending.Id;
+        return ContinueAfterSendingAsync();
+    }
+
+    // The outcome of a "Send" pressed on this screen: sent or tested goes on to the new sensor, everything else stays to be read.
+    private async Task ContinueAfterSendingAsync()
+    {
+        if (sentHere is not { } id || step != Step.Claim || claim?.Id != id)
+        {
+            return;
+        }
+
+        var progress = Claims.GetClaim(id)?.Progress(profileReady: true, Clock.Now);
+        if (progress is SensorClaimProgress.SendQueued or SensorClaimProgress.Sending)
+        {
+            return;
+        }
+
+        sentHere = null;
+        if (progress is not (SensorClaimProgress.Sent or SensorClaimProgress.Tested))
+        {
+            return;
+        }
+
+        await RefreshCanChangeAsync();
+        if (!canChangeSensor || step != Step.Claim || claim?.Id != id)
+        {
+            return;
+        }
+
+        ChangeSensor();
+        StateHasChanged();
+        if (progress == SensorClaimProgress.Sent)
+        {
+            Toasts.Success("Reklamationen er sendt", "Svaret fra Rubin Medical står under Reklamationer på Dexcom-indstillinger.");
+        }
+        else
+        {
+            Toasts.Info("Reklamationen er testet, ikke sendt", "Rubin Medical har ikke fået den.");
+        }
+    }
+
+    // On to "Skiftet" for the new sensor.
+    private void ChangeSensor()
+    {
+        if (Devices.GetDevice(memberId, GlucoseDeviceKind.Sensor) is { } sensor)
+        {
+            device = sensor;
+            step = Step.Change;
+        }
+    }
+
+    private async Task RefreshCanChangeAsync()
+    {
+        if (claim is not { } shown)
+        {
+            return;
+        }
+
+        var can = Devices.GetDevice(shown.MemberId, GlucoseDeviceKind.Sensor) is not null && await IsForCurrentSensorAsync(shown);
+        if (claim?.Id == shown.Id && can != canChangeSensor)
+        {
+            canChangeSensor = can;
+            StateHasChanged();
+        }
+    }
+
+    // A database that cannot be read must never keep the family from registering the new sensor: then it is as if there was no claim.
+    private async Task<GlucoseClaimDto?> FindClaimAsync(GlucoseDeviceDto sensor)
+    {
+        try
+        {
+            return await Claims.FindClaimForSensorAsync(sensor);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogWarning(ex, "Could not look up the claim over the sensor in use");
+            return null;
+        }
+    }
+
+    private async Task<bool> IsForCurrentSensorAsync(GlucoseClaimDto shown)
+    {
+        try
+        {
+            return await Claims.IsForCurrentSensorAsync(shown);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogWarning(ex, "Could not look up the sensor in use for claim {ClaimId}", shown.Id);
+            return false;
+        }
+    }
+
+    // Drawn again too: "Ret" says at once when the claim is sent on another screen.
+    private void OnClaimsChanged() => _ = InvokeAsync(() =>
+    {
+        StateHasChanged();
+        return ContinueAfterSendingAsync();
+    });
+
+    // Another screen registered the new sensor while the claim was open.
+    private void OnDevicesChanged() => _ = InvokeAsync(RefreshCanChangeAsync);
+
+    public void Dispose()
+    {
+        Claims.Changed -= OnClaimsChanged;
+        Devices.Changed -= OnDevicesChanged;
+    }
+}

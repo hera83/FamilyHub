@@ -51,6 +51,18 @@ public interface IGlucoseClaimManager
     /// <summary>The latest claim over the sensor put in with that change, or null.</summary>
     GlucoseClaimDto? FindClaimForChange(Guid changeId);
 
+    /// <summary>
+    /// The latest claim over the member's sensor in use (<paramref name="sensor"/>), or null: "Skiftet" asks it, so a sensor that is claimed
+    /// already is not offered a claim again.
+    /// </summary>
+    Task<GlucoseClaimDto?> FindClaimForSensorAsync(GlucoseDeviceDto sensor, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Whether the claim is over the sensor its member has in now. False when a new sensor is registered since: then there is nothing to
+    /// change after "Send".
+    /// </summary>
+    Task<bool> IsForCurrentSensorAsync(GlucoseClaimDto claim, CancellationToken cancellationToken = default);
+
     /// <summary>The claim's files (PDFs), in the order they are made: the filled form, and after a sending the confirmed answers and the receipt. Empty when it has none.</summary>
     IReadOnlyList<GlucoseClaimFileDto> GetFiles(Guid claimId);
 

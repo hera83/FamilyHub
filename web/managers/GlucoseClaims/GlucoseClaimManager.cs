@@ -152,6 +152,23 @@ public class GlucoseClaimManager(
 
     public GlucoseClaimDto? FindClaimForChange(Guid changeId) => current.Claims.LastOrDefault(x => x.ChangeId == changeId);
 
+    public async Task<GlucoseClaimDto?> FindClaimForSensorAsync(GlucoseDeviceDto sensor, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(sensor);
+        var changeId = await LatestChangeIdAsync(sensor.MemberId, cancellationToken);
+        return current.Claims.LastOrDefault(x => x.MemberId == sensor.MemberId && x.ChangeId == changeId);
+    }
+
+    public async Task<bool> IsForCurrentSensorAsync(GlucoseClaimDto claim, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(claim);
+        return claim.ChangeId == await LatestChangeIdAsync(claim.MemberId, cancellationToken);
+    }
+
+    // Null when the sensor was put in before step 71 (no row): its claims have no change either, so null matches null.
+    private async Task<Guid?> LatestChangeIdAsync(Guid memberId, CancellationToken cancellationToken) =>
+        (await deviceRepository.GetLatestChangeAsync(memberId, GlucoseDeviceKind.Sensor, cancellationToken))?.Id;
+
     public IReadOnlyList<GlucoseClaimFileDto> GetFiles(Guid claimId) =>
         // By kind and not by time: the two PDFs of a sending are saved at the same moment.
         [.. current.Files.Where(x => x.ClaimId == claimId).OrderBy(x => x.Kind)];

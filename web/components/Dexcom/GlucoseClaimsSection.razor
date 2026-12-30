@@ -6,9 +6,9 @@
 @*
     "Reklamationer" on Dexcom-indstillinger: the family's claims over sensors, newest first under each member, so a claim can be
     found again with the sensor it was over (LOT, holdbarhed and the day it was put in) and where it is. A tap opens the claim
-    with everything it holds, and a file in it opens the PDF of the filled form (one dialog at a time: "Tilbage" goes back to the
-    claim). "Send" in the claim sends it to Rubin Medical, and the list then has when it was sent and the id. Live: the status follows
-    the background job, and a retry's time is read again every minute.
+    with everything it holds (SensorChangeFlow, the same dialogs as on the Dexcom page). "Send" in the claim sends it to Rubin Medical,
+    and the list then has when it was sent and the id, if the answer has one. Live: the status follows the background job, and a retry's
+    time is read again every minute.
     Members with no claims are left out; no claims at all is one line on how to make one.
 *@
 <HubSection Title="Reklamationer"
@@ -35,7 +35,7 @@
                             {
                                 var progress = claim.Progress(ready, Clock.Now);
                                 <HubListItem Icon="IconName.Sensor" Title="@GlucoseClaimLook.Title(claim)" Subtitle="@GlucoseClaimLook.Subtitle(claim)"
-                                             OnClick="() => showing = (member, claim)">
+                                             OnClick="() => flow.ShowAsync(claim, member.Name)">
                                     <Trailing>
                                         <HubBadge Tone="GlucoseClaimLook.Tone(progress)" Class="gcs-status">
                                             <Icon Name="GlucoseClaimLook.Icon(progress)" /> @claim.StatusText(ready, Clock.Now, Clock.TimeZone)
@@ -51,16 +51,11 @@
     </HubCard>
 </HubSection>
 
-<GlucoseClaimDialog Claim="showing?.Claim" MemberName="@(showing?.Member.Name ?? "")" OnShowFile="ShowFile" OnEdit="Edit" OnClose="() => showing = null" />
-<ClaimFileDialog File="viewing?.File" MemberName="@(viewing?.Member.Name ?? "")" OnBack="BackToClaim" OnClose="() => viewing = null" />
-<SensorClaimDialog Claim="editing?.Claim" MemberId="@(editing?.Member.Id ?? Guid.Empty)" MemberName="@(editing?.Member.Name ?? "")"
-                   OnSaved="() => editing = null" OnClose="() => editing = null" />
+<SensorChangeFlow @ref="flow" />
 
 @code {
     private IDisposable? tick;
-    private (GlucoseMember Member, GlucoseClaimDto Claim)? showing;
-    private (GlucoseMember Member, GlucoseClaimDto Claim)? editing;
-    private (GlucoseMember Member, GlucoseClaimDto Claim, GlucoseClaimFileDto File)? viewing;
+    private SensorChangeFlow flow = default!;
 
     // Every member the glucose API has (also one that is not shown), with their claims newest first.
     private IReadOnlyList<(GlucoseMember Member, IReadOnlyList<GlucoseClaimDto> MemberClaims)> WithClaims =>
@@ -70,38 +65,6 @@
     {
         Claims.Changed += OnChanged;
         tick = Clock.SubscribeMinuteTick(time => _ = InvokeAsync(StateHasChanged));
-    }
-
-    // One dialog at a time: the claim closes before it opens to be put right.
-    private void Edit(GlucoseClaimDto claim)
-    {
-        if (showing is { } shown)
-        {
-            editing = (shown.Member, claim);
-        }
-
-        showing = null;
-    }
-
-    // One dialog at a time: the claim closes while its file is shown, and "Tilbage" opens it again.
-    private void ShowFile(GlucoseClaimFileDto file)
-    {
-        if (showing is { } shown)
-        {
-            viewing = (shown.Member, shown.Claim, file);
-        }
-
-        showing = null;
-    }
-
-    private void BackToClaim()
-    {
-        if (viewing is { } viewed)
-        {
-            showing = (viewed.Member, viewed.Claim);
-        }
-
-        viewing = null;
     }
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);

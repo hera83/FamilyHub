@@ -10,9 +10,9 @@
     last the day it failed, where today is chosen. LOT, "Holdbarhed" and the day it was put in come from "Skiftet": they are only asked
     for when one is missing or wrong there, and "Ret" can unfold them. The member's details for a claim and the form's two
     confirmations are added by Family Hub, so they are not asked here.
-    "Reklamér" saves the claim in the queue (the background job fills the form; the family sends it from Dexcom-indstillinger),
-    "Annuller" saves nothing. A sensor that already has a claim opens that claim, so a sensor is never claimed twice, and one whose
-    claim is sent (or on its way) only says so: "Fortsæt" goes on to "Skiftet". Personal data: nothing is logged.
+    "Reklamér" saves the claim in the queue and SensorChangeFlow shows it while the background job fills the form (step 91), "Annuller"
+    saves nothing. A sensor that already has a claim opens that claim, so a sensor is never claimed twice, and one whose claim was sent
+    in the meantime only says so: "Fortsæt" goes on to "Skiftet". Personal data: nothing is logged.
 *@
 <HubDialog Open="IsOpen" OpenChanged="OnOpenChanged" Title="@Title" Size="DialogSize.Large" CloseOnBackdrop="false">
     <ChildContent>
@@ -187,9 +187,13 @@
     [Parameter, EditorRequired]
     public string MemberName { get; set; } = "";
 
-    /// <summary>The claim is saved (new or put right). The card goes on to "Skiftet"; the settings page just closes.</summary>
+    /// <summary>The claim is saved (new or put right): the flow shows it.</summary>
     [Parameter]
-    public EventCallback OnSaved { get; set; }
+    public EventCallback<GlucoseClaimDto> OnSaved { get; set; }
+
+    /// <summary>"Fortsæt" on a sensor whose claim is sent already: on to "Skiftet".</summary>
+    [Parameter]
+    public EventCallback OnContinue { get; set; }
 
     /// <summary>"Annuller" or the cross: nothing is saved.</summary>
     [Parameter]
@@ -466,7 +470,7 @@
         return errors.Count == 0;
     }
 
-    // The list on Dexcom-indstillinger shows the claim at once – no message (feedback.md).
+    // The claim is shown at once – no message (feedback.md).
     private async Task SaveAsync()
     {
         if (saving || loading || !IsOpen || !Validate())
@@ -483,8 +487,11 @@
             switch (result)
             {
                 case SaveSensorClaimResult.Saved:
+                    var saved = editing is { } changed
+                        ? Claims.GetClaim(changed.Id)
+                        : Claims.GetClaims(MemberId).FirstOrDefault(x => x.ChangeId == changeId);
                     Reset();
-                    await OnSaved.InvokeAsync();
+                    await (saved is null ? OnClose.InvokeAsync() : OnSaved.InvokeAsync(saved));
                     break;
                 case SaveSensorClaimResult.AlreadySent:
                     // Sent on another screen while it was put right: the dialog says so now.
@@ -509,7 +516,7 @@
     private Task ContinueAsync()
     {
         Reset();
-        return OnSaved.InvokeAsync();
+        return OnContinue.InvokeAsync();
     }
 
     private async Task OnOpenChanged(bool open)

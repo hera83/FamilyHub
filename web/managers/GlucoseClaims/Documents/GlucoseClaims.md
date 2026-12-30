@@ -15,7 +15,9 @@
 | `SaveProfileAsync(Guid memberId, GlucoseClaimProfileDto profile)` | Gemmer medlemmets oplysninger renset med `ClaimProfileRules.Clean` for `memberId` (dto'ens `MemberId` bruges ikke). Er et udfyldt felt ugyldigt (e-mail, telefon, postnummer eller serienummer), gives `Invalid`, og intet gemmes. Er alle felter tomme, slettes medlemmets oplysninger. `Changed` kun, når noget er ændret. Bliver oplysningerne klar, og venter medlemmets reklamationer, vækkes jobbet. |
 | `GetClaims(Guid memberId)` | Medlemmets reklamationer, nyeste først. |
 | `GetClaim(Guid id)` | Én reklamation, eller `null`. |
-| `FindClaimForChange(Guid changeId)` | Den seneste reklamation over sensoren fra det skift, eller `null`, så **Skiftet** kan vise en reklamation, der allerede er lavet. |
+| `FindClaimForChange(Guid changeId)` | Den seneste reklamation over sensoren fra det skift, eller `null`, så **Reklamér** kan vise en reklamation, der allerede er lavet. |
+| `FindClaimForSensorAsync(GlucoseDeviceDto sensor)` | Den seneste reklamation over medlemmets sensor i brug (det seneste skift), eller `null` (step 91). **Skiftet** spørger, så en sensor, der er reklameret, ikke tilbydes en reklamation igen. En sensor fra før step 71 har intet skift, og så er det medlemmets seneste reklamation uden skift. |
+| `IsForCurrentSensorAsync(GlucoseClaimDto claim)` | Om reklamationen er over den sensor, medlemmet har i nu. Falsk, når en ny sensor er registreret siden: så er der intet at skifte efter **Send** (step 91). |
 | `GetFiles(Guid claimId)` | Reklamationens filer (PDF'er) i den rækkefølge, de laves: den udfyldte blanket, de bekræftede oplysninger og kvitteringen. Tom, når den ingen har. |
 | `GetFile(Guid id)` | Én fil, eller `null`. |
 | `PrepareAsync(GlucoseDeviceDto sensor)` | En ny reklamations start ud fra sensoren i brug: det seneste skift (`ChangeId`) med oplysningerne fra æsken, isætningsdatoen (skiftets dag i husstandens tid, eller sensorens `ChangedAt` for et skift fra før step 71) og i dag som dagen, den fejlede. Gemmer intet. |

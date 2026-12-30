@@ -119,7 +119,7 @@
                     <div class="dx-bottom @(devices.Count > 0 ? "dx-bottom--devices" : null)">
                         @if (devices.Count > 0)
                         {
-                            <GlucoseDevicesCard MemberId="member.Id" MemberName="@member.Name" Devices="devices" Now="now" Zone="Clock.TimeZone" />
+                            <GlucoseDevicesCard MemberName="@member.Name" Devices="devices" Now="now" Zone="Clock.TimeZone" />
                         }
                         <TimeInRangeCard Result="timeInRange" Settings="settings" CoveredDays="coveredDays">
                             <HubChoice TValue="int" Options="DayOptions" Value="days" ValueChanged="ChangeDays" />

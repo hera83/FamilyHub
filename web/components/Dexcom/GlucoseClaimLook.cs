@@ -75,6 +75,14 @@ public static class GlucoseClaimLook
     public static bool CanSend(SensorClaimProgress progress) =>
         progress is SensorClaimProgress.Filled or SensorClaimProgress.NotSent or SensorClaimProgress.Tested;
 
+    /// <summary>
+    /// "Registrér ny sensor" is offered when the claim will not go on to "Skiftet" by itself: it is sent, or something is in the way. Not while
+    /// the form is filled or sent, and not when it waits for "Send".
+    /// </summary>
+    public static bool OffersNewSensor(SensorClaimProgress progress) =>
+        progress is not (SensorClaimProgress.Queued or SensorClaimProgress.Filling or SensorClaimProgress.Filled
+            or SensorClaimProgress.SendQueued or SensorClaimProgress.Sending);
+
     /// <summary>The heading over the form's fields: what will be sent, or what was.</summary>
     public static string FieldsHeading(SensorClaimProgress progress) => progress switch
     {
