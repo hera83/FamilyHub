@@ -28,12 +28,12 @@ public static class GlucoseClaimLook
         }.OfType<string>());
 
     /// <summary>
-    /// The line under the claim in the list: the sensor and, when it is sent, the id: "LOT 1234567 · … · Id RM-4711". It only breaks
-    /// between the parts, never inside a date.
+    /// The line under the claim in the list: the sensor and, if Rubin Medical answered with one, the claim's id there: "LOT 1234567 · … · Id
+    /// RM-4711". It only breaks between the parts, never inside a date.
     /// </summary>
     public static string Subtitle(GlucoseClaimDto claim)
     {
-        var text = ReceiptId(claim.State) is { } id ? $"{SensorText(claim.Details)} · Id {id}" : SensorText(claim.Details);
+        var text = claim.State.ReceiptReference is { } id ? $"{SensorText(claim.Details)} · Id {id}" : SensorText(claim.Details);
         return string.Join(" · ", text.Split(" · ").Select(part => part.Replace(' ', '\u00A0')));
     }
 
@@ -45,11 +45,6 @@ public static class GlucoseClaimLook
             details.ExpiresOn is { } expires ? $"Holdbarhed {BoxDate(expires)}" : null,
             details.InsertedOn is { } inserted ? $"Sat i {DanishFormatHelper.DayMonth(inserted)}" : null,
         }.OfType<string>());
-
-    /// <summary>
-    /// The id a claim is asked about at Rubin Medical: the one in their answer, otherwise the form's own id for the sending. Null until it is sent.
-    /// </summary>
-    public static string? ReceiptId(GlucoseClaimStateDto state) => state.ReceiptReference ?? state.ReceiptRequestId;
 
     /// <summary>The status badge's colour: sent is green, a failure red, what somebody has to look at yellow, work going on or ready to send blue, the queue neutral.</summary>
     public static HubTone Tone(SensorClaimProgress progress) => progress switch

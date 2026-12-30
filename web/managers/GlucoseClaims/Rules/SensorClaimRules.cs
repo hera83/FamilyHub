@@ -40,9 +40,12 @@ public static class SensorClaimRules
     /// <summary>The faults in the form's order.</summary>
     public static IReadOnlyList<SensorClaimIssue> Issues { get; } = Enum.GetValues<SensorClaimIssue>();
 
-    /// <summary>The sensor's fields in the order "Reklamér" shows them, under the fault's questions.</summary>
+    /// <summary>
+    /// What Family Hub knows of the sensor from "Skiftet" (step 90): "Reklamér" does not ask for it again, only for what is missing or wrong
+    /// there (<see cref="SensorErrors"/>), in this order.
+    /// </summary>
     public static IReadOnlyList<SensorClaimField> SensorFields { get; } =
-        [SensorClaimField.Lot, SensorClaimField.ExpiresOn, SensorClaimField.InsertedOn, SensorClaimField.FailedOn];
+        [SensorClaimField.Lot, SensorClaimField.ExpiresOn, SensorClaimField.InsertedOn];
 
     public const string PlacementError = "Skriv, hvor sensoren sad.";
     public const string IssueError = "Vælg, hvad der var galt med sensoren.";
@@ -247,6 +250,10 @@ public static class SensorClaimRules
         });
         return errors;
     }
+
+    /// <summary>The errors in <see cref="SensorFields"/>. Empty when Family Hub knows all the claim needs about the sensor.</summary>
+    public static IReadOnlyDictionary<SensorClaimField, string> SensorErrors(GlucoseClaimDetailsDto details, DateOnly today) =>
+        Errors(details, today).Where(x => SensorFields.Contains(x.Key)).ToDictionary();
 
     /// <summary>No field has an error (<see cref="Errors"/>).</summary>
     public static bool IsValid(GlucoseClaimDetailsDto details, DateOnly today) => Errors(details, today).Count == 0;

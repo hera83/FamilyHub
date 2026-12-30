@@ -4,11 +4,12 @@
 @inject ILogger<SensorClaimDialog> Logger
 
 @*
-    "Reklamér" at "Skiftet" (Sensor) and "Ret" on Dexcom-indstillinger (Claim): the last things the claim form needs that Family
-    Hub does not know. "Placering" first – a text field with the four usual places as choices right under it, so it is mostly one
+    "Reklamér" at "Skiftet" (Sensor) and "Ret" on Dexcom-indstillinger (Claim): only what the claim form needs that Family Hub does
+    not know (step 90). "Placering" first – a text field with the four usual places as choices right under it, so it is mostly one
     tap – then the fault as on the form with the form's own questions for it (yes/no as choices, only free text as fields), and
-    last the sensor: LOT and "Holdbarhed" from the change (they can be put right) and the two dates, today as the day it failed.
-    The member's details for a claim and the form's two confirmations are added by Family Hub, so they are not asked here.
+    last the day it failed, where today is chosen. LOT, "Holdbarhed" and the day it was put in come from "Skiftet": they are only asked
+    for when one is missing or wrong there, and "Ret" can unfold them. The member's details for a claim and the form's two
+    confirmations are added by Family Hub, so they are not asked here.
     "Reklamér" saves the claim in the queue (the background job fills the form; the family sends it from Dexcom-indstillinger),
     "Annuller" saves nothing. A sensor that already has a claim opens that claim, so a sensor is never claimed twice, and one whose
     claim is sent (or on its way) only says so: "Fortsæt" goes on to "Skiftet". Personal data: nothing is logged.
@@ -30,11 +31,6 @@
             }
             else
             {
-                <p class="scd-help">
-                    Family Hub udfylder Rubin Medicals reklamationsblanket i baggrunden med oplysningerne til reklamation for @MemberName
-                    og sætter blankettens to bekræftelser. Den sendes først, når I har set den igennem og trykker på Send under
-                    Reklamationer på Dexcom-indstillinger.
-                </p>
                 @if (existingFound && editing is { } existing)
                 {
                     <InfoBox Tone="HubTone.Info" Title="Sensoren har allerede en reklamation">
@@ -69,19 +65,53 @@
                         @Question(question)
                     }
 
-                    <section class="scd-sensor" aria-labelledby="@sensorHeadingId">
-                        <h3 class="scd-sensor__heading" id="@sensorHeadingId">Sensoren</h3>
-                        <p class="scd-sensor__help">@SensorHelp</p>
-                        <HubTextField Label="@SensorClaimField.Lot.Label" Value="@details.Lot" ValueChanged="ChangeLot" Kind="InputKind.Number"
-                                      MaxLength="SensorClaimField.Lot.MaxLength" Error="@ErrorOf(SensorClaimField.Lot)" Class="scd-lot" />
-                        <SensorDateField Label="@SensorClaimField.ExpiresOn.Label" Value="details.ExpiresOn" ValueChanged="ChangeExpires"
-                                         Min="today.AddYears(-GlucoseDeviceProducts.YearsAround)" Max="today.AddYears(GlucoseDeviceProducts.YearsAround)"
-                                         Start="today" Error="@ErrorOf(SensorClaimField.ExpiresOn)" />
-                        <SensorDateField Label="@SensorClaimField.InsertedOn.Label" Value="details.InsertedOn" ValueChanged="ChangeInserted"
-                                         Min="today.AddYears(-1)" Max="today" Start="details.FailedOn ?? today" Error="@ErrorOf(SensorClaimField.InsertedOn)" />
-                        <SensorDateField Label="@SensorClaimField.FailedOn.Label" Value="details.FailedOn" ValueChanged="ChangeFailed"
-                                         Min="FailedMin" Max="today" Start="today" Error="@ErrorOf(SensorClaimField.FailedOn)" />
-                    </section>
+                    @if (AsksFailedDay)
+                    {
+                        <div class="scd-question">
+                            <HubChoice TValue="FailedDay" Label="Hvornår fejlede sensoren?" Options="FailedDays" Value="failedDay"
+                                       ValueChanged="ChangeFailedDay" />
+                            @if (failedDay == FailedDay.Other)
+                            {
+                                <SensorDateField Label="Dato" Value="details.FailedOn" ValueChanged="ChangeFailed"
+                                                 Min="FailedMin" Max="today" Start="today" Error="@ErrorOf(SensorClaimField.FailedOn)" />
+                            }
+                            else
+                            {
+                                @ErrorLine(SensorClaimField.FailedOn)
+                            }
+                        </div>
+                    }
+
+                    @if (sensorFields.Count > 0)
+                    {
+                        <section class="scd-sensor" aria-labelledby="@sensorHeadingId">
+                            <h3 class="scd-sensor__heading" id="@sensorHeadingId">Sensoren</h3>
+                            <p class="scd-sensor__help">@(unfolded
+                                ? "Fra æsken, da sensoren blev sat i."
+                                : "Rubin Medical skal bruge det. Det står på sensorens æske.")</p>
+                            @if (sensorFields.Contains(SensorClaimField.Lot))
+                            {
+                                <HubTextField Label="@SensorClaimField.Lot.Label" Value="@details.Lot" ValueChanged="ChangeLot" Kind="InputKind.Number"
+                                              MaxLength="SensorClaimField.Lot.MaxLength" Error="@ErrorOf(SensorClaimField.Lot)" Class="scd-lot" />
+                            }
+                            @if (sensorFields.Contains(SensorClaimField.ExpiresOn))
+                            {
+                                <SensorDateField Label="@SensorClaimField.ExpiresOn.Label" Value="details.ExpiresOn" ValueChanged="ChangeExpires"
+                                                 Min="today.AddYears(-GlucoseDeviceProducts.YearsAround)" Max="today.AddYears(GlucoseDeviceProducts.YearsAround)"
+                                                 Start="today" Error="@ErrorOf(SensorClaimField.ExpiresOn)" />
+                            }
+                            @if (sensorFields.Contains(SensorClaimField.InsertedOn))
+                            {
+                                <SensorDateField Label="@SensorClaimField.InsertedOn.Label" Value="details.InsertedOn" ValueChanged="ChangeInserted"
+                                                 Min="today.AddYears(-1)" Max="today" Start="details.FailedOn ?? today" Error="@ErrorOf(SensorClaimField.InsertedOn)" />
+                            }
+                        </section>
+                    }
+                    @if (editing is not null && !unfolded)
+                    {
+                        <HubButton Variant="ButtonVariant.Quiet" Size="ButtonSize.Small" Icon="IconName.Edit" Class="scd-unfold"
+                                   OnClick="Unfold">Ret sensorens oplysninger</HubButton>
+                    }
                 </div>
             }
         }
@@ -112,6 +142,9 @@
     private static readonly IReadOnlyList<ChoiceOption<SensorClaimMoment?>> MomentOptions =
         [.. Enum.GetValues<SensorClaimMoment>().Select(moment => new ChoiceOption<SensorClaimMoment?>(moment, moment.Label))];
 
+    private static readonly IReadOnlyList<ChoiceOption<FailedDay>> AllFailedDays =
+        [new(FailedDay.Today, "I dag"), new(FailedDay.Yesterday, "I går"), new(FailedDay.Other, "Anden dag")];
+
     private readonly string sensorHeadingId = $"scd-sensor-{Guid.NewGuid():N}";
     private readonly Dictionary<SensorClaimField, string> errors = [];
     private object? shownFor;
@@ -125,6 +158,19 @@
     private Guid? changeId;
     private GlucoseClaimDto? editing;
     private bool existingFound;
+    private FailedDay failedDay;
+
+    // The sensor's fields that are asked for: what was missing or wrong when the dialog opened (so a field stays while it is filled in),
+    // or all of them after "Ret sensorens oplysninger".
+    private readonly HashSet<SensorClaimField> sensorFields = [];
+    private bool unfolded;
+
+    private enum FailedDay
+    {
+        Today,
+        Yesterday,
+        Other,
+    }
 
     /// <summary>A new claim over this sensor in use (with a registered change). Null with <see cref="Claim"/> null = closed.</summary>
     [Parameter]
@@ -157,10 +203,6 @@
     private GlucoseClaimDto? AlreadySent =>
         editing is { } claim && (Claims.GetClaim(claim.Id) ?? claim) is { } now && SensorClaimRules.IsSentOrOnItsWay(now.State.Status) ? now : null;
 
-    private string SensorHelp => details.Lot is null && details.ExpiresOn is null
-        ? "Står på sensorens æske. Rubin Medical skal bruge LOT og holdbarheden."
-        : "Fra æsken, da sensoren blev sat i. Ret det, hvis æsken siger noget andet.";
-
     // The form takes claims up to 3 months after the sensor failed, and it cannot fail before it was put in.
     private DateOnly FailedMin
     {
@@ -170,6 +212,16 @@
             return details.InsertedOn is { } inserted && inserted > earliest && inserted <= today ? inserted : earliest;
         }
     }
+
+    // A sensor put in today can only have failed today, so there is nothing to ask.
+    private bool AsksFailedDay => FailedMin < today || failedDay != FailedDay.Today || errors.ContainsKey(SensorClaimField.FailedOn);
+
+    // Only the days it can have failed: one put in yesterday has no other day.
+    private IReadOnlyList<ChoiceOption<FailedDay>> FailedDays =>
+        failedDay == FailedDay.Other || FailedMin < today.AddDays(-1) ? AllFailedDays : [.. AllFailedDays.Take(2)];
+
+    private FailedDay DayOf(DateOnly? date) =>
+        date == today ? FailedDay.Today : date == today.AddDays(-1) ? FailedDay.Yesterday : FailedDay.Other;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -186,6 +238,8 @@
         existingFound = false;
         editing = null;
         changeId = null;
+        sensorFields.Clear();
+        unfolded = false;
         details = new GlucoseClaimDetailsDto();
 
         if (Claim is { } claim)
@@ -218,14 +272,14 @@
             else
             {
                 changeId = prepared.ChangeId;
-                details = prepared.Details;
+                Fill(prepared.Details);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // The claim can still be made; the sensor's fields are just empty. No values in the log.
             Logger.LogWarning(ex, "Could not read the sensor for a new claim");
-            details = SensorClaimRules.Prepare(null, sensor.ChangedAt, today, Clock.TimeZone);
+            Fill(SensorClaimRules.Prepare(null, sensor.ChangedAt, today, Clock.TimeZone));
         }
         finally
         {
@@ -240,7 +294,28 @@
     {
         editing = claim;
         changeId = claim.ChangeId;
-        details = claim.Details;
+        Fill(claim.Details);
+    }
+
+    // A value that is there but wrong says why it is asked for at once. A missing one is only an empty field until "Reklamér".
+    private void Fill(GlucoseClaimDetailsDto from)
+    {
+        details = from;
+        failedDay = DayOf(from.FailedOn);
+        foreach (var (field, error) in SensorClaimRules.SensorErrors(from, today))
+        {
+            sensorFields.Add(field);
+            if (field == SensorClaimField.Lot && from.Lot is not null)
+            {
+                errors[field] = error;
+            }
+        }
+    }
+
+    private void Unfold()
+    {
+        unfolded = true;
+        sensorFields.UnionWith(SensorClaimRules.SensorFields);
     }
 
     private RenderFragment Question(SensorClaimField question) => question.AnswerKind switch
@@ -349,10 +424,24 @@
         if (value is { } inserted && details.FailedOn is { } failed && failed < inserted)
         {
             details = details with { FailedOn = inserted };
+            failedDay = DayOf(inserted);
             Changed(SensorClaimField.FailedOn);
         }
 
         Changed(SensorClaimField.InsertedOn);
+    }
+
+    // "Anden dag" starts the day before yesterday, or on the day it already had.
+    private void ChangeFailedDay(FailedDay day)
+    {
+        var date = day switch
+        {
+            FailedDay.Today => today,
+            FailedDay.Yesterday => today.AddDays(-1),
+            _ => details.FailedOn is { } failed && DayOf(failed) == FailedDay.Other ? failed : today.AddDays(-2),
+        };
+        failedDay = day;
+        ChangeFailed(date);
     }
 
     private void ChangeFailed(DateOnly? value)
@@ -367,6 +456,11 @@
         foreach (var (field, error) in SensorClaimRules.Errors(details, Clock.Today))
         {
             errors[field] = error;
+            if (SensorClaimRules.SensorFields.Contains(field))
+            {
+                // Never an error the family cannot see.
+                sensorFields.Add(field);
+            }
         }
 
         return errors.Count == 0;
@@ -435,6 +529,8 @@
         editing = null;
         existingFound = false;
         details = new GlucoseClaimDetailsDto();
+        sensorFields.Clear();
+        unfolded = false;
     }
 
     private Task CloseAsync()

@@ -83,27 +83,22 @@
                 </InfoBox>
             }
 
-            @if (progress == SensorClaimProgress.Sent)
+            @* The form's own id for the sending is kept, but not shown: Rubin Medical never says it (step 90). *@
+            @if (progress == SensorClaimProgress.Sent && (claim.State.ReceiptReference ?? claim.State.ReceiptText) is not null)
             {
                 <section class="gcd-part" aria-labelledby="@($"{idPrefix}-receipt")">
                     <h3 class="gcd-part__heading" id="@($"{idPrefix}-receipt")">Svar fra Rubin Medical</h3>
-                    <dl class="hub-facts">
-                        @if (claim.State.ReceiptReference is { } receiptId)
-                        {
+                    @if (claim.State.ReceiptReference is { } receiptId)
+                    {
+                        <dl class="hub-facts">
                             <dt>Id</dt>
                             <dd>@receiptId</dd>
-                        }
-                        else if (claim.State.ReceiptRequestId is { } request)
-                        {
-                            <dt>Blankettens id</dt>
-                            <dd>@request</dd>
-                        }
-                        @if (claim.State.ReceiptText is { } text)
-                        {
-                            <dt>Besked</dt>
-                            <dd class="gcd-receipt__text">@text</dd>
-                        }
-                    </dl>
+                        </dl>
+                    }
+                    @if (claim.State.ReceiptText is { } text)
+                    {
+                        <p class="gcd-receipt__text">@text</p>
+                    }
                 </section>
             }
 

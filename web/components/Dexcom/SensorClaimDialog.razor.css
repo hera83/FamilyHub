@@ -2,13 +2,7 @@
     color: var(--hub-text-muted);
 }
 
-.scd-help {
-    margin-top: calc(-1 * var(--hub-space-2));
-    color: var(--hub-text-subtle);
-    font-size: var(--hub-text-sm);
-}
-
-/* Placement, the fault, its questions and the sensor under each other with room between them. */
+/* Placement, the fault, its questions and the day it failed under each other with room between them. */
 .scd-fields {
     display: flex;
     flex-direction: column;
@@ -28,7 +22,12 @@
     gap: var(--hub-space-2);
 }
 
-/* "Sensoren": LOT and the three dates, as "Fra æsken" at Skiftet. */
+/* "Ret sensorens oplysninger": as wide as its words, not the whole dialog. */
+.scd-fields ::deep .scd-unfold {
+    align-self: flex-start;
+}
+
+/* "Sensoren": LOT and the two dates, as "Fra æsken" at Skiftet. Only what is missing, or all after "Ret sensorens oplysninger". */
 .scd-sensor {
     display: flex;
     flex-direction: column;
