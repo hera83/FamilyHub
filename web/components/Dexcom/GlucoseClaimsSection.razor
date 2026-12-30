@@ -7,11 +7,12 @@
     "Reklamationer" on Dexcom-indstillinger: the family's claims over sensors, newest first under each member, so a claim can be
     found again with the sensor it was over (LOT, holdbarhed and the day it was put in) and where it is. A tap opens the claim
     with everything it holds, and a file in it opens the PDF of the filled form (one dialog at a time: "Tilbage" goes back to the
-    claim). Live: the status follows the background job, and a retry's time is read again every minute.
+    claim). "Send" in the claim sends it to Rubin Medical, and the list then has when it was sent and the id. Live: the status follows
+    the background job, and a retry's time is read again every minute.
     Members with no claims are left out; no claims at all is one line on how to make one.
 *@
 <HubSection Title="Reklamationer"
-            Description="Sensorer, der ikke holdt deres dage. Family Hub udfylder Rubin Medicals reklamationsblanket i baggrunden, men sender den ikke endnu.">
+            Description="Sensorer, der ikke holdt deres dage. Family Hub udfylder Rubin Medicals reklamationsblanket i baggrunden og sender den, når I har set den igennem og trykker på Send.">
     <HubCard>
         @if (!Glucose.IsConfigured || Glucose.Members.Count == 0)
         {
@@ -33,7 +34,7 @@
                             @foreach (var claim in claims)
                             {
                                 var progress = claim.Progress(ready, Clock.Now);
-                                <HubListItem Icon="IconName.Sensor" Title="@GlucoseClaimLook.Title(claim)" Subtitle="@GlucoseClaimLook.SensorText(claim.Details)"
+                                <HubListItem Icon="IconName.Sensor" Title="@GlucoseClaimLook.Title(claim)" Subtitle="@GlucoseClaimLook.Subtitle(claim)"
                                              OnClick="() => showing = (member, claim)">
                                     <Trailing>
                                         <HubBadge Tone="GlucoseClaimLook.Tone(progress)" Class="gcs-status">

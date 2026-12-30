@@ -9,8 +9,9 @@
     tap – then the fault as on the form with the form's own questions for it (yes/no as choices, only free text as fields), and
     last the sensor: LOT and "Holdbarhed" from the change (they can be put right) and the two dates, today as the day it failed.
     The member's details for a claim and the form's two confirmations are added by Family Hub, so they are not asked here.
-    "Reklamér" saves the claim in the queue (the background job fills the form and never sends it yet), "Annuller" saves nothing.
-    A sensor that already has a claim opens that claim, so a sensor is never claimed twice. Personal data: nothing is logged.
+    "Reklamér" saves the claim in the queue (the background job fills the form; the family sends it from Dexcom-indstillinger),
+    "Annuller" saves nothing. A sensor that already has a claim opens that claim, so a sensor is never claimed twice, and one whose
+    claim is sent (or on its way) only says so: "Fortsæt" goes on to "Skiftet". Personal data: nothing is logged.
 *@
 <HubDialog Open="IsOpen" OpenChanged="OnOpenChanged" Title="@Title" Size="DialogSize.Large" CloseOnBackdrop="false">
     <ChildContent>
@@ -21,11 +22,18 @@
             {
                 <HubSkeleton Lines="4" />
             }
+            else if (AlreadySent is { } sent)
+            {
+                <InfoBox Tone="HubTone.Info" Title="@($"Sensoren er reklameret: {sent.StatusText(true, Clock.Now, Clock.TimeZone).ToLower(DanishFormatHelper.Culture)}")">
+                    Reklamationen kan ikke rettes mere. Den står under Reklamationer på Dexcom-indstillinger med det, der blev sendt.
+                </InfoBox>
+            }
             else
             {
                 <p class="scd-help">
                     Family Hub udfylder Rubin Medicals reklamationsblanket i baggrunden med oplysningerne til reklamation for @MemberName
-                    og sætter blankettens to bekræftelser. Blanketten sendes ikke endnu.
+                    og sætter blankettens to bekræftelser. Den sendes først, når I har set den igennem og trykker på Send under
+                    Reklamationer på Dexcom-indstillinger.
                 </p>
                 @if (existingFound && editing is { } existing)
                 {
@@ -79,9 +87,16 @@
         }
     </ChildContent>
     <Footer>
-        <HubButton Variant="ButtonVariant.Quiet" OnClick="CloseAsync">Annuller</HubButton>
-        <HubButton Variant="ButtonVariant.Primary" Icon="@(editing is null ? IconName.Clipboard : IconName.Check)" OnClick="SaveAsync"
-                   Disabled="loading" ErrorMessage="Reklamationen blev ikke gemt">@(editing is null ? "Reklamér" : "Gem")</HubButton>
+        <HubButton Variant="ButtonVariant.Quiet" OnClick="CloseAsync">@(AlreadySent is not null && Sensor is null ? "Luk" : "Annuller")</HubButton>
+        @if (AlreadySent is null)
+        {
+            <HubButton Variant="ButtonVariant.Primary" Icon="@(editing is null ? IconName.Clipboard : IconName.Check)" OnClick="SaveAsync"
+                       Disabled="loading" ErrorMessage="Reklamationen blev ikke gemt">@(editing is null ? "Reklamér" : "Gem")</HubButton>
+        }
+        else if (Sensor is not null)
+        {
+            <HubButton Variant="ButtonVariant.Primary" Icon="IconName.ArrowRight" OnClick="ContinueAsync">Fortsæt</HubButton>
+        }
     </Footer>
 </HubDialog>
 
@@ -136,7 +151,11 @@
 
     private bool IsOpen => Sensor is not null || Claim is not null;
 
-    private string Title => editing is null ? "Reklamér over sensoren" : "Ret reklamationen";
+    private string Title => AlreadySent is not null ? "Reklamation over sensoren" : editing is null ? "Reklamér over sensoren" : "Ret reklamationen";
+
+    // The sensor's claim as it is now, when Rubin Medical has it or may have it: then it is not changed (the manager refuses it too).
+    private GlucoseClaimDto? AlreadySent =>
+        editing is { } claim && (Claims.GetClaim(claim.Id) ?? claim) is { } now && SensorClaimRules.IsSentOrOnItsWay(now.State.Status) ? now : null;
 
     private string SensorHelp => details.Lot is null && details.ExpiresOn is null
         ? "Står på sensorens æske. Rubin Medical skal bruge LOT og holdbarheden."
@@ -373,6 +392,9 @@
                     Reset();
                     await OnSaved.InvokeAsync();
                     break;
+                case SaveSensorClaimResult.AlreadySent:
+                    // Sent on another screen while it was put right: the dialog says so now.
+                    break;
                 case SaveSensorClaimResult.NotFound:
                     // Removed on another screen while it was put right.
                     Toasts.Warning("Reklamationen er fjernet", "Den blev fjernet på en anden skærm.");
@@ -387,6 +409,13 @@
         {
             saving = false;
         }
+    }
+
+    // The sensor is claimed already: nothing to save, on to "Skiftet".
+    private Task ContinueAsync()
+    {
+        Reset();
+        return OnSaved.InvokeAsync();
     }
 
     private async Task OnOpenChanged(bool open)

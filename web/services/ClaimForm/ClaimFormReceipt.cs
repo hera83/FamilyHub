@@ -42,6 +42,13 @@ public static class ClaimFormReceipt
             : null;
     }
 
+    /// <summary>The form's text after »Send« without its empty lines (it has many between the paragraphs), or null when there is none.</summary>
+    public static string? TextOf(string? text)
+    {
+        var lines = (text ?? string.Empty).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        return lines.Length == 0 ? null : string.Join('\n', lines);
+    }
+
     private static string Normalize(string name) => name.Replace("_", "").Replace("-", "").ToLowerInvariant();
 
     private static JsonDocument? Parse(string? body)

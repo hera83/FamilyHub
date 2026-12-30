@@ -86,7 +86,7 @@ public partial class ClaimFormService
         }
 
         await PressSendAsync(send, gate);
-        await ReadAnswerAsync(await gate.PassedRequest, sending);
+        ReadAnswer(await gate.Answer.WaitAsync(AnswerTimeout), sending);
         if (sending.Outcome == SendOutcome.Sent)
         {
             await ReadReceiptAsync(page, address, sending);
@@ -114,34 +114,66 @@ public partial class ClaimFormService
         }
     }
 
-    // 2xx: the server has the claim. 4xx: it refused it, so it was not received. Anything else, or no answer: nobody knows.
-    private static async Task ReadAnswerAsync(IRequest request, Sending sending)
+    // The claim's way out: sent once, and the page gets the server's answer, so it shows its receipt as always.
+    private async Task PassAsync(IRoute route, ClaimFormSendGate gate)
     {
-        var response = await request.ResponseAsync().WaitAsync(AnswerTimeout);
-        if (response is null)
+        ClaimFormAnswer? answer = null;
+        try
+        {
+            answer = await PostClaimAsync(route);
+        }
+        catch (Exception)
+        {
+            // No answer (the connection broke, too slow, the browser was closed): the claim may have been received.
+        }
+
+        gate.SetAnswer(answer);
+        try
+        {
+            await (answer is null || answer.IsRedirect
+                ? route.AbortAsync()
+                : route.FulfillAsync(new RouteFulfillOptions { Status = answer.Status, ContentType = answer.ContentType, Body = answer.Body }));
+        }
+        catch (PlaywrightException)
+        {
+            // The page is gone. The answer is kept.
+        }
+    }
+
+    /// <summary>
+    /// Sends the claim with the page's own headers and cookies, but not through the browser: a browser sends a request again by itself, when
+    /// the server closes a used connection without an answer, and follows a 307 with the claim once more. This is one request over the wire.
+    /// Tests answer here themselves.
+    /// </summary>
+    internal virtual async Task<ClaimFormAnswer> PostClaimAsync(IRoute route)
+    {
+        var response = await route.FetchAsync(new RouteFetchOptions
+        {
+            MaxRedirects = 0,
+            MaxRetries = 0,
+            Timeout = (float)AnswerTimeout.TotalMilliseconds,
+        });
+        return new ClaimFormAnswer(response.Status, response.Headers.GetValueOrDefault("content-type"), await response.TextAsync());
+    }
+
+    // 2xx: the server has the claim. 4xx: it refused it, so it was not received. Anything else, or no answer: nobody knows.
+    private static void ReadAnswer(ClaimFormAnswer? answer, Sending sending)
+    {
+        if (answer is null)
         {
             return;
         }
 
-        if (response.Status is >= 200 and < 300)
+        sending.ResponseBody = answer.Body;
+        if (answer.Status is >= 200 and < 300)
         {
             sending.Outcome = SendOutcome.Sent;
         }
-
-        try
-        {
-            sending.ResponseBody = await response.TextAsync();
-        }
-        catch (PlaywrightException)
-        {
-            // The page has gone on, and the browser let go of the answer.
-        }
-
-        if (response.Status is >= 400 and < 500)
+        else if (answer.Status is >= 400 and < 500)
         {
             sending.Refused = true;
             throw new ClaimFormException(HttpStatusCode.BadRequest, ClaimFormProblem.Rejected,
-                $"Rubin Medical tog ikke imod reklamationen (svar {response.Status}). Den er ikke sendt.");
+                $"Rubin Medical tog ikke imod reklamationen (svar {answer.Status}).");
         }
     }
 
@@ -153,13 +185,13 @@ public partial class ClaimFormService
             if (ClaimFormReceipt.RedirectOf(sending.ResponseBody) is not null)
             {
                 await page.WaitForURLAsync(url => url != address.ToString());
-                sending.ReceiptText = await page.Locator("body").InnerTextAsync();
+                sending.ReceiptText = ClaimFormReceipt.TextOf(await page.Locator("body").InnerTextAsync());
             }
             else
             {
                 var message = page.Locator(SuccessMessage).First;
                 await message.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
-                sending.ReceiptText = await message.InnerTextAsync();
+                sending.ReceiptText = ClaimFormReceipt.TextOf(await message.InnerTextAsync());
             }
         }
         catch (Exception ex) when (ex is PlaywrightException or TimeoutException)

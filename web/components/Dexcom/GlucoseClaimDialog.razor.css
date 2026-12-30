@@ -49,3 +49,8 @@
     color: var(--hub-text-subtle);
     font-size: var(--hub-text-sm);
 }
+
+/* The form's own text after "Send", with its lines. */
+.gcd-receipt__text {
+    white-space: pre-line;
+}

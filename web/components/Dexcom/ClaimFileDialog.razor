@@ -3,16 +3,17 @@
 @inject IHubClock Clock
 
 @*
-    One of a claim's files on Dexcom-indstillinger (step 83): the filled claim form as a PDF, shown in the browser's own PDF view
-    in a frame without its toolbar, so the kitchen screen has no buttons to print or download. "Tilbage" goes back to the claim
-    (the list opens it again), the cross closes both. Live: if the file goes (the claim was put right, so its PDF with the old
-    answers is deleted), the dialog goes back to the claim, and if the claim goes (removed on another screen), it closes.
+    One of a claim's files on Dexcom-indstillinger (step 83 and 87): the filled claim form, the confirmed answers or the receipt as a
+    PDF, shown in the browser's own PDF view in a frame without its toolbar, so the kitchen screen has no buttons to print or
+    download. The line over it says whether the claim is sent. "Tilbage" goes back to the claim (the list opens it again), the cross
+    closes both. Live: if the file goes (the claim was put right, so its PDF with the old answers is deleted), the dialog goes back
+    to the claim, and if the claim goes (removed on another screen), it closes.
 *@
 <HubDialog Open="Current is not null" OpenChanged="OnOpenChanged" Title="@(Current is { } file ? GlucoseClaimLook.FileTitle(file) : "")" Size="DialogSize.ExtraLarge">
     <ChildContent>
         @if (Current is { } file)
         {
-            <p class="cfd-intro">@MemberName · @GlucoseClaimLook.FileSubtitle(file, Clock.Now, Clock.TimeZone). Blanketten er ikke sendt.</p>
+            <p class="cfd-intro">@MemberName · @GlucoseClaimLook.FileSubtitle(file, Clock.Now, Clock.TimeZone). @SentText(file)</p>
             <iframe class="cfd-frame" src="@GlucoseClaimLook.FileViewUrl(file.Id)" title="@($"{GlucoseClaimLook.FileTitle(file)} for {MemberName}")"></iframe>
         }
     </ChildContent>
@@ -40,6 +41,9 @@
     // The file as the manager has it now: null when it was deleted since, or its claim was removed (a removed claim keeps its files
     // for 10 minutes, so "Fortryd" gets them back, but they are not shown).
     private GlucoseClaimFileDto? Current => File is { } file && Claims.GetClaim(file.ClaimId) is not null ? Claims.GetFile(file.Id) : null;
+
+    private string SentText(GlucoseClaimFileDto file) =>
+        Claims.GetClaim(file.ClaimId) is { } claim ? GlucoseClaimLook.SentText(claim.State.Status) : "";
 
     protected override void OnInitialized() => Claims.Changed += OnClaimsChanged;
 

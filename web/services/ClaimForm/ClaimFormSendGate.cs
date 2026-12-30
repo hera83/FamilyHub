@@ -15,11 +15,17 @@ internal sealed class ClaimFormSendGate
     private const int Locked = 3;
 
     private readonly TaskCompletionSource<IRequest> passed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<ClaimFormAnswer?> answered = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private volatile string? address;
     private int state = Closed;
 
     /// <summary>The request that passed. Completes when it does.</summary>
     public Task<IRequest> PassedRequest => passed.Task;
+
+    /// <summary>The server's answer to the request that passed, or null when there was none. Completes when it is known.</summary>
+    public Task<ClaimFormAnswer?> Answer => answered.Task;
+
+    public void SetAnswer(ClaimFormAnswer? answer) => answered.TrySetResult(answer);
 
     public bool HasPassed => Volatile.Read(ref state) == Passed;
 

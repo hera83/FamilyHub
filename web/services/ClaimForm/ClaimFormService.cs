@@ -146,9 +146,15 @@ public partial class ClaimFormService(IConfiguration configuration) : IClaimForm
         // Registered last, so it runs first: a request is stopped before anything else sees it.
         await context.RouteAsync("**/*", async route =>
         {
-            if (route.Request.Method is "GET" or "HEAD" or "OPTIONS" || gate?.TryPass(route.Request) == true)
+            if (route.Request.Method is "GET" or "HEAD" or "OPTIONS")
             {
                 await route.FallbackAsync();
+                return;
+            }
+
+            if (gate?.TryPass(route.Request) == true)
+            {
+                await PassAsync(route, gate);
                 return;
             }
 

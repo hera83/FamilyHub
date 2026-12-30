@@ -27,6 +27,16 @@ public static class GlucoseClaimLook
             claim.Details.Issue?.Label,
         }.OfType<string>());
 
+    /// <summary>
+    /// The line under the claim in the list: the sensor and, when it is sent, the id: "LOT 1234567 · … · Id RM-4711". It only breaks
+    /// between the parts, never inside a date.
+    /// </summary>
+    public static string Subtitle(GlucoseClaimDto claim)
+    {
+        var text = ReceiptId(claim.State) is { } id ? $"{SensorText(claim.Details)} · Id {id}" : SensorText(claim.Details);
+        return string.Join(" · ", text.Split(" · ").Select(part => part.Replace(' ', '\u00A0')));
+    }
+
     /// <summary>The sensor the claim is over: "LOT 1234567 · Holdbarhed 1. mar. 2027 · Sat i 2. dec.".</summary>
     public static string SensorText(GlucoseClaimDetailsDto details) =>
         string.Join(" · ", new[]
@@ -36,35 +46,58 @@ public static class GlucoseClaimLook
             details.InsertedOn is { } inserted ? $"Sat i {DanishFormatHelper.DayMonth(inserted)}" : null,
         }.OfType<string>());
 
-    /// <summary>The status badge's colour: filled is green, a failure red, waiting or a retry yellow, the queue neutral.</summary>
+    /// <summary>
+    /// The id a claim is asked about at Rubin Medical: the one in their answer, otherwise the form's own id for the sending. Null until it is sent.
+    /// </summary>
+    public static string? ReceiptId(GlucoseClaimStateDto state) => state.ReceiptReference ?? state.ReceiptRequestId;
+
+    /// <summary>The status badge's colour: sent is green, a failure red, what somebody has to look at yellow, work going on or ready to send blue, the queue neutral.</summary>
     public static HubTone Tone(SensorClaimProgress progress) => progress switch
     {
-        SensorClaimProgress.Filled => HubTone.Success,
-        SensorClaimProgress.Failed => HubTone.Danger,
-        SensorClaimProgress.WaitingForDetails or SensorClaimProgress.Retrying => HubTone.Warning,
-        SensorClaimProgress.Filling => HubTone.Info,
+        SensorClaimProgress.Sent => HubTone.Success,
+        SensorClaimProgress.Failed or SensorClaimProgress.NotSent => HubTone.Danger,
+        SensorClaimProgress.WaitingForDetails or SensorClaimProgress.Retrying or SensorClaimProgress.SendUnconfirmed => HubTone.Warning,
+        SensorClaimProgress.Filling or SensorClaimProgress.Filled or SensorClaimProgress.SendQueued or SensorClaimProgress.Sending => HubTone.Info,
         _ => HubTone.Neutral,
     };
 
     /// <summary>The status badge's icon, so the colour never stands alone.</summary>
     public static IconName Icon(SensorClaimProgress progress) => progress switch
     {
-        SensorClaimProgress.Filled => IconName.CheckCircle,
-        SensorClaimProgress.Failed => IconName.XCircle,
-        SensorClaimProgress.WaitingForDetails => IconName.AlertTriangle,
+        SensorClaimProgress.Sent => IconName.CheckCircle,
+        SensorClaimProgress.Filled => IconName.FileText,
+        SensorClaimProgress.Failed or SensorClaimProgress.NotSent => IconName.XCircle,
+        SensorClaimProgress.WaitingForDetails or SensorClaimProgress.SendUnconfirmed => IconName.AlertTriangle,
         SensorClaimProgress.Retrying => IconName.Refresh,
+        SensorClaimProgress.SendQueued or SensorClaimProgress.Sending => IconName.Send,
         _ => IconName.Clock,
     };
 
     /// <summary>"Prøv igen" is offered for a claim that failed or waits for a retry.</summary>
     public static bool CanRetry(SensorClaimProgress progress) => progress is SensorClaimProgress.Failed or SensorClaimProgress.Retrying;
 
-    /// <summary>A file's name on the screen: "Udfyldt blanket". The name it is opened with (and its date) comes from the server.</summary>
-    public static string FileTitle(GlucoseClaimFileDto file) => file.Kind switch
+    /// <summary>"Send" is offered for a filled claim, also one that was not sent the last time.</summary>
+    public static bool CanSend(SensorClaimProgress progress) => progress is SensorClaimProgress.Filled or SensorClaimProgress.NotSent;
+
+    /// <summary>The heading over the form's fields: what will be sent, or what was.</summary>
+    public static string FieldsHeading(SensorClaimProgress progress) => progress switch
     {
-        GlucoseClaimFileKind.FilledForm => "Udfyldt blanket",
-        _ => file.OriginalFileName,
+        SensorClaimProgress.Sent => "Det, der blev sendt",
+        SensorClaimProgress.SendUnconfirmed => "Det, der måske blev sendt",
+        _ => "Det, der bliver sendt",
     };
+
+    /// <summary>Whether the form is sent, in one sentence under the title of a file: the PDF alone does not say it.</summary>
+    public static string SentText(GlucoseClaimStatus status) => status switch
+    {
+        GlucoseClaimStatus.Sent => "Reklamationen er sendt.",
+        GlucoseClaimStatus.SendUnconfirmed => "Det er ikke sikkert, at Rubin Medical har fået reklamationen.",
+        GlucoseClaimStatus.SendQueued or GlucoseClaimStatus.Sending => "Reklamationen er på vej.",
+        _ => "Reklamationen er ikke sendt.",
+    };
+
+    /// <summary>A file's name on the screen: "Udfyldt blanket". The name it is opened with (and its date) comes from the server.</summary>
+    public static string FileTitle(GlucoseClaimFileDto file) => ClaimFileRules.Title(file.Kind);
 
     /// <summary>The line under a file: "PDF · 132 kB · gemt i dag kl. 14:05".</summary>
     public static string FileSubtitle(GlucoseClaimFileDto file, DateTimeOffset now, TimeZoneInfo timeZone) =>

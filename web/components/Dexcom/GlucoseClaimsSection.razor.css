@@ -15,7 +15,11 @@
     font-weight: var(--hub-weight-bold);
 }
 
-/* The status keeps its words on one line; the claim's own lines wrap beside it. */
+/* The status keeps its words on one line; the claim's own lines wrap beside it, so the whole fault can be read. */
 .gcs-member ::deep .gcs-status {
     white-space: nowrap;
+}
+
+.gcs-member ::deep .hub-list__title {
+    white-space: normal;
 }

@@ -2,13 +2,17 @@
 @inject IGlucoseClaimManager Claims
 @inject IHubClock Clock
 @inject IToastService Toasts
+@inject DialogService Dialogs
+@inject ILogger<GlucoseClaimDialog> Logger
 
 @*
-    A claim on Dexcom-indstillinger: where it is, its files (the filled form as a PDF, step 83), the sensor it is over, what went
-    wrong and – once filled in – every field the claim form would send (the member's details included), so the family can check
-    that everything came with. Live: the status and the files follow the background job. A tap on a file opens it (the list
-    closes this dialog first), "Udfyld igen" fills a claim again that was filled without its PDF, "Ret" opens the claim again,
-    "Prøv igen" puts a claim that failed back in the queue and "Fjern" removes it at once with "Fortryd". The form is never sent yet.
+    A claim on Dexcom-indstillinger: where it is, Rubin Medical's answer when it is sent (step 87), its files (PDFs: the filled form, and
+    after the sending the confirmed answers and the receipt), the sensor it is over, what went wrong and – once filled in – every field
+    the claim form sends (the member's details included), so the family can check that everything came with. Live: the status and
+    the files follow the background job. A tap on a file opens it (the list closes this dialog first). "Send" asks first, because
+    it cannot be undone, and the job sends the claim once. A claim that may have been received says so and has "Send igen" with its own
+    question. "Udfyld igen" fills a claim again that was filled without its PDF, "Ret" opens the claim again (not when it is
+    sent), "Prøv igen" puts a claim that failed back in the queue and "Fjern" removes it at once with "Fortryd".
 *@
 <HubDialog Open="Claim is not null" OpenChanged="OnOpenChanged" Title="Reklamation over sensoren" Size="DialogSize.Large">
     <ChildContent>
@@ -20,7 +24,11 @@
                 <HubBadge Tone="GlucoseClaimLook.Tone(progress)"><Icon Name="GlucoseClaimLook.Icon(progress)" /> @StatusText(claim)</HubBadge>
                 @if (claim.State.FilledAt is { } filled && progress == SensorClaimProgress.Filled)
                 {
-                    <span class="gcd-status__when">@WhenText(filled). Blanketten er ikke sendt.</span>
+                    <span class="gcd-status__when">@WhenText(filled). Se den igennem, og tryk på Send.</span>
+                }
+                else if (progress is SensorClaimProgress.SendQueued or SensorClaimProgress.Sending)
+                {
+                    <span class="gcd-status__when">Det tager under et minut.</span>
                 }
             </div>
             @if (claim.State.ProblemText() is { } problem && GlucoseClaimLook.CanRetry(progress))
@@ -31,11 +39,55 @@
                         : $"Family Hub prøver igen af sig selv, højst {SensorClaimRules.MaxAttempts} gange i træk.")
                 </InfoBox>
             }
+            else if (progress == SensorClaimProgress.NotSent)
+            {
+                <InfoBox Tone="HubTone.Danger" Title="Reklamationen blev ikke sendt">
+                    @claim.State.ProblemText() Ret reklamationen, eller tryk på Send for at prøve igen.
+                </InfoBox>
+            }
+            else if (progress == SensorClaimProgress.Filled && claim.State.Problem is not null)
+            {
+                <InfoBox Tone="HubTone.Warning" Title="Blanketten er udfyldt igen">@claim.State.ProblemText()</InfoBox>
+            }
+            else if (progress == SensorClaimProgress.SendUnconfirmed)
+            {
+                <InfoBox Tone="HubTone.Warning" Title="Det er ikke sikkert, at Rubin Medical har fået reklamationen">
+                    Se, om der er kommet en mail fra dem, eller ring på 70 27 52 20, før I sender den igen.
+                    @if (claim.State.ProblemText() is { } lastProblem)
+                    {
+                        <text> Det seneste forsøg blev ikke sendt: @lastProblem</text>
+                    }
+                </InfoBox>
+            }
             else if (progress == SensorClaimProgress.WaitingForDetails)
             {
                 <InfoBox Tone="HubTone.Warning" Title="Oplysningerne til reklamation mangler">
                     @ClaimProfileRules.StatusText(Claims.GetProfile(claim.MemberId)) Reklamationen udfyldes, når de er udfyldt under Sensor og indstik.
                 </InfoBox>
+            }
+
+            @if (progress == SensorClaimProgress.Sent)
+            {
+                <section class="gcd-part" aria-labelledby="@($"{idPrefix}-receipt")">
+                    <h3 class="gcd-part__heading" id="@($"{idPrefix}-receipt")">Svar fra Rubin Medical</h3>
+                    <dl class="hub-facts">
+                        @if (claim.State.ReceiptReference is { } receiptId)
+                        {
+                            <dt>Id</dt>
+                            <dd>@receiptId</dd>
+                        }
+                        else if (claim.State.ReceiptRequestId is { } request)
+                        {
+                            <dt>Blankettens id</dt>
+                            <dd>@request</dd>
+                        }
+                        @if (claim.State.ReceiptText is { } text)
+                        {
+                            <dt>Besked</dt>
+                            <dd class="gcd-receipt__text">@text</dd>
+                        }
+                    </dl>
+                </section>
             }
 
             // A claim removed on another screen keeps its files for "Fortryd", but they are not shown.
@@ -56,7 +108,7 @@
                 else if (ClaimFileRules.IsMissingFilledForm(claim, files))
                 {
                     <div class="gcd-files__missing">
-                        <p class="gcd-files__empty">Blanketten blev udfyldt, før Family Hub gemte den som PDF. Udfyld den igen for at få den med. Den sendes stadig ikke.</p>
+                        <p class="gcd-files__empty">Blanketten blev udfyldt, før Family Hub gemte den som PDF. Udfyld den igen, så I kan se den igennem og sende den.</p>
                         <HubButton Size="ButtonSize.Small" Icon="IconName.Refresh" OnClick="RetryAsync" ErrorMessage="Reklamationen blev ikke sat i kø">Udfyld igen</HubButton>
                     </div>
                 }
@@ -108,8 +160,8 @@
             @if (claim.State.FilledFields.Count > 0)
             {
                 <section class="gcd-part" aria-labelledby="@($"{idPrefix}-form")">
-                    <h3 class="gcd-part__heading" id="@($"{idPrefix}-form")">Det, blanketten ville sende</h3>
-                    <p class="gcd-part__help">Blanketten er udfyldt, men ikke sendt. Familiemedlemmets oplysninger og blankettens to bekræftelser er med.</p>
+                    <h3 class="gcd-part__heading" id="@($"{idPrefix}-form")">@GlucoseClaimLook.FieldsHeading(progress)</h3>
+                    <p class="gcd-part__help">Familiemedlemmets oplysninger og blankettens to bekræftelser er med.</p>
                     <dl class="hub-facts">
                         @foreach (var field in claim.State.FilledFields)
                         {
@@ -124,12 +176,27 @@
     <Footer>
         @if (Current is { } claim)
         {
-            <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Trash" OnClick="RemoveAsync" ErrorMessage="Reklamationen blev ikke fjernet">Fjern</HubButton>
-            @if (GlucoseClaimLook.CanRetry(claim.Progress(Claims.IsProfileReady(claim.MemberId), Clock.Now)))
+            var progress = claim.Progress(Claims.IsProfileReady(claim.MemberId), Clock.Now);
+            var canSend = GlucoseClaimLook.CanSend(progress) && !ClaimFileRules.IsMissingFilledForm(claim, Claims.GetFiles(claim.Id));
+            <HubButton Variant="ButtonVariant.Quiet" Icon="IconName.Trash" OnClick="RemoveAsync" Disabled="progress == SensorClaimProgress.Sending"
+                       ErrorMessage="Reklamationen blev ikke fjernet">Fjern</HubButton>
+            @if (GlucoseClaimLook.CanRetry(progress))
             {
                 <HubButton Icon="IconName.Refresh" OnClick="RetryAsync" ErrorMessage="Reklamationen blev ikke sat i kø">Prøv igen</HubButton>
             }
-            <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Edit" OnClick="() => OnEdit.InvokeAsync(claim)">Ret</HubButton>
+            @if (!SensorClaimRules.IsSentOrOnItsWay(claim.State.Status))
+            {
+                <HubButton Variant="@(canSend ? ButtonVariant.Secondary : ButtonVariant.Primary)" Icon="IconName.Edit"
+                           OnClick="() => OnEdit.InvokeAsync(claim)">Ret</HubButton>
+            }
+            @if (canSend)
+            {
+                <HubButton Variant="ButtonVariant.Primary" Icon="IconName.Send" OnClick="() => AskToSend(claim)">Send</HubButton>
+            }
+            else if (progress == SensorClaimProgress.SendUnconfirmed)
+            {
+                <HubButton Icon="IconName.Send" OnClick="() => AskToSend(claim)">Send igen</HubButton>
+            }
         }
     </Footer>
 </HubDialog>
@@ -179,6 +246,49 @@
         {
             await OnClose.InvokeAsync();
         }
+    }
+
+    // The question is asked without keeping the button busy, so no spinner turns behind the dialog.
+    private void AskToSend(GlucoseClaimDto shown) => _ = InvokeAsync(() => SendAsync(shown));
+
+    // Cannot be undone: Rubin Medical gets the claim. Hence a question here and not "Fortryd" (feedback.md).
+    private async Task SendAsync(GlucoseClaimDto shown)
+    {
+        var again = shown.State.Status == GlucoseClaimStatus.SendUnconfirmed;
+        var confirmed = await Dialogs.ConfirmAsync(again
+            ? new ConfirmOptions
+            {
+                Title = "Send reklamationen igen?",
+                Message = "Rubin Medical har måske allerede fået den, og så får de den to gange. Det kan ikke fortrydes.",
+                ConfirmText = "Send igen",
+            }
+            : new ConfirmOptions
+            {
+                Title = "Send reklamationen til Rubin Medical?",
+                Message = $"Blanketten sendes, som den står her, med oplysningerne til reklamation for {MemberName}. Det kan ikke fortrydes.",
+                ConfirmText = "Send",
+            });
+        if (!confirmed)
+        {
+            return;
+        }
+
+        await Toasts.TryAsync(async () =>
+        {
+            // Only what this screen showed when the question was asked. The new status shows at once – no message.
+            var result = Claims.GetClaim(shown.Id) is { } now && now.State != shown.State
+                ? SendSensorClaimResult.NotReady
+                : await Claims.SendClaimAsync(shown.Id, again);
+            if (result == SendSensorClaimResult.NotReady)
+            {
+                Toasts.Warning("Reklamationen blev ikke sendt herfra", "Den er rettet eller sendt på en anden skærm.");
+            }
+            else if (result == SendSensorClaimResult.NotFound)
+            {
+                Toasts.Warning("Reklamationen er fjernet", "Den blev fjernet på en anden skærm.");
+                await OnClose.InvokeAsync();
+            }
+        }, "Reklamationen blev ikke sat i kø", Logger);
     }
 
     // Removed at once with "Fortryd" (feedback.md).
