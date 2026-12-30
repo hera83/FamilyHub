@@ -1,6 +1,6 @@
 namespace web.Data.Models;
 
-/// <summary>Why the claim form could not be filled (the last try). Stored as text.</summary>
+/// <summary>Why the claim form could not be filled or sent (the last try). Stored as text.</summary>
 public enum GlucoseClaimProblem
 {
     /// <summary>The form's address (ClaimForm:Url) is not set.</summary>
@@ -26,4 +26,7 @@ public enum GlucoseClaimProblem
 
     /// <summary>The form was filled, but the PDF of it could not be saved (step 82).</summary>
     NotSaved,
+
+    /// <summary>The form would send something other than the family has seen, so it was not sent, but is filled again (step 85).</summary>
+    Outdated,
 }

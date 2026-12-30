@@ -4,10 +4,11 @@ namespace web.BgWorkers;
 
 /// <summary>
 /// Fills the claim form for the family's sensor claims, one at a time (<see cref="IGlucoseClaimManager.ProcessNextAsync"/>), so nobody
-/// has to wait at the screen. The form is never sent. Waits until it is woken (a new, changed, retried or restored claim, or details
-/// for a claim that were saved) or a minute has passed, which is when a retry is due (the project's deviation 7). Each round also
-/// deletes the files of claims removed a while ago (<see cref="IGlucoseClaimManager.CleanUpAsync"/>). The manager is a singleton
-/// (deviation 4), and claims left half filled at a restart are queued again by its <c>LoadAsync</c>.
+/// has to wait at the screen, and sends the ones the family has pressed »Send« on. Waits until it is woken (a new, changed, retried,
+/// restored or approved claim, or details for a claim that were saved) or a minute has passed, which is when a retry is due (the
+/// project's deviation 7). Each round also deletes the files of claims removed a while ago
+/// (<see cref="IGlucoseClaimManager.CleanUpAsync"/>). The manager is a singleton (deviation 4), and claims left half filled at a restart
+/// are queued again by its <c>LoadAsync</c> (one left half sent is never sent again by itself).
 /// </summary>
 public class GlucoseClaimWorker(
     IGlucoseClaimManager claims,

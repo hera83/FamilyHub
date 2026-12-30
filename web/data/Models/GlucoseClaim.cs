@@ -4,7 +4,7 @@ namespace web.Data.Models;
 /// A claim over a member's sensor that did not last its days, as the family filled it in ("Reklamér" at "Skiftet"): a copy of the
 /// sensor (what the box said and when it was put in), when and where it failed, what went wrong and the answers to the claim form's
 /// questions for that. The background job fills the claim form with it and the member's details for a claim and keeps what the form
-/// would send. The rows are also the family's list of claims. Personal data: never logged, and deleted when the member is removed.
+/// would send, and sends it when the family says so, and keeps the form's answer. The rows are also the family's list of claims. Personal data: never logged, and deleted when the member is removed.
 /// </summary>
 public class GlucoseClaim : EntityBase
 {
@@ -13,6 +13,8 @@ public class GlucoseClaim : EntityBase
     public const int MaxTextLength = 200;
     public const int MaxDescriptionLength = 400;
     public const int MaxProblemMessageLength = 500;
+    public const int MaxReceiptReferenceLength = 100;
+    public const int MaxReceiptTextLength = 4000;
 
     /// <summary>The member's id in the glucose API (like <see cref="GlucoseDevice.MemberId"/>). No foreign key.</summary>
     public Guid MemberId { get; set; }
@@ -86,4 +88,19 @@ public class GlucoseClaim : EntityBase
 
     /// <summary>What the form would send: a JSON array of { "label", "value" }, or null.</summary>
     public string? FilledFieldsJson { get; set; }
+
+    /// <summary>When it was sent (UTC), or tried when nobody knows whether it was received. Null until then.</summary>
+    public DateTime? SentAt { get; set; }
+
+    /// <summary>The id or case number in the form's answer, or null when it had none.</summary>
+    public string? ReceiptReference { get; set; }
+
+    /// <summary>The form's own id for the sending, sent with the claim. Null until it is sent.</summary>
+    public string? ReceiptRequestId { get; set; }
+
+    /// <summary>The text the form showed after »Send«, or null.</summary>
+    public string? ReceiptText { get; set; }
+
+    /// <summary>The form's answer as it came (shortened), or null.</summary>
+    public string? ReceiptResponse { get; set; }
 }

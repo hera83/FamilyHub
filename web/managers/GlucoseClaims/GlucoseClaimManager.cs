@@ -42,28 +42,40 @@ public class GlucoseClaimManager(
             var profiles = await profileRepository.GetAllAsync(cancellationToken);
             var claims = await claimRepository.GetAllAsync(cancellationToken);
 
-            // A claim that was being filled when the app stopped is filled again.
+            // A claim that was being filled when the app stopped is filled again. One that was being sent may have been received, so it is
+            // never sent again by itself.
             var interrupted = 0;
             for (var i = 0; i < claims.Count; i++)
             {
-                if (claims[i].State.Status == GlucoseClaimStatus.Filling &&
-                    await claimRepository.SetStateAsync(claims[i].Id, claims[i].State with { Status = GlucoseClaimStatus.Queued }, cancellationToken) is { } queued)
+                GlucoseClaimStatus? after = claims[i].State.Status switch
                 {
-                    claims[i] = queued;
-                    interrupted++;
+                    GlucoseClaimStatus.Filling => GlucoseClaimStatus.Queued,
+                    GlucoseClaimStatus.Sending => GlucoseClaimStatus.SendUnconfirmed,
+                    _ => null,
+                };
+                if (after is null || await claimRepository.SetStateAsync(claims[i].Id, claims[i].State with { Status = after.Value }, cancellationToken) is not { } changed)
+                {
+                    continue;
+                }
+
+                claims[i] = changed;
+                interrupted++;
+                if (after == GlucoseClaimStatus.SendUnconfirmed)
+                {
+                    logger.LogWarning("Glucose claim {ClaimId} was being sent when the app stopped: nobody knows whether it was received", changed.Id);
                 }
             }
 
             if (interrupted > 0)
             {
-                logger.LogInformation("Glucose claims: {Count} interrupted while filling, queued again", interrupted);
+                logger.LogInformation("Glucose claims: {Count} interrupted while they were filled or sent", interrupted);
             }
 
-            // The files: none without a claim, none without the file on disk, and a filled form only on a claim that is filled
+            // The files: none without a claim, none without the file on disk, and a filled form only on a claim that is filled (or sent)
             // (a claim removed before the restart, or changed while its old PDF could not be deleted).
             var stray = await fileRepository.RemoveStrayAsync([.. claims.Select(x => x.Id)], cancellationToken);
             var outdated = await fileRepository.DeleteForClaimsAsync(
-                [.. claims.Where(x => x.State.Status != GlucoseClaimStatus.Filled).Select(x => x.Id)], GlucoseClaimFileKind.FilledForm, cancellationToken);
+                [.. claims.Where(x => !SensorClaimRules.IsFilledIn(x.State.Status)).Select(x => x.Id)], GlucoseClaimFileKind.FilledForm, cancellationToken);
             if (stray.Total + outdated > 0)
             {
                 logger.LogInformation(
@@ -139,7 +151,8 @@ public class GlucoseClaimManager(
     public GlucoseClaimDto? FindClaimForChange(Guid changeId) => current.Claims.LastOrDefault(x => x.ChangeId == changeId);
 
     public IReadOnlyList<GlucoseClaimFileDto> GetFiles(Guid claimId) =>
-        [.. current.Files.Where(x => x.ClaimId == claimId).OrderBy(x => x.CreatedAt).ThenBy(x => x.Id)];
+        // By kind and not by time: the two PDFs of a sending are saved at the same moment.
+        [.. current.Files.Where(x => x.ClaimId == claimId).OrderBy(x => x.Kind)];
 
     public GlucoseClaimFileDto? GetFile(Guid id) => current.Files.FirstOrDefault(x => x.Id == id);
 
@@ -195,6 +208,13 @@ public class GlucoseClaimManager(
                 return false;
             }
 
+            // What Rubin Medical has (or may have) got is not changed afterwards.
+            if (SensorClaimRules.IsSentOrOnItsWay(working.Claims[index].State.Status))
+            {
+                result = SaveSensorClaimResult.AlreadySent;
+                return false;
+            }
+
             result = SaveSensorClaimResult.Saved;
             if (working.Claims[index].Details == cleaned)
             {
@@ -238,7 +258,7 @@ public class GlucoseClaimManager(
                 return false;
             }
 
-            // "Udfyld igen" on a filled claim without its PDF fills it again (and still never sends it).
+            // "Udfyld igen" on a filled claim without its PDF fills it again (and sends nothing).
             var claim = working.Claims[index];
             var waiting = claim.State is { Status: GlucoseClaimStatus.Queued, NextAttemptAt: not null };
             if (claim.State.Status != GlucoseClaimStatus.Failed && !waiting && !ClaimFileRules.IsMissingFilledForm(claim, working.Files))
@@ -266,13 +286,64 @@ public class GlucoseClaimManager(
         return retried;
     }
 
+    public async Task<SendSensorClaimResult> SendClaimAsync(Guid id, bool again = false, CancellationToken cancellationToken = default)
+    {
+        var result = SendSensorClaimResult.NotFound;
+        await WriteAsync(async working =>
+        {
+            var index = working.Claims.FindIndex(x => x.Id == id);
+            if (index < 0)
+            {
+                return false;
+            }
+
+            // Only what the family can see: the filled form with its fields and its PDF. A claim that may have been received is sent again
+            // only when the family says so, and two screens that press »Send« send one claim: the second press finds it in the queue.
+            var claim = working.Claims[index];
+            if (claim.State.Status != (again ? GlucoseClaimStatus.SendUnconfirmed : GlucoseClaimStatus.Filled) ||
+                claim.State.FilledFields.Count == 0 || ClaimFileRules.IsMissingFilledForm(claim, working.Files))
+            {
+                result = SendSensorClaimResult.NotReady;
+                return false;
+            }
+
+            var state = new GlucoseClaimStateDto
+            {
+                Status = GlucoseClaimStatus.SendQueued,
+                FilledAt = claim.State.FilledAt,
+                FilledFields = claim.State.FilledFields,
+
+                // Kept while it is sent again, so a try that fails never hides that an earlier one may have been received.
+                SentAt = claim.State.SentAt,
+            };
+            if (await claimRepository.SetStateAsync(id, state, cancellationToken) is not { } queued)
+            {
+                working.Claims.RemoveAt(index);
+                return true;
+            }
+
+            working.Claims[index] = queued;
+            result = SendSensorClaimResult.Queued;
+            return true;
+        }, cancellationToken);
+
+        if (result == SendSensorClaimResult.Queued)
+        {
+            logger.LogInformation("Glucose claim {ClaimId} is to be sent ({Again})", id, again ? "again" : "first time");
+            Wake();
+        }
+
+        return result;
+    }
+
     public async Task<GlucoseClaimDto?> RemoveClaimAsync(Guid id, CancellationToken cancellationToken = default)
     {
         GlucoseClaimDto? removed = null;
         await WriteAsync(async working =>
         {
+            // One that is being sent stays: its answer is on the way.
             var index = working.Claims.FindIndex(x => x.Id == id);
-            if (index < 0)
+            if (index < 0 || working.Claims[index].State.Status == GlucoseClaimStatus.Sending)
             {
                 return false;
             }
@@ -299,10 +370,13 @@ public class GlucoseClaimManager(
     {
         ArgumentNullException.ThrowIfNull(claim);
 
-        // A claim removed while it was being filled is filled again.
-        var restored = claim.State.Status == GlucoseClaimStatus.Filling
-            ? claim with { State = claim.State with { Status = GlucoseClaimStatus.Queued } }
-            : claim;
+        // A claim removed while it was being filled is filled again. One removed before it was sent is not sent: the family presses »Send« again.
+        var restored = claim.State.Status switch
+        {
+            GlucoseClaimStatus.Filling => claim with { State = claim.State with { Status = GlucoseClaimStatus.Queued } },
+            GlucoseClaimStatus.SendQueued => claim with { State = NotSent(claim.State) },
+            _ => claim,
+        };
         var added = false;
         await WriteAsync(async working =>
         {
@@ -387,7 +461,147 @@ public class GlucoseClaimManager(
         }
     }
 
-    public async Task<bool> ProcessNextAsync(CancellationToken cancellationToken = default)
+    public async Task<bool> ProcessNextAsync(CancellationToken cancellationToken = default) =>
+        await SendNextAsync(cancellationToken) || await FillNextAsync(cancellationToken);
+
+    // Sends the oldest claim the family has said yes to. The browser works outside the lock.
+    private async Task<bool> SendNextAsync(CancellationToken cancellationToken)
+    {
+        GlucoseClaimDto? taken = null;
+        GlucoseClaimProfileDto? profile = null;
+        var found = false;
+        await WriteAsync(async working =>
+        {
+            var index = working.Claims.FindIndex(x => x.State.Status == GlucoseClaimStatus.SendQueued);
+            if (index < 0)
+            {
+                return false;
+            }
+
+            // Saved before the browser starts: if the app stops from here on, nobody knows whether the claim was received (LoadAsync).
+            // Without the member's details the form would send something else than the family has seen.
+            found = true;
+            var claim = working.Claims[index];
+            profile = working.Profiles.GetValueOrDefault(claim.MemberId);
+            var ready = ClaimProfileRules.IsReady(profile);
+            var state = ready ? claim.State with { Status = GlucoseClaimStatus.Sending } : Outdated;
+            if (await claimRepository.SetStateAsync(claim.Id, state, cancellationToken) is not { } marked)
+            {
+                working.Claims.RemoveAt(index);
+                return true;
+            }
+
+            working.Claims[index] = marked;
+            if (ready)
+            {
+                taken = marked;
+            }
+            else
+            {
+                await DeleteFilesAsync(working, [claim.Id], GlucoseClaimFileKind.FilledForm, cancellationToken);
+            }
+
+            return true;
+        }, cancellationToken);
+
+        if (taken is null || profile is null)
+        {
+            return found;
+        }
+
+        var outcome = await SendAsync(taken, profile, cancellationToken);
+
+        // The outcome is saved whatever happens, also when the app is stopping: not with its token.
+        await WriteAsync(async working =>
+        {
+            var index = working.Claims.FindIndex(x => x.Id == taken.Id);
+            if (index < 0)
+            {
+                // Removed with the member meanwhile.
+                return false;
+            }
+
+            // The status first, so a PDF that cannot be saved never makes a sent claim look like one that was not sent.
+            working.Claims[index] = await SaveOutcomeAsync(working.Claims[index], outcome.State);
+            if (outcome.State.Problem == GlucoseClaimProblem.Outdated)
+            {
+                await DeleteFilesAsync(working, [taken.Id], GlucoseClaimFileKind.FilledForm, CancellationToken.None);
+            }
+
+            await SaveFileAsync(working, taken.Id, GlucoseClaimFileKind.ConfirmedForm, outcome.ConfirmationPdf, clock.Now, CancellationToken.None);
+            await SaveFileAsync(working, taken.Id, GlucoseClaimFileKind.Receipt, outcome.ReceiptPdf, clock.Now, CancellationToken.None);
+            return true;
+        }, CancellationToken.None);
+        return true;
+    }
+
+    // A claim to fill again, because the form would send something else than the family has seen. The problem follows it to the new filled form.
+    private static GlucoseClaimStateDto Outdated { get; } = new() { Problem = GlucoseClaimProblem.Outdated };
+
+    // A claim this try did not send, as it was before: filled, or still unconfirmed when an earlier try may have been received.
+    private static GlucoseClaimStateDto NotSent(GlucoseClaimStateDto state) =>
+        state with { Status = state.SentAt is null ? GlucoseClaimStatus.Filled : GlucoseClaimStatus.SendUnconfirmed };
+
+    // Sends the claim once and returns its new state: sent, perhaps sent, or not sent and as it was, with the problem. Never tried again by itself.
+    private async Task<SendOutcomeState> SendAsync(GlucoseClaimDto claim, GlucoseClaimProfileDto profile, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var response = await claimForm.SendAsync(
+                SensorClaimMapping.ToFillRequest(profile, claim.Details), SensorClaimMapping.ToApproved(claim.State), cancellationToken);
+            var state = SensorClaimMapping.ToState(response, claim.State, clock.Now);
+            if (state.Status == GlucoseClaimStatus.Sent)
+            {
+                logger.LogInformation("Glucose claim {ClaimId} sent (the answer has an id: {HasReference})", claim.Id, state.ReceiptReference is not null);
+            }
+            else
+            {
+                logger.LogWarning("Glucose claim {ClaimId} left Family Hub, but nobody knows whether it was received", claim.Id);
+            }
+
+            return new SendOutcomeState(state, response.ConfirmationPdf, response.ReceiptPdf);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The app is stopping and nothing was sent (IClaimFormService.SendAsync): it is sent at the next start, as the family asked.
+            return new SendOutcomeState(claim.State with { Status = GlucoseClaimStatus.SendQueued }, [], []);
+        }
+        catch (ClaimFormException ex)
+        {
+            var problem = SensorClaimMapping.ToProblem(ex.Problem);
+            logger.LogWarning("Glucose claim {ClaimId} not sent ({Problem})", claim.Id, problem);
+            return problem == GlucoseClaimProblem.Outdated
+                ? new SendOutcomeState(Outdated, [], [])
+                : new SendOutcomeState(NotSent(claim.State) with
+                {
+                    Problem = problem, ProblemMessage = SensorClaimMapping.Shorten(ex.Message, GlucoseClaim.MaxProblemMessageLength),
+                }, [], []);
+        }
+        catch (Exception ex)
+        {
+            // Not one of the form's own errors, so it says nothing about whether the claim was received. The message is not logged: it could
+            // hold a value from the form.
+            logger.LogError("Glucose claim {ClaimId}: the sending failed unexpectedly ({ExceptionType}), nobody knows whether it was received",
+                claim.Id, ex.GetType().FullName);
+            return new SendOutcomeState(claim.State with { Status = GlucoseClaimStatus.SendUnconfirmed, SentAt = clock.Now }, [], []);
+        }
+    }
+
+    // Saves what happened to a sent claim. When it cannot be saved, the screens still show it, and a restart makes it unconfirmed.
+    private async Task<GlucoseClaimDto> SaveOutcomeAsync(GlucoseClaimDto claim, GlucoseClaimStateDto state)
+    {
+        try
+        {
+            return await claimRepository.SetStateAsync(claim.Id, state, CancellationToken.None) ?? claim with { State = state };
+        }
+        catch (Exception ex)
+        {
+            logger.LogError("Glucose claim {ClaimId}: the outcome {Status} could not be saved ({ExceptionType})", claim.Id, state.Status, ex.GetType().FullName);
+            return claim with { State = state };
+        }
+    }
+
+    private async Task<bool> FillNextAsync(CancellationToken cancellationToken)
     {
         // Take the oldest claim in the queue that is due and whose member's details are ready, and mark it as being filled.
         GlucoseClaimDto? taken = null;
@@ -459,26 +673,44 @@ public class GlucoseClaimManager(
     private async Task<GlucoseClaimStateDto> SaveFilledFormAsync(
         Working working, GlucoseClaimDto claim, GlucoseClaimStateDto filled, byte[] pdf, CancellationToken cancellationToken)
     {
+        if (await SaveFileAsync(working, claim.Id, GlucoseClaimFileKind.FilledForm, pdf, filled.FilledAt ?? clock.Now, cancellationToken))
+        {
+            return filled;
+        }
+
+        return new GlucoseClaimStateDto { Status = GlucoseClaimStatus.Failed, Problem = GlucoseClaimProblem.NotSaved, Attempts = claim.State.Attempts + 1 };
+    }
+
+    // Saves a PDF with the claim, replacing an earlier one of the same kind. False when it could not be saved (logged). An empty PDF of a
+    // sending is one the browser could not make: nothing to save.
+    private async Task<bool> SaveFileAsync(
+        Working working, Guid claimId, GlucoseClaimFileKind kind, byte[] pdf, DateTimeOffset madeAt, CancellationToken cancellationToken)
+    {
+        if (pdf.Length == 0 && kind != GlucoseClaimFileKind.FilledForm)
+        {
+            return false;
+        }
+
         try
         {
             using var content = new MemoryStream(pdf, writable: false);
             var file = await fileRepository.SaveAsync(new CreateGlucoseClaimFileDto
             {
-                ClaimId = claim.Id,
-                Kind = GlucoseClaimFileKind.FilledForm,
-                OriginalFileName = ClaimFileRules.FilledFormName(filled.FilledAt ?? clock.Now, clock.TimeZone),
+                ClaimId = claimId,
+                Kind = kind,
+                OriginalFileName = ClaimFileRules.FileName(kind, madeAt, clock.TimeZone),
                 ContentType = ClaimFileRules.PdfContentType,
             }, content, cancellationToken);
-            working.Files.RemoveAll(x => x.ClaimId == claim.Id && x.Kind == GlucoseClaimFileKind.FilledForm);
+            working.Files.RemoveAll(x => x.ClaimId == claimId && x.Kind == kind);
             working.Files.Add(file);
-            logger.LogInformation("Glucose claim {ClaimId}: the filled form is saved as a PDF ({SizeBytes} bytes)", claim.Id, file.SizeBytes);
-            return filled;
+            logger.LogInformation("Glucose claim {ClaimId}: {Kind} is saved as a PDF ({SizeBytes} bytes)", claimId, kind, file.SizeBytes);
+            return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            // The exception's message is not logged: it could name a path. The filled form is persisted nowhere else.
-            logger.LogWarning("Glucose claim {ClaimId}: the filled form could not be saved as a PDF ({ExceptionType})", claim.Id, ex.GetType().FullName);
-            return new GlucoseClaimStateDto { Status = GlucoseClaimStatus.Failed, Problem = GlucoseClaimProblem.NotSaved, Attempts = claim.State.Attempts + 1 };
+            // The exception's message is not logged: it could name a path. The PDF is persisted nowhere else.
+            logger.LogWarning("Glucose claim {ClaimId}: {Kind} could not be saved as a PDF ({ExceptionType})", claimId, kind, ex.GetType().FullName);
+            return false;
         }
     }
 
@@ -503,7 +735,7 @@ public class GlucoseClaimManager(
         working.Files.RemoveAll(x => claimIds.Contains(x.ClaimId) && (kind is null || x.Kind == kind));
     }
 
-    // Fills the form (never sends it) and returns the claim's new state – filled with what the form would send, a retry later, or
+    // Fills the form (sends nothing) and returns the claim's new state – filled with what the form would send, a retry later, or
     // failed – and the filled form as a PDF.
     private async Task<FillOutcome> FillAsync(GlucoseClaimDto claim, GlucoseClaimProfileDto profile, CancellationToken cancellationToken)
     {
@@ -512,13 +744,21 @@ public class GlucoseClaimManager(
             var response = await claimForm.FillAsync(SensorClaimMapping.ToFillRequest(profile, claim.Details), cancellationToken);
             var fields = SensorClaimMapping.ToFields(response);
             logger.LogInformation("Glucose claim {ClaimId} filled, not sent ({FieldCount} fields)", claim.Id, fields.Count);
-            return new FillOutcome(new GlucoseClaimStateDto { Status = GlucoseClaimStatus.Filled, FilledAt = clock.Now, FilledFields = fields }, response.Pdf);
+            return new FillOutcome(new GlucoseClaimStateDto
+            {
+                Status = GlucoseClaimStatus.Filled,
+                FilledAt = clock.Now,
+                FilledFields = fields,
+
+                // Filled again because it was outdated when it should be sent: the family sees why it was not.
+                Problem = claim.State.Problem == GlucoseClaimProblem.Outdated ? GlucoseClaimProblem.Outdated : null,
+            }, response.Pdf);
         }
         catch (ClaimFormException ex)
         {
             var problem = SensorClaimMapping.ToProblem(ex.Problem);
             var attempts = claim.State.Attempts + 1;
-            var message = ex.Message.Length <= GlucoseClaim.MaxProblemMessageLength ? ex.Message : ex.Message[..GlucoseClaim.MaxProblemMessageLength];
+            var message = SensorClaimMapping.Shorten(ex.Message, GlucoseClaim.MaxProblemMessageLength);
             if (SensorClaimRules.IsTemporary(problem) && attempts < SensorClaimRules.MaxAttempts)
             {
                 var nextAttempt = clock.Now + SensorClaimRules.RetryAfter;
@@ -592,6 +832,8 @@ public class GlucoseClaimManager(
     }
 
     private sealed record FillOutcome(GlucoseClaimStateDto State, byte[] Pdf);
+
+    private sealed record SendOutcomeState(GlucoseClaimStateDto State, byte[] ConfirmationPdf, byte[] ReceiptPdf);
 
     // A removed claim whose files are kept for "Fortryd" until DeleteFilesAt. In memory only: a restart deletes them.
     private sealed record RemovedClaim(Guid ClaimId, Guid MemberId, DateTimeOffset DeleteFilesAt);

@@ -11,4 +11,7 @@ public enum SaveSensorClaimResult
 
     /// <summary>The claim does not exist any more (removed on another screen).</summary>
     NotFound,
+
+    /// <summary>The claim is sent, or on its way, so it cannot be changed. Nothing is saved.</summary>
+    AlreadySent,
 }

@@ -20,4 +20,19 @@ public enum SensorClaimProgress
 
     /// <summary>»Kunne ikke udfyldes«, with the reason and »Prøv igen«.</summary>
     Failed,
+
+    /// <summary>»Blev ikke sendt«: »Send« was pressed, but nothing was sent. The reason is in the problem, and it can be sent again.</summary>
+    NotSent,
+
+    /// <summary>»Sendes snart«: waiting for the background job.</summary>
+    SendQueued,
+
+    /// <summary>»Sendes nu«.</summary>
+    Sending,
+
+    /// <summary>»Sendt i dag kl. 14:30«.</summary>
+    Sent,
+
+    /// <summary>»Måske sendt …«: it left Family Hub, but nobody knows whether it was received.</summary>
+    SendUnconfirmed,
 }

@@ -251,20 +251,33 @@ public static class SensorClaimRules
     /// <summary>No field has an error (<see cref="Errors"/>).</summary>
     public static bool IsValid(GlucoseClaimDetailsDto details, DateOnly today) => Errors(details, today).Count == 0;
 
+    /// <summary>The claim is sent, may be sent or is on its way: its answers are what Rubin Medical has, so they cannot be changed.</summary>
+    public static bool IsSentOrOnItsWay(GlucoseClaimStatus status) =>
+        status is GlucoseClaimStatus.SendQueued or GlucoseClaimStatus.Sending or GlucoseClaimStatus.Sent or GlucoseClaimStatus.SendUnconfirmed;
+
+    /// <summary>The form is filled with the claim's answers: it has what the form would send (or sent) and the filled form as a PDF.</summary>
+    public static bool IsFilledIn(GlucoseClaimStatus status) => status == GlucoseClaimStatus.Filled || IsSentOrOnItsWay(status);
+
     /// <summary>Where the claim is, as the family sees it. A claim in the queue waits while the member's details are not ready.</summary>
     public static SensorClaimProgress Progress(this GlucoseClaimDto claim, bool profileReady, DateTimeOffset now) => claim.State.Status switch
     {
         GlucoseClaimStatus.Filling => SensorClaimProgress.Filling,
+        GlucoseClaimStatus.Filled when claim.State.Problem is not (null or GlucoseClaimProblem.Outdated) => SensorClaimProgress.NotSent,
         GlucoseClaimStatus.Filled => SensorClaimProgress.Filled,
         GlucoseClaimStatus.Failed => SensorClaimProgress.Failed,
+        GlucoseClaimStatus.SendQueued => SensorClaimProgress.SendQueued,
+        GlucoseClaimStatus.Sending => SensorClaimProgress.Sending,
+        GlucoseClaimStatus.Sent => SensorClaimProgress.Sent,
+        GlucoseClaimStatus.SendUnconfirmed => SensorClaimProgress.SendUnconfirmed,
         _ when !profileReady => SensorClaimProgress.WaitingForDetails,
         _ when claim.State.NextAttemptAt is { } next && next > now => SensorClaimProgress.Retrying,
         _ => SensorClaimProgress.Queued,
     };
 
     /// <summary>
-    /// "Venter på oplysningerne til reklamation", "Udfyldes snart", "Prøver igen i dag kl. 14:30", "Udfyldes nu", "Udfyldt, ikke sendt"
-    /// or "Kunne ikke udfyldes". In the household's time zone.
+    /// "Venter på oplysningerne til reklamation", "Udfyldes snart", "Prøver igen i dag kl. 14:30", "Udfyldes nu", "Udfyldt, ikke sendt",
+    /// "Kunne ikke udfyldes", "Sendes snart", "Sendes nu", "Sendt i dag kl. 14:30", "Blev ikke sendt" or "Måske sendt i dag kl. 14:30". In the
+    /// household's time zone.
     /// </summary>
     public static string StatusText(this GlucoseClaimDto claim, bool profileReady, DateTimeOffset now, TimeZoneInfo timeZone) =>
         claim.Progress(profileReady, now) switch
@@ -274,6 +287,11 @@ public static class SensorClaimRules
             SensorClaimProgress.Filling => "Udfyldes nu",
             SensorClaimProgress.Filled => "Udfyldt, ikke sendt",
             SensorClaimProgress.Failed => "Kunne ikke udfyldes",
+            SensorClaimProgress.NotSent => "Blev ikke sendt",
+            SensorClaimProgress.SendQueued => "Sendes snart",
+            SensorClaimProgress.Sending => "Sendes nu",
+            SensorClaimProgress.Sent => "Sendt" + SentWhen(claim.State, now, timeZone),
+            SensorClaimProgress.SendUnconfirmed => "Måske sendt" + SentWhen(claim.State, now, timeZone),
             _ => "Udfyldes snart",
         };
 
@@ -288,12 +306,17 @@ public static class SensorClaimRules
         GlucoseClaimProblem.FormChanged => "Blanketten er ændret, så den ikke kan udfyldes automatisk.",
         GlucoseClaimProblem.Rejected => state.ProblemMessage ?? "Blanketten godtog ikke oplysningerne.",
         GlucoseClaimProblem.NotSaved => "Blanketten blev udfyldt, men den kunne ikke gemmes som PDF. Prøv igen.",
+        GlucoseClaimProblem.Outdated => "Oplysningerne er ændret, siden blanketten blev udfyldt, så den blev ikke sendt. Se den nye blanket igennem, og send den igen.",
         _ => "Der opstod en uventet fejl.",
     };
 
     /// <summary>The problem is one that may go away by itself (the form could not be reached, was too slow, the browser was missing).</summary>
     public static bool IsTemporary(GlucoseClaimProblem problem) =>
         problem is GlucoseClaimProblem.Unreachable or GlucoseClaimProblem.Timeout or GlucoseClaimProblem.BrowserMissing;
+
+    // " i dag kl. 14:30".
+    private static string SentWhen(GlucoseClaimStateDto state, DateTimeOffset now, TimeZoneInfo timeZone) =>
+        state.SentAt is { } sent ? " " + GlucoseDeviceRules.When(sent, now, timeZone) : string.Empty;
 
     private static string? QuestionError(GlucoseClaimDetailsDto details, SensorClaimField question) => question.AnswerKind switch
     {

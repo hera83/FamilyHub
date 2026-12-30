@@ -43,6 +43,11 @@ public static class GlucoseClaimMapper
             NextAttemptAt = entity.NextAttemptAt is { } next ? Utc(next) : null,
             FilledAt = entity.FilledAt is { } filled ? Utc(filled) : null,
             FilledFields = ReadFields(entity.FilledFieldsJson),
+            SentAt = entity.SentAt is { } sent ? Utc(sent) : null,
+            ReceiptReference = entity.ReceiptReference,
+            ReceiptRequestId = entity.ReceiptRequestId,
+            ReceiptText = entity.ReceiptText,
+            ReceiptResponse = entity.ReceiptResponse,
         },
     };
 
@@ -84,6 +89,11 @@ public static class GlucoseClaimMapper
         entity.NextAttemptAt = state.NextAttemptAt?.UtcDateTime;
         entity.FilledAt = state.FilledAt?.UtcDateTime;
         entity.FilledFieldsJson = state.FilledFields.Count == 0 ? null : JsonSerializer.Serialize(state.FilledFields, JsonOptions);
+        entity.SentAt = state.SentAt?.UtcDateTime;
+        entity.ReceiptReference = Text(state.ReceiptReference);
+        entity.ReceiptRequestId = Text(state.ReceiptRequestId);
+        entity.ReceiptText = Text(state.ReceiptText);
+        entity.ReceiptResponse = Text(state.ReceiptResponse);
     }
 
     /// <summary>The fields the form would send, or none when there are none or the JSON cannot be read.</summary>

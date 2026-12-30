@@ -301,7 +301,7 @@ builder.Services.AddSingleton<Func<IOpenAIService>>(services => () => services.G
 builder.Services.AddSingleton<IDexcomConfigurationProvider, DexcomConfigurationProvider>();
 builder.Services.AddSingleton<DexcomHttpClientFactory>();
 builder.Services.AddSingleton<IDexcomService, DexcomService>();
-// Rubin Medical's claim form, filled in a browser without a screen (Playwright). Only fills, never sends (services/ClaimForm).
+// Rubin Medical's claim form, filled in a browser without a screen (Playwright), and sent only when the family says so (services/ClaimForm).
 builder.Services.AddSingleton<IClaimFormService, ClaimFormService>();
 
 // The screen's own UI services: one per screen (Blazor circuit).

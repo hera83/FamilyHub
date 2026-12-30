@@ -1,6 +1,6 @@
 # GlucoseClaimFiles (repository)
 
-**Formål:** Filerne, der hører til familiens reklamationer over sensorer: i dag den udfyldte reklamationsblanket som PDF (step 82), senere kvitteringen efter **Næste**. Repositoriet ejer både rækken i `app.db` og filen i `app_files/` (files.md). Persondata (pumpebrugerens oplysninger).
+**Formål:** Filerne, der hører til familiens reklamationer over sensorer: den udfyldte reklamationsblanket som PDF (`FilledForm`, step 82) og efter en afsendelse de bekræftede oplysninger (`ConfirmedForm`, siden efter **Næste**) og kvitteringen (`Receipt`, siden efter **Send**, step 86). Højst én af hver pr. reklamation. Repositoriet ejer både rækken i `app.db` og filen i `app_files/` (files.md). Persondata (pumpebrugerens oplysninger).
 **Brug det når:** en reklamations fil skal gemmes, vises eller slettes.
 **Brug det ikke til:** selve reklamationen og dens tilstand (det er repositoriet `GlucoseClaims`).
 **Tabeller/filer:** `GlucoseClaimFiles` (index på `ClaimId`, unik på `RelativePath`) + filerne i `app_files/GlucoseClaimFiles/<guid>.pdf`. `app_files/` er `AppFiles:Path` (standard `app_files` i appens mappe).
@@ -19,5 +19,5 @@
 - Filen gemmes som `<guid>.<endelse>` med en ny GUID, aldrig med det givne filnavn, som kun bruges, når filen vises.
 - Rækkefølgen sikrer, at der aldrig ligger en række uden fil: ved gemning filen før rækken, ved sletning rækken før filen. En fil, der ikke kan slettes, bliver liggende uden række, og den næste opstart sletter den (`RemoveStrayAsync`, kaldt af `GlucoseClaimManager.LoadAsync`).
 - `ClaimId` har ingen fremmednøgle (som husstanden, afvigelse 22): `GlucoseClaimManager` sletter filerne med reklamationen.
-- `Kind` gemmes som tekst (`FilledForm`). Omdøb aldrig værdierne i `GlucoseClaimFileKind`.
+- `Kind` gemmes som tekst (`FilledForm`, `ConfirmedForm` og `Receipt`). Omdøb aldrig værdierne i `GlucoseClaimFileKind`.
 - Tidspunktet (`CreatedAt`) er UTC og som `DateTimeOffset` med offset 0 i Dto'en.

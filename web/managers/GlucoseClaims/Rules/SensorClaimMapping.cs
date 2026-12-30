@@ -3,6 +3,7 @@ using web.Repositories.GlucoseClaimProfiles.Dtos;
 using web.Repositories.GlucoseClaims.Dtos;
 using web.Services.ClaimForm;
 using web.Services.ClaimForm.Dtos.Fill;
+using web.Services.ClaimForm.Dtos.Send;
 
 namespace web.Managers.GlucoseClaims.Rules;
 
@@ -65,12 +66,37 @@ public static class SensorClaimMapping
         ClaimFormProblem.Timeout => GlucoseClaimProblem.Timeout,
         ClaimFormProblem.FormChanged => GlucoseClaimProblem.FormChanged,
         ClaimFormProblem.Rejected => GlucoseClaimProblem.Rejected,
+        ClaimFormProblem.Outdated => GlucoseClaimProblem.Outdated,
         _ => GlucoseClaimProblem.Unexpected,
     };
 
     /// <summary>The fields the form would send, for the claim.</summary>
     public static IReadOnlyList<GlucoseClaimFieldDto> ToFields(FillResponseDto response) =>
         [.. response.Fields.Select(x => new GlucoseClaimFieldDto(x.Label, x.Value))];
+
+    /// <summary>The fields the family has seen and said yes to, for the form.</summary>
+    public static IReadOnlyList<FilledFieldDto> ToApproved(GlucoseClaimStateDto state) =>
+        [.. state.FilledFields.Select(x => new FilledFieldDto { Label = x.Label, Value = x.Value })];
+
+    /// <summary>The claim's state after the form answered (or did not): sent or perhaps sent, with what the answer said.</summary>
+    public static GlucoseClaimStateDto ToState(SendResponseDto response, GlucoseClaimStateDto sending, DateTimeOffset now) => new()
+    {
+        Status = response.Outcome == SendOutcome.Sent ? GlucoseClaimStatus.Sent : GlucoseClaimStatus.SendUnconfirmed,
+        FilledAt = sending.FilledAt,
+        FilledFields = sending.FilledFields,
+        SentAt = now,
+        ReceiptReference = Shorten(response.Reference, GlucoseClaim.MaxReceiptReferenceLength),
+        ReceiptRequestId = Shorten(response.RequestId, GlucoseClaim.MaxReceiptReferenceLength),
+        ReceiptText = Shorten(response.ReceiptText, GlucoseClaim.MaxReceiptTextLength),
+        ReceiptResponse = Shorten(response.ResponseBody, GlucoseClaim.MaxReceiptTextLength),
+    };
+
+    /// <summary>Trimmed and at most <paramref name="max"/> characters, or null when there is nothing.</summary>
+    public static string? Shorten(string? text, int max)
+    {
+        var trimmed = text?.Trim();
+        return string.IsNullOrEmpty(trimmed) ? null : trimmed.Length > max ? trimmed[..max] : trimmed;
+    }
 
     private static ArgumentException Missing(string field) => new($"A saved claim has {field}.", "details");
 }

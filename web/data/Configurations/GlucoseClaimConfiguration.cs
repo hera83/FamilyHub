@@ -21,6 +21,10 @@ public class GlucoseClaimConfiguration : IEntityTypeConfiguration<GlucoseClaim>
         builder.Property(x => x.Problem).HasConversion<string>().HasMaxLength(20);
         builder.Property(x => x.ProblemMessage).HasMaxLength(GlucoseClaim.MaxProblemMessageLength);
         builder.Property(x => x.FilledFieldsJson).HasMaxLength(20000);
+        builder.Property(x => x.ReceiptReference).HasMaxLength(GlucoseClaim.MaxReceiptReferenceLength);
+        builder.Property(x => x.ReceiptRequestId).HasMaxLength(GlucoseClaim.MaxReceiptReferenceLength);
+        builder.Property(x => x.ReceiptText).HasMaxLength(GlucoseClaim.MaxReceiptTextLength);
+        builder.Property(x => x.ReceiptResponse).HasMaxLength(GlucoseClaim.MaxReceiptTextLength);
         builder.HasIndex(x => new { x.MemberId, x.CreatedAt });
     }
 }
