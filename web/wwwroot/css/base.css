@@ -217,6 +217,21 @@ html.hub-touch-input * {
   flex: 1;
 }
 
+/* The environment's name over Indstillinger, only outside production. It may use some of the rail's padding, so "Development" fits. A longer
+   name is cut off. */
+.hub-rail .hub-rail__environment {
+  display: block;
+  flex: none;
+  align-self: center;
+  max-width: calc(100% + 2 * var(--hub-space-2));
+  min-height: 0;
+  margin: 0 calc(-1 * var(--hub-space-2));
+  padding: 0 var(--hub-space-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.5rem;
+}
+
 /* Phones: the rail becomes a bottom bar. */
 @media (max-width: 47.99rem) {
   :root {
@@ -229,6 +244,7 @@ html.hub-touch-input * {
   }
 
   .hub-rail {
+    position: relative;
     order: 2;
     flex-direction: row;
     justify-content: space-around;
@@ -246,6 +262,18 @@ html.hub-touch-input * {
   .hub-rail__item {
     flex: 1;
     min-height: 3.75rem;
+  }
+
+  /* No room in the bar: on its top edge, still over Indstillinger. */
+  .hub-rail .hub-rail__environment {
+    position: absolute;
+    top: 0;
+    right: var(--hub-space-2);
+    max-width: none;
+    margin: 0;
+    padding: 0 var(--hub-space-2);
+    transform: translateY(-50%);
+    pointer-events: none;
   }
 }
 

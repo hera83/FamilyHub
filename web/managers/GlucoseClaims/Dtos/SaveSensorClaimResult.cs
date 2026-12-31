@@ -14,4 +14,7 @@ public enum SaveSensorClaimResult
 
     /// <summary>The claim is sent, or on its way, so it cannot be changed. Nothing is saved.</summary>
     AlreadySent,
+
+    /// <summary>The sensor was claimed on another screen in the meantime, and a sensor is only claimed once. Nothing is saved.</summary>
+    AlreadyClaimed,
 }

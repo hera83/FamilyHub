@@ -8,15 +8,16 @@ public interface IGlucoseClaimRepository
     Task<List<GlucoseClaimDto>> GetAllAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Saves a new claim in the queue (<see cref="GlucoseClaimStateDto.Queued"/>) and returns it with its id and time. Throws
-    /// <see cref="ArgumentException"/> when a required field (LOT, holdbarhed, the dates, the placement or the fault) is missing.
+    /// Saves a new claim in the queue (<see cref="GlucoseClaimStateDto.Queued"/>, to be sent by itself when it is filled or not:
+    /// <see cref="GlucoseClaimStateDto.SendWhenFilled"/>) and returns it with its id and time. Throws <see cref="ArgumentException"/> when a required field (LOT, holdbarhed, the dates, the placement or the fault) is missing.
     /// </summary>
-    Task<GlucoseClaimDto> CreateAsync(Guid memberId, Guid? changeId, GlucoseClaimDetailsDto details, CancellationToken cancellationToken = default);
+    Task<GlucoseClaimDto> CreateAsync(
+        Guid memberId, Guid? changeId, GlucoseClaimDetailsDto details, bool sendWhenFilled = false, CancellationToken cancellationToken = default);
 
     /// <summary>Saves what the family filled in and the claim's state in one save. Null when the claim does not exist.</summary>
     Task<GlucoseClaimDto?> UpdateAsync(Guid id, GlucoseClaimDetailsDto details, GlucoseClaimStateDto state, CancellationToken cancellationToken = default);
 
-    /// <summary>Saves the claim's state (status, problem, retries, what the form would send). Null when the claim does not exist.</summary>
+    /// <summary>Saves the claim's state (status, sent by itself or not, problem, retries, what the form would send). Null when the claim does not exist.</summary>
     Task<GlucoseClaimDto?> SetStateAsync(Guid id, GlucoseClaimStateDto state, CancellationToken cancellationToken = default);
 
     /// <summary>Deletes the claim. False when there was no such row.</summary>

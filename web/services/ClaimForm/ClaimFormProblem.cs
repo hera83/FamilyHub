@@ -21,7 +21,7 @@ public enum ClaimFormProblem
     /// <summary>The form did not accept the claim: it shows an error under a field, or an answer is not in what it would send.</summary>
     Rejected,
 
-    /// <summary>Only when sending: the form would send something else than the family has seen, so it must be filled and seen again.</summary>
+    /// <summary>Only when sending: the form would send something else than what was filled in before (and the family could see), so it must be filled again.</summary>
     Outdated,
 
     /// <summary>

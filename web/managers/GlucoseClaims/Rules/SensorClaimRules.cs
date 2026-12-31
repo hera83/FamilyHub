@@ -265,6 +265,10 @@ public static class SensorClaimRules
     /// <summary>The form is filled with the claim's answers: it has what the form would send (or sent) and the filled form as a PDF.</summary>
     public static bool IsFilledIn(GlucoseClaimStatus status) => status == GlucoseClaimStatus.Filled || IsSentOrOnItsWay(status);
 
+    /// <summary>The family has said yes, and nothing more is needed from them: it is sent by itself when the form is filled, or it is being sent.</summary>
+    public static bool WillBeSent(this GlucoseClaimStateDto state) =>
+        state.SendWhenFilled || state.Status is GlucoseClaimStatus.SendQueued or GlucoseClaimStatus.Sending;
+
     /// <summary>Where the claim is, as the family sees it. A claim in the queue waits while the member's details are not ready.</summary>
     public static SensorClaimProgress Progress(this GlucoseClaimDto claim, bool profileReady, DateTimeOffset now) => claim.State.Status switch
     {

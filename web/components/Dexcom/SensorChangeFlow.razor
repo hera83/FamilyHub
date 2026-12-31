@@ -2,21 +2,23 @@
 @inject IGlucoseClaimManager Claims
 @inject IGlucoseDeviceManager Devices
 @inject IHubClock Clock
+@inject SensorClaimToasts ClaimToasts
 @inject ILogger<SensorChangeFlow> Logger
 
 @*
     The way from "Skiftet" to the new sensor, one dialog at a time (step 91). A sensor changed before its time is claimed first: "Reklamér"
-    saves the claim and shows it, the background job fills the form, the family looks it through and presses "Send", and when it is sent
-    (or only tested, outside production) "Skiftet" opens by itself for the new sensor and says so at the top: a toast would cover the
-    title on a small screen (step 92). A claim that could not be filled or sent, or may
-    have been received, stays on the screen, because there is something to read; "Registrér ny sensor" goes on from there.
-    Used by the Dexcom page (ChangeAsync) and the list on Dexcom-indstillinger (ShowAsync), so the claim is the same in both places.
-    Only the screen that pressed "Send" goes on, only while it shows the claim, and only when the claim is over the sensor in use.
+    is the yes to send the claim, and "Skiftet" opens at once for the new sensor, because that is what the family is doing (step 93). The
+    background job fills and sends the claim meanwhile, and SensorClaimToasts tells this screen how it went.
+    The claim itself is only shown when the family asks for it: from the list on Dexcom-indstillinger (ShowAsync), and from "Skiftet" on a
+    sensor whose claim is not sent (ChangeAsync). There "Send" sends it, and when it is sent (or only tested, outside production) "Skiftet"
+    opens by itself and says so at the top. A claim that could not be filled or sent, or may have been received, stays on the screen, because
+    there is something to read; "Registrér ny sensor" goes on from there. Only the screen that pressed "Send" goes on, only while it shows
+    the claim, and only when the claim is over the sensor in use.
 *@
 <SensorClaimChoiceDialog Device="@(step == Step.Choice ? device : null)" Claim="claim" MemberName="@memberName"
                          OnClaim="() => GoTo(Step.NewClaim)" OnShowClaim="ShowClaimAsync" OnContinue="() => GoTo(Step.Change)" OnClose="Close" />
 <SensorClaimDialog Sensor="@(step == Step.NewClaim ? device : null)" Claim="@(step == Step.Edit ? claim : null)" MemberId="memberId"
-                   MemberName="@memberName" OnSaved="SavedAsync" OnContinue="() => GoTo(Step.Change)" OnClose="ClaimClosedAsync" />
+                   MemberName="@memberName" OnClaimed="Claimed" OnSaved="SavedAsync" OnContinue="() => GoTo(Step.Change)" OnClose="ClaimClosedAsync" />
 <GlucoseClaimDialog Claim="@(step == Step.Claim ? claim : null)" MemberName="@memberName" CanChangeSensor="canChangeSensor"
                     OnShowFile="ShowFile" OnEdit="Edit" OnSending="SendingAsync" OnChangeSensor="ChangeSensor" OnClose="Close" />
 <ClaimFileDialog File="@(step == Step.File ? file : null)" MemberName="@memberName" OnBack="BackToClaimAsync" OnClose="Close" />
@@ -125,10 +127,13 @@
 
     private void GoTo(Step next) => step = next;
 
-    // A test outside production is as far as a claim gets there, so it counts as sent.
+    // The family has something to do for it: press "Send", or fill in the member's details. One that is sent by itself is on its way, and a test
+    // outside production is as far as a claim gets there.
     private bool IsNotSentYet(GlucoseClaimDto existing) =>
         !SensorClaimRules.IsSentOrOnItsWay(existing.State.Status)
-        && (Claims.SendsForReal || existing.Progress(profileReady: true, Clock.Now) != SensorClaimProgress.Tested);
+        && (existing.State.WillBeSent()
+            ? !Claims.IsProfileReady(existing.MemberId)
+            : Claims.SendsForReal || existing.Progress(profileReady: true, Clock.Now) != SensorClaimProgress.Tested);
 
     private async Task ShowClaimAsync()
     {
@@ -138,8 +143,23 @@
         await RefreshCanChangeAsync();
     }
 
+    // "Reklamér": straight on to the new sensor. The claim is filled and sent meanwhile, and a toast tells how it went.
+    private void Claimed(GlucoseClaimDto claimed)
+    {
+        claim = null;
+        GoTo(Step.Change);
+        ClaimToasts.Follow(claimed.Id);
+    }
+
+    // "Ret" goes back to the claim. At "Skiftet" it was a claim from another screen: when that is on its way, on to the new sensor too.
     private Task SavedAsync(GlucoseClaimDto saved)
     {
+        if (step == Step.NewClaim && saved.State.WillBeSent())
+        {
+            Claimed(saved);
+            return Task.CompletedTask;
+        }
+
         claim = saved;
         return ShowClaimAsync();
     }

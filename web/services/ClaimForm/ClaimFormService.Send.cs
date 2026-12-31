@@ -62,7 +62,7 @@ public partial class ClaimFormService
         var page = form.Page;
         var submission = await FillFormAsync(form, address, request, expected, stage);
 
-        // Only what the family has seen is sent.
+        // Only what was filled in before, and the claim shows, is sent.
         sending.Fields = ToFields(submission);
         if (!sending.Fields.Select(x => (x.Label, x.Value)).SequenceEqual(approved.Select(x => (x.Label, x.Value))))
         {

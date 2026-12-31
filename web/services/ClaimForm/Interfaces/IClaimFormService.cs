@@ -21,7 +21,7 @@ public interface IClaimFormService
 
     /// <summary>
     /// Fills the form as <see cref="FillAsync"/> does, goes on with »Næste« and presses »Send« once: the claim is sent to Rubin Medical, and
-    /// that cannot be undone. Only sent when the form would send exactly <paramref name="approved"/> (the fields the family has seen from
+    /// that cannot be undone. Only sent when the form would send exactly <paramref name="approved"/> (the fields the claim has from
     /// <see cref="FillAsync"/>), otherwise <see cref="ClaimFormProblem.Outdated"/>.
     /// Outside production neither button is pressed (<see cref="SendsForReal"/>).
     /// Throws <see cref="ClaimFormException"/> (or a cancellation) only when nothing was sent, or the server refused it. After the claim has left the

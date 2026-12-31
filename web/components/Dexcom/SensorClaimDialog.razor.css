@@ -2,6 +2,14 @@
     color: var(--hub-text-muted);
 }
 
+/* What "Reklamér" does, on a line of its own right over the buttons in the dialog's foot. */
+.scd-sends {
+    flex: 1 0 100%;
+    padding-inline: var(--hub-space-2);
+    color: var(--hub-text-muted);
+    font-size: var(--hub-text-sm);
+}
+
 /* Placement, the fault, its questions and the day it failed under each other with room between them. */
 .scd-fields {
     display: flex;

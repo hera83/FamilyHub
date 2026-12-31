@@ -37,6 +37,7 @@ public static class GlucoseClaimMapper
         State = new GlucoseClaimStateDto
         {
             Status = entity.Status,
+            SendWhenFilled = entity.SendWhenFilled,
             Problem = entity.Problem,
             ProblemMessage = entity.ProblemMessage,
             Attempts = entity.Attempts,
@@ -83,6 +84,7 @@ public static class GlucoseClaimMapper
     public static void ApplyTo(this GlucoseClaimStateDto state, GlucoseClaim entity)
     {
         entity.Status = state.Status;
+        entity.SendWhenFilled = state.SendWhenFilled;
         entity.Problem = state.Problem;
         entity.ProblemMessage = Text(state.ProblemMessage);
         entity.Attempts = state.Attempts;

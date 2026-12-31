@@ -4,7 +4,8 @@ namespace web.Data.Models;
 /// A claim over a member's sensor that did not last its days, as the family filled it in ("Reklamér" at "Skiftet"): a copy of the
 /// sensor (what the box said and when it was put in), when and where it failed, what went wrong and the answers to the claim form's
 /// questions for that. The background job fills the claim form with it and the member's details for a claim and keeps what the form
-/// would send, and sends it when the family says so, and keeps the form's answer. The rows are also the family's list of claims. Personal data: never logged, and deleted when the member is removed.
+/// would send, sends it when the family has said so ("Reklamér" or "Send") and keeps the form's answer. The rows are also the family's
+/// list of claims. Personal data: never logged, and deleted when the member is removed.
 /// </summary>
 public class GlucoseClaim : EntityBase
 {
@@ -70,6 +71,9 @@ public class GlucoseClaim : EntityBase
     public string? Description { get; set; }
 
     public GlucoseClaimStatus Status { get; set; }
+
+    /// <summary>"Reklamér" was the yes to send it: it goes on to be sent by itself when the form is filled. False when the family must press "Send".</summary>
+    public bool SendWhenFilled { get; set; }
 
     /// <summary>Why the last try failed, or null.</summary>
     public GlucoseClaimProblem? Problem { get; set; }

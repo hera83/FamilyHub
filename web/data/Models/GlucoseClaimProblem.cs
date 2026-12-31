@@ -27,7 +27,7 @@ public enum GlucoseClaimProblem
     /// <summary>The form was filled, but the PDF of it could not be saved (step 82).</summary>
     NotSaved,
 
-    /// <summary>The form would send something other than the family has seen, so it was not sent, but is filled again (step 85).</summary>
+    /// <summary>The form would send something other than what was filled in, so it was not sent, but is filled again (step 85).</summary>
     Outdated,
 
     /// <summary>»Send« was pressed outside production: the form was filled and checked again, but nothing was sent (step 89). Nothing is wrong.</summary>

@@ -18,11 +18,11 @@ public class GlucoseClaimRepository(IDbContextFactory<WebDbContext> dbContextFac
     }
 
     public async Task<GlucoseClaimDto> CreateAsync(
-        Guid memberId, Guid? changeId, GlucoseClaimDetailsDto details, CancellationToken cancellationToken = default)
+        Guid memberId, Guid? changeId, GlucoseClaimDetailsDto details, bool sendWhenFilled = false, CancellationToken cancellationToken = default)
     {
         var entity = new GlucoseClaim { MemberId = memberId, ChangeId = changeId };
         details.ApplyTo(entity);
-        GlucoseClaimStateDto.Queued.ApplyTo(entity);
+        (GlucoseClaimStateDto.Queued with { SendWhenFilled = sendWhenFilled }).ApplyTo(entity);
 
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         dbContext.GlucoseClaims.Add(entity);

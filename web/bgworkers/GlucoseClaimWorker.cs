@@ -4,7 +4,7 @@ namespace web.BgWorkers;
 
 /// <summary>
 /// Fills the claim form for the family's sensor claims, one at a time (<see cref="IGlucoseClaimManager.ProcessNextAsync"/>), so nobody
-/// has to wait at the screen, and sends the ones the family has pressed »Send« on. Waits until it is woken (a new, changed, retried,
+/// has to wait at the screen, and sends the ones the family has said yes to (»Reklamér« or »Send«). Waits until it is woken (a new, changed, retried,
 /// restored or approved claim, or details for a claim that were saved) or a minute has passed, which is when a retry is due (the
 /// project's deviation 7). Each round also deletes the files of claims removed a while ago
 /// (<see cref="IGlucoseClaimManager.CleanUpAsync"/>). The manager is a singleton (deviation 4), and claims left half filled at a restart

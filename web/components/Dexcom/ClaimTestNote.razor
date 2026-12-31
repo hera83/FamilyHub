@@ -1,0 +1,18 @@
+@inject IGlucoseClaimManager Claims
+
+@*
+    For the developer, in the foot of a dialog right over its buttons: outside production nothing is sent to Rubin Medical, and the whole flow
+    can still be tested. In production there is nothing here. Used where the family presses "Reklamér" and "Send", so it is the same both places.
+*@
+@if (!Claims.SendsForReal)
+{
+    <div class="ctn">
+        <InfoBox Tone="HubTone.Info" Title="Family Hub kører ikke i produktion">@ChildContent</InfoBox>
+    </div>
+}
+
+@code {
+    /// <summary>What the button right under the note does here.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment? ChildContent { get; set; }
+}

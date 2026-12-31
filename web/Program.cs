@@ -7,6 +7,7 @@ using Serilog;
 using Serilog.Events;
 using web.BgWorkers;
 using web.Components;
+using web.Components.Dexcom;
 using web.Components.Ui;
 using web.Data;
 using web.Data.Seeds;
@@ -301,7 +302,7 @@ builder.Services.AddSingleton<Func<IOpenAIService>>(services => () => services.G
 builder.Services.AddSingleton<IDexcomConfigurationProvider, DexcomConfigurationProvider>();
 builder.Services.AddSingleton<DexcomHttpClientFactory>();
 builder.Services.AddSingleton<IDexcomService, DexcomService>();
-// Rubin Medical's claim form, filled in a browser without a screen (Playwright), and sent only when the family says so (services/ClaimForm).
+// Rubin Medical's claim form, filled in a browser without a screen (Playwright), and sent only when the family has said so (services/ClaimForm).
 builder.Services.AddSingleton<IClaimFormService, ClaimFormService>();
 
 // The screen's own UI services: one per screen (Blazor circuit).
@@ -309,6 +310,7 @@ builder.Services.AddScoped<IToastService, ToastService>();
 builder.Services.AddScoped<DeviceService>();
 builder.Services.AddScoped<KeyboardService>();
 builder.Services.AddScoped<DialogService>();
+builder.Services.AddScoped<SensorClaimToasts>();
 
 // Workers
 builder.Services.AddHostedService<LogCleanupWorker>();

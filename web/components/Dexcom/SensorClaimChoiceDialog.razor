@@ -5,7 +5,8 @@
     "Skiftet" on a sensor with more than 12 hours left (SensorClaimRules.CanClaim): a sensor changed that early most often did not
     last its days, so the family is asked whether to claim it first. "Fortsæt" is the change as always, "Reklamér" opens the claim
     and then the change. Closing it (the cross or a tap outside) does neither. Small on purpose: two choices and one line.
-    A sensor whose claim is not sent yet (step 91) says so instead: "Se reklamationen" opens it, so it can be sent now.
+    A sensor whose claim is not sent yet (step 91) says so instead: "Se reklamationen" opens it, so it can be sent now. One that is sent by
+    itself (step 93) only says so while it waits for the member's details.
 *@
 <HubDialog Open="Device is not null" OpenChanged="OnOpenChanged" Title="@(Claim is null ? "Holdt sensoren ikke sine dage?" : "Reklamationen er ikke sendt")"
            Size="DialogSize.Small">
@@ -14,8 +15,9 @@
         {
             <p class="scc-intro">@MemberName · @claim.StatusText(Claims.IsProfileReady(claim.MemberId), Clock.Now, Clock.TimeZone)</p>
             <p class="scc-text">
-                I har reklameret over sensoren, men Rubin Medical har ikke fået reklamationen endnu. Den kan også sendes senere fra
-                Dexcom-indstillinger.
+                I har reklameret over sensoren, men Rubin Medical har ikke fået reklamationen endnu. @(claim.State.WillBeSent()
+                    ? "Den sendes af sig selv, når oplysningerne er udfyldt på Dexcom-indstillinger."
+                    : "Den kan også sendes senere fra Dexcom-indstillinger.")
             </p>
         }
         else if (Device is { } device)

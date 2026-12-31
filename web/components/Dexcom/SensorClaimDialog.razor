@@ -10,9 +10,11 @@
     last the day it failed, where today is chosen. LOT, "Holdbarhed" and the day it was put in come from "Skiftet": they are only asked
     for when one is missing or wrong there, and "Ret" can unfold them. The member's details for a claim and the form's two
     confirmations are added by Family Hub, so they are not asked here.
-    "Reklamér" saves the claim in the queue and SensorChangeFlow shows it while the background job fills the form (step 91), "Annuller"
-    saves nothing. A sensor that already has a claim opens that claim, so a sensor is never claimed twice, and one whose claim was sent
-    in the meantime only says so: "Fortsæt" goes on to "Skiftet". Personal data: nothing is logged.
+    "Reklamér" is the yes to send it (step 93): the claim is saved in the queue, SensorChangeFlow goes on to the new sensor, and the background
+    job fills the form and sends it. That cannot be undone, so a line at the buttons says it, and outside production a note says that nothing
+    is sent. "Annuller" saves nothing. A sensor that already has a claim opens that claim, so a sensor is never claimed twice, and one whose
+    claim was sent in the meantime only says so: "Fortsæt" goes on to "Skiftet".
+    Personal data: nothing is logged.
 *@
 <HubDialog Open="IsOpen" OpenChanged="OnOpenChanged" Title="@Title" Size="DialogSize.Large" CloseOnBackdrop="false">
     <ChildContent>
@@ -40,8 +42,8 @@
                 @if (!Claims.IsProfileReady(MemberId))
                 {
                     <InfoBox Tone="HubTone.Warning" Title="Oplysningerne til reklamation mangler">
-                        @ClaimProfileRules.StatusText(Claims.GetProfile(MemberId)) Reklamationen gemmes og udfyldes, når de er udfyldt under
-                        Dexcom-indstillinger.
+                        @ClaimProfileRules.StatusText(Claims.GetProfile(MemberId)) Reklamationen gemmes og @(SendsItself ? "sendes" : "udfyldes"), når de er
+                        udfyldt på Dexcom-indstillinger.
                     </InfoBox>
                 }
 
@@ -117,6 +119,20 @@
         }
     </ChildContent>
     <Footer>
+        @if (AlreadySent is null)
+        {
+            <ClaimTestNote>
+                Intet sendes til Rubin Medical, når I trykker på @(editing is null ? "Reklamér" : "Gem"). Forløbet fortsætter som i produktion, så det hele kan testes.
+            </ClaimTestNote>
+            @if (Claims.SendsForReal && SendsItself && !loading)
+            {
+                <p class="scd-sends">
+                    Reklamationen sendes til Rubin Medical, når @(Claims.IsProfileReady(MemberId)
+                        ? $"I trykker på {(editing is null ? "Reklamér" : "Gem")}"
+                        : "oplysningerne er udfyldt"). Det kan ikke fortrydes.
+                </p>
+            }
+        }
         <HubButton Variant="ButtonVariant.Quiet" OnClick="CloseAsync">@(AlreadySent is not null && Sensor is null ? "Luk" : "Annuller")</HubButton>
         @if (AlreadySent is null)
         {
@@ -187,7 +203,11 @@
     [Parameter, EditorRequired]
     public string MemberName { get; set; } = "";
 
-    /// <summary>The claim is saved (new or put right): the flow shows it.</summary>
+    /// <summary>"Reklamér": the new claim is saved and is sent when it is filled. The flow goes on to the new sensor.</summary>
+    [Parameter]
+    public EventCallback<GlucoseClaimDto> OnClaimed { get; set; }
+
+    /// <summary>"Gem": the claim is put right. The flow shows it.</summary>
     [Parameter]
     public EventCallback<GlucoseClaimDto> OnSaved { get; set; }
 
@@ -206,6 +226,9 @@
     // The sensor's claim as it is now, when Rubin Medical has it or may have it: then it is not changed (the manager refuses it too).
     private GlucoseClaimDto? AlreadySent =>
         editing is { } claim && (Claims.GetClaim(claim.Id) ?? claim) is { } now && SensorClaimRules.IsSentOrOnItsWay(now.State.Status) ? now : null;
+
+    // "Reklamér" sends the claim when it is filled, and "Gem" does when that yes is still waiting. Otherwise "Send" does.
+    private bool SendsItself => editing is not { } claim || (Claims.GetClaim(claim.Id) ?? claim).State.WillBeSent();
 
     // The form takes claims up to 3 months after the sensor failed, and it cannot fail before it was put in.
     private DateOnly FailedMin
@@ -470,7 +493,7 @@
         return errors.Count == 0;
     }
 
-    // The claim is shown at once – no message (feedback.md).
+    // The flow goes on at once – no message here (feedback.md): SensorClaimToasts tells how the sending went.
     private async Task SaveAsync()
     {
         if (saving || loading || !IsOpen || !Validate())
@@ -483,15 +506,21 @@
         {
             var result = editing is { } claim
                 ? await Claims.UpdateClaimAsync(claim.Id, details)
-                : await Claims.CreateClaimAsync(MemberId, changeId, details);
+                : await Claims.CreateClaimAsync(MemberId, changeId, details, sendWhenFilled: true);
             switch (result)
             {
                 case SaveSensorClaimResult.Saved:
+                    var isNew = editing is null;
                     var saved = editing is { } changed
                         ? Claims.GetClaim(changed.Id)
                         : Claims.GetClaims(MemberId).FirstOrDefault(x => x.ChangeId == changeId);
                     Reset();
-                    await (saved is null ? OnClose.InvokeAsync() : OnSaved.InvokeAsync(saved));
+                    await (saved is null ? OnClose.InvokeAsync() : isNew ? OnClaimed.InvokeAsync(saved) : OnSaved.InvokeAsync(saved));
+                    break;
+                case SaveSensorClaimResult.AlreadyClaimed when changeId is { } id && Claims.FindClaimForChange(id) is { } other:
+                    // Claimed on another screen while it was filled in: that claim is shown, and it says so.
+                    Edit(other);
+                    existingFound = true;
                     break;
                 case SaveSensorClaimResult.AlreadySent:
                     // Sent on another screen while it was put right: the dialog says so now.

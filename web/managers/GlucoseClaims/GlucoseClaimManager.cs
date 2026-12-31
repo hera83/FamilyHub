@@ -186,7 +186,7 @@ public class GlucoseClaimManager(
     }
 
     public async Task<SaveSensorClaimResult> CreateClaimAsync(
-        Guid memberId, Guid? changeId, GlucoseClaimDetailsDto details, CancellationToken cancellationToken = default)
+        Guid memberId, Guid? changeId, GlucoseClaimDetailsDto details, bool sendWhenFilled = false, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(details);
         if (!SensorClaimRules.IsValid(details, clock.Today))
@@ -198,12 +198,23 @@ public class GlucoseClaimManager(
         GlucoseClaimDto? created = null;
         await WriteAsync(async working =>
         {
-            created = await claimRepository.CreateAsync(memberId, changeId, cleaned, cancellationToken);
+            // Two screens that press »Reklamér« on the same sensor make one claim: both would be sent.
+            if (changeId is not null && working.Claims.Any(x => x.MemberId == memberId && x.ChangeId == changeId))
+            {
+                return false;
+            }
+
+            created = await claimRepository.CreateAsync(memberId, changeId, cleaned, sendWhenFilled, cancellationToken);
             working.Claims.Add(created);
             return true;
         }, cancellationToken);
 
-        logger.LogInformation("Glucose claim {ClaimId} queued", created!.Id);
+        if (created is null)
+        {
+            return SaveSensorClaimResult.AlreadyClaimed;
+        }
+
+        logger.LogInformation("Glucose claim {ClaimId} queued (sent when it is filled: {SendWhenFilled})", created.Id, sendWhenFilled);
         Wake();
         return SaveSensorClaimResult.Saved;
     }
@@ -241,8 +252,9 @@ public class GlucoseClaimManager(
                 return false;
             }
 
-            // Changed answers are filled in again, also on a claim that was filled.
-            if (await claimRepository.UpdateAsync(id, cleaned, GlucoseClaimStateDto.Queued, cancellationToken) is not { } updated)
+            // Changed answers are filled in again, also on a claim that was filled. A yes to send it still counts.
+            var state = GlucoseClaimStateDto.Queued with { SendWhenFilled = working.Claims[index].State.SendWhenFilled };
+            if (await claimRepository.UpdateAsync(id, cleaned, state, cancellationToken) is not { } updated)
             {
                 working.Claims.RemoveAt(index);
                 result = SaveSensorClaimResult.NotFound;
@@ -285,7 +297,9 @@ public class GlucoseClaimManager(
                 return false;
             }
 
-            if (await claimRepository.SetStateAsync(id, GlucoseClaimStateDto.Queued, cancellationToken) is not { } queued)
+            // One that waits for a retry is still sent when it is filled. One that failed is only filled: the family presses »Send« then.
+            var state = GlucoseClaimStateDto.Queued with { SendWhenFilled = claim.State.SendWhenFilled };
+            if (await claimRepository.SetStateAsync(id, state, cancellationToken) is not { } queued)
             {
                 working.Claims.RemoveAt(index);
                 return true;
@@ -389,12 +403,16 @@ public class GlucoseClaimManager(
     {
         ArgumentNullException.ThrowIfNull(claim);
 
-        // A claim removed while it was being filled is filled again. One removed before it was sent is not sent: the family presses »Send« again.
-        var restored = claim.State.Status switch
+        // A claim removed while it was being filled is filled again. One removed before it was sent is not sent by itself: the family presses »Send«.
+        var state = claim.State with { SendWhenFilled = false };
+        var restored = claim with
         {
-            GlucoseClaimStatus.Filling => claim with { State = claim.State with { Status = GlucoseClaimStatus.Queued } },
-            GlucoseClaimStatus.SendQueued => claim with { State = NotSent(claim.State) },
-            _ => claim,
+            State = state.Status switch
+            {
+                GlucoseClaimStatus.Filling => state with { Status = GlucoseClaimStatus.Queued },
+                GlucoseClaimStatus.SendQueued => NotSent(state),
+                _ => state,
+            },
         };
         var added = false;
         await WriteAsync(async working =>
@@ -498,7 +516,7 @@ public class GlucoseClaimManager(
             }
 
             // Saved before the browser starts: if the app stops from here on, nobody knows whether the claim was received (LoadAsync).
-            // Without the member's details the form would send something else than the family has seen.
+            // Without the member's details the form would send something else than what was filled in.
             found = true;
             var claim = working.Claims[index];
             profile = working.Profiles.GetValueOrDefault(claim.MemberId);
@@ -554,7 +572,7 @@ public class GlucoseClaimManager(
         return true;
     }
 
-    // A claim to fill again, because the form would send something else than the family has seen. The problem follows it to the new filled form.
+    // A claim to fill again, because the form would send something else than what was filled in. The problem follows it to the new filled form.
     private static GlucoseClaimStateDto Outdated { get; } = new() { Problem = GlucoseClaimProblem.Outdated };
 
     // A claim this try did not send, as it was before: filled, or still unconfirmed when an earlier try may have been received.
@@ -679,6 +697,12 @@ public class GlucoseClaimManager(
                 state = await SaveFilledFormAsync(working, taken, state, outcome.Pdf, cancellationToken);
             }
 
+            // »Reklamér« was the yes: on to be sent, with exactly the fields that were filled in here.
+            if (state.Status == GlucoseClaimStatus.Filled && taken.State.SendWhenFilled)
+            {
+                state = state with { Status = GlucoseClaimStatus.SendQueued, Problem = null };
+            }
+
             if (await claimRepository.SetStateAsync(taken.Id, state, cancellationToken) is not { } saved)
             {
                 working.Claims.RemoveAt(index);
@@ -791,7 +815,8 @@ public class GlucoseClaimManager(
                     claim.Id, problem, attempts, SensorClaimRules.MaxAttempts, nextAttempt);
                 return new FillOutcome(new GlucoseClaimStateDto
                 {
-                    Status = GlucoseClaimStatus.Queued, Problem = problem, ProblemMessage = message, Attempts = attempts, NextAttemptAt = nextAttempt,
+                    Status = GlucoseClaimStatus.Queued, SendWhenFilled = claim.State.SendWhenFilled, Problem = problem, ProblemMessage = message,
+                    Attempts = attempts, NextAttemptAt = nextAttempt,
                 }, []);
             }
 

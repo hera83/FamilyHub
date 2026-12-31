@@ -1,7 +1,9 @@
 @implements IDisposable
 @inject NavigationManager Navigation
+@inject IHostEnvironment HostEnvironment
 
-@* Main navigation: Hjem, the menus in AppMenu, and Indstillinger at the bottom. *@
+@* Main navigation: Hjem, the menus in AppMenu, and Indstillinger at the bottom. Outside production the environment's name stands over
+   Indstillinger, so nobody mistakes a test for the family's own Family Hub. *@
 <nav class="hub-rail" aria-label="Hovedmenu">
     <RailClock Hidden="IsHome" />
 
@@ -19,6 +21,11 @@
     }
 
     <span class="hub-rail__spacer"></span>
+
+    @if (!HostEnvironment.IsProduction())
+    {
+        <HubBadge Tone="HubTone.Warning" Class="hub-rail__environment">@HostEnvironment.EnvironmentName</HubBadge>
+    }
 
     <NavLink class="hub-rail__item" href="indstillinger" Match="NavLinkMatch.Prefix">
         <Icon Name="IconName.Settings" />

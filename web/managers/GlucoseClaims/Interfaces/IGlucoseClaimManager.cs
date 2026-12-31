@@ -10,8 +10,8 @@ namespace web.Managers.GlucoseClaims.Interfaces;
 /// Claims for sensors that do not last their days, for every screen (singleton): each member's details for the claim form (written
 /// once on Dexcom-indstillinger) and the claims themselves ("Reklamér" at "Skiftet"), which are also the family's list of claims.
 /// A claim is saved in the queue, and <c>GlucoseClaimWorker</c> fills the claim form with it (<see cref="ProcessNextAsync"/>) when the
-/// member's details are ready: »Udfyldt, ikke sendt« with what the form would send. It is sent only when the family says so
-/// (<see cref="SendClaimAsync"/>), once, and the claim keeps the form's answer.
+/// member's details are ready. It is sent only when the family has said so, once: with "Reklamér" (<see cref="CreateClaimAsync"/>, sent by
+/// itself when it is filled) or with "Send" on a filled claim (<see cref="SendClaimAsync"/>). The claim keeps the form's answer.
 /// Every row is kept in memory and read from app.db at start-up. Personal data: only ids, statuses and counts are logged, and nothing
 /// here goes to the glucose API. The rules are in <c>Rules/ClaimProfileRules</c> (the details) and <c>Rules/SensorClaimRules</c> (a claim).
 /// </summary>
@@ -21,7 +21,7 @@ public interface IGlucoseClaimManager
     event Action? Changed;
 
     /// <summary>
-    /// Whether »Send« really sends to Rubin Medical (only in production, <c>IClaimFormService.SendsForReal</c>). Otherwise it runs the same way
+    /// Whether »Reklamér« and »Send« really send to Rubin Medical (only in production, <c>IClaimFormService.SendsForReal</c>). Otherwise it runs the same way
     /// and ends as »Testet, ikke sendt«, and the screens say so before it is pressed.
     /// </summary>
     bool SendsForReal { get; }
@@ -76,20 +76,26 @@ public interface IGlucoseClaimManager
     Task<PreparedSensorClaim> PrepareAsync(GlucoseDeviceDto sensor, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Saves a new claim, cleaned (<c>SensorClaimRules.Clean</c>), in the queue and wakes the job. A field that is missing or not valid
-    /// (<c>SensorClaimRules.Errors</c>) gives <see cref="SaveSensorClaimResult.Invalid"/> and nothing is saved.
+    /// "Reklamér": saves a new claim, cleaned (<c>SensorClaimRules.Clean</c>), in the queue and wakes the job. A field that is missing or not
+    /// valid (<c>SensorClaimRules.Errors</c>) gives <see cref="SaveSensorClaimResult.Invalid"/>, and a sensor (<paramref name="changeId"/>)
+    /// that is claimed already gives <see cref="SaveSensorClaimResult.AlreadyClaimed"/>: nothing is saved.
+    /// With <paramref name="sendWhenFilled"/> the family has said yes to send it: it goes on to Rubin Medical by itself when the form is
+    /// filled, also after a restart, a retry or waiting for the member's details, and that cannot be undone. A claim that fails, or that is
+    /// not sent, loses the yes and waits for "Send". Without it the claim is only filled.
     /// </summary>
-    Task<SaveSensorClaimResult> CreateClaimAsync(Guid memberId, Guid? changeId, GlucoseClaimDetailsDto details, CancellationToken cancellationToken = default);
+    Task<SaveSensorClaimResult> CreateClaimAsync(
+        Guid memberId, Guid? changeId, GlucoseClaimDetailsDto details, bool sendWhenFilled = false, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Saves changed answers ("Ret"): the claim is filled again from the start (also one that was filled). Unchanged answers write
-    /// nothing. <see cref="SaveSensorClaimResult.Invalid"/> as for a new claim, <see cref="SaveSensorClaimResult.NotFound"/> when it is gone and
+    /// Saves changed answers ("Ret"): the claim is filled again from the start (also one that was filled), and is still sent by itself if it
+    /// was going to be. Unchanged answers write nothing. <see cref="SaveSensorClaimResult.Invalid"/> as for a new claim, <see cref="SaveSensorClaimResult.NotFound"/> when it is gone and
     /// <see cref="SaveSensorClaimResult.AlreadySent"/> when it is sent or on its way.
     /// </summary>
     Task<SaveSensorClaimResult> UpdateClaimAsync(Guid id, GlucoseClaimDetailsDto details, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// "Prøv igen": a claim that failed, or waits for a retry, goes in the queue again now. Also "Udfyld igen" on a filled claim without
+    /// "Prøv igen": a claim that failed, or waits for a retry, goes in the queue again now. One that waited is still sent by itself if it was
+    /// going to be, and one that failed is only filled. Also "Udfyld igen" on a filled claim without
     /// its PDF (<c>ClaimFileRules.IsMissingFilledForm</c>). False when there is nothing to retry.
     /// </summary>
     Task<bool> RetryAsync(Guid id, CancellationToken cancellationToken = default);
@@ -109,7 +115,10 @@ public interface IGlucoseClaimManager
     /// </summary>
     Task<GlucoseClaimDto?> RemoveClaimAsync(Guid id, CancellationToken cancellationToken = default);
 
-    /// <summary>Puts a removed claim back as it was (undo). One that was being filled goes in the queue again, and one that waited to be sent is filled, not sent.</summary>
+    /// <summary>
+    /// Puts a removed claim back as it was (undo). One that was being filled goes in the queue again. It is never sent by itself: one that was
+    /// going to be is filled and waits for "Send".
+    /// </summary>
     Task RestoreClaimAsync(GlucoseClaimDto claim, CancellationToken cancellationToken = default);
 
     /// <summary>Forgets the details and every claim of a member that is removed from the glucose API, and deletes their files at once.</summary>
@@ -122,10 +131,11 @@ public interface IGlucoseClaimManager
     Task WaitForClaimsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// The job's work: sends the oldest claim the family has said yes to (<see cref="SendClaimAsync"/>), if there is one. Otherwise takes the
-    /// oldest claim in the queue that is due and whose member's details are ready, fills the claim form with it (sends nothing) and saves the outcome: »Udfyldt, ikke sendt« with what the form would send and the filled form as a PDF, a retry in 30 minutes when the form
-    /// could not be reached, was too slow or the browser was missing (at most 5 times in a row), or failed with the reason. False when
-    /// there was nothing to do.
+    /// The job's work: sends the oldest filled claim the family has said yes to, if there is one. Otherwise takes the oldest claim in the queue
+    /// that is due and whose member's details are ready, fills the claim form with it (sends nothing) and saves the outcome with what the form
+    /// would send and the filled form as a PDF: »Udfyldt, ikke sendt«, or ready to be sent next when "Reklamér" was the yes. Or a retry in 30
+    /// minutes when the form could not be reached, was too slow or the browser was missing (at most 5 times in a row), or failed with the
+    /// reason. False when there was nothing to do.
     /// </summary>
     Task<bool> ProcessNextAsync(CancellationToken cancellationToken = default);
 }

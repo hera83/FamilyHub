@@ -10,6 +10,9 @@ public sealed record GlucoseClaimStateDto
 
     public GlucoseClaimStatus Status { get; init; } = GlucoseClaimStatus.Queued;
 
+    /// <summary>"Reklamér" was the yes to send it: it goes on to be sent by itself when the form is filled. False when the family must press "Send".</summary>
+    public bool SendWhenFilled { get; init; }
+
     /// <summary>Why the last try failed, or null.</summary>
     public GlucoseClaimProblem? Problem { get; init; }
 

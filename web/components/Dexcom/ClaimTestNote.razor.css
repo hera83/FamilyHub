@@ -1,0 +1,5 @@
+/* A line of its own over the buttons in the dialog's foot. */
+.ctn {
+    flex: 1 0 100%;
+    font-size: var(--hub-text-sm);
+}

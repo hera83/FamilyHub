@@ -1,6 +1,6 @@
 # ClaimForm (service)
 
-**Formål:** Udfylder Rubin Medicals reklamationsblanket til Dexcom G7-sensorer (Lime Forms) i en browser uden skærm og returnerer det, blanketten ville sende, og den udfyldte side som PDF (`FillAsync`, sender aldrig), og sender den, når familien har sagt ja (`SendAsync`, step 85, kan ikke fortrydes).
+**Formål:** Udfylder Rubin Medicals reklamationsblanket til Dexcom G7-sensorer (Lime Forms) i en browser uden skærm og returnerer det, blanketten ville sende, og den udfyldte side som PDF (`FillAsync`, sender aldrig), og sender den, når familien har sagt ja med **Reklamér** eller **Send** (`SendAsync`, step 85, kan ikke fortrydes).
 **Brug det når:** en reklamation over en sensor skal udfyldes eller sendes (baggrundsjobbet for reklamationer).
 **Brug det ikke til:** reklamationerne selv, pumpebrugerens oplysninger eller sensorens skift (det er `GlucoseClaims` og `GlucoseDevices` i appens egen database).
 **Eksternt system og konfiguration:** blanketten på `https://rubinmedical.lime-forms.se/forms/<id>`, en Vue-app (custom element `<lime-form>`), der henter sin definition fra `/forms/<id>/json`. Sektion `ClaimForm` (`Url`, `TimeoutSeconds` = 90, `BrowserChannel`, tom = Playwrights Chromium). Mønster: light uden HTTP (Microsoft.Playwright).
@@ -9,7 +9,7 @@
 | Metode | Endpoint | Beskrivelse |
 |---|---|---|
 | `FillAsync(FillRequestDto request)` | `GET <ClaimForm:Url>` og blankettens scripts | Åbner blanketten, tjekker at felterne og valgene findes, udfylder dem, kører blankettens validering og læser det, den ville sende. Returnerer felterne som label og værdi og den udfyldte side som PDF (`Pdf`, A4, step 81). Trykker ikke på noget. |
-| `SendAsync(FillRequestDto request, IReadOnlyList<FilledFieldDto> approved)` | det samme, `GET /js/confirmation.<hash>.js` og ét `POST <ClaimForm:Url>` | Udfylder som `FillAsync`, tjekker, at blanketten ville sende præcis `approved` (felterne, familien har set), trykker **Næste**, gemmer siden »Bekræft oplysninger« som PDF og trykker **Send** én gang. Returnerer `SendResponseDto`: `Outcome` (`Sent` eller `Unconfirmed`), felterne, `ConfirmationPdf`, `ReceiptPdf`, blankettens takketekst (`ReceiptText`), et id fra svaret (`Reference`, hvis der er et), blankettens eget forespørgsels-id (`RequestId`) og hele svaret (`ResponseBody`). Sender kun, når `SendsForReal` er sand, ellers `TestMode`. |
+| `SendAsync(FillRequestDto request, IReadOnlyList<FilledFieldDto> approved)` | det samme, `GET /js/confirmation.<hash>.js` og ét `POST <ClaimForm:Url>` | Udfylder som `FillAsync`, tjekker, at blanketten ville sende præcis `approved` (felterne, reklamationen blev udfyldt med), trykker **Næste**, gemmer siden »Bekræft oplysninger« som PDF og trykker **Send** én gang. Returnerer `SendResponseDto`: `Outcome` (`Sent` eller `Unconfirmed`), felterne, `ConfirmationPdf`, `ReceiptPdf`, blankettens takketekst (`ReceiptText`), et id fra svaret (`Reference`, hvis der er et), blankettens eget forespørgsels-id (`RequestId`) og hele svaret (`ResponseBody`). Sender kun, når `SendsForReal` er sand, ellers `TestMode`. |
 | `SendsForReal` | – | Om `SendAsync` sender for alvor: kun i miljøet `Production`, eller når `ClaimForm:Url` er en adresse på maskinen selv (`localhost`, `127.0.0.1`). |
 
 ## Kun produktion sender (step 89)

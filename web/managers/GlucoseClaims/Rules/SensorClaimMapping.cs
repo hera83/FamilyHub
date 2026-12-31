@@ -75,7 +75,7 @@ public static class SensorClaimMapping
     public static IReadOnlyList<GlucoseClaimFieldDto> ToFields(FillResponseDto response) =>
         [.. response.Fields.Select(x => new GlucoseClaimFieldDto(x.Label, x.Value))];
 
-    /// <summary>The fields the family has seen and said yes to, for the form.</summary>
+    /// <summary>The fields the form was filled with, the only ones that may be sent.</summary>
     public static IReadOnlyList<FilledFieldDto> ToApproved(GlucoseClaimStateDto state) =>
         [.. state.FilledFields.Select(x => new FilledFieldDto { Label = x.Label, Value = x.Value })];
 

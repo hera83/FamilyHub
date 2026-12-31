@@ -6,13 +6,13 @@
 @*
     "Reklamationer" on Dexcom-indstillinger: the family's claims over sensors, newest first under each member, so a claim can be
     found again with the sensor it was over (LOT, holdbarhed and the day it was put in) and where it is. A tap opens the claim
-    with everything it holds (SensorChangeFlow, the same dialogs as on the Dexcom page). "Send" in the claim sends it to Rubin Medical,
+    with everything it holds (SensorChangeFlow, the same dialogs as on the Dexcom page). One that was not sent by itself has "Send",
     and the list then has when it was sent and the id, if the answer has one. Live: the status follows the background job, and a retry's
     time is read again every minute.
     Members with no claims are left out; no claims at all is one line on how to make one.
 *@
 <HubSection Title="Reklamationer"
-            Description="Sensorer, der ikke holdt deres dage. Family Hub udfylder Rubin Medicals reklamationsblanket i baggrunden og sender den, når I har set den igennem og trykker på Send.">
+            Description="Sensorer, der ikke holdt deres dage. Når I trykker på Reklamér, udfylder Family Hub Rubin Medicals reklamationsblanket i baggrunden og sender den. Blev den ikke sendt, kan I sende den herfra.">
     <HubCard>
         @if (!Glucose.IsConfigured || Glucose.Members.Count == 0)
         {
