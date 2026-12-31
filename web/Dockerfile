@@ -34,9 +34,10 @@ RUN --mount=type=cache,id=familyhub-nuget,target=/root/.nuget/packages \
 # Ikke chiseled eller Alpine, de mangler ICU.
 FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION} AS final
 
-# curl bruges kun af healthchecken.
+# curl bruges kun af healthchecken. libatomic1 skal bruges af Playwrights driver (dens Node), både når browseren installeres
+# nedenfor, og når appen udfylder reklamationsblanketten. Den er ikke med i aspnet-imaget.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
+    && apt-get install -y --no-install-recommends curl libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
